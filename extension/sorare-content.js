@@ -158,12 +158,20 @@
         : /^(submit|confirm|invia|salva|conferma)$/i;
     const target = btns.find((b) => !b.disabled && pattern.test((b.innerText || '').trim()));
     if (target) {
+      const itemLabel =
+        typeof d.item === 'string'
+          ? d.item
+          : (d.item && (d.item.name || d.item.slug || d.item.id)) || '';
       if (d && d.flow === 'sales') {
-        console.log('[SorarePilot Ext] Azione vendita su carta:', d.item);
+        console.log('[SorarePilot Ext] Azione vendita su carta:', itemLabel || '[elemento]');
       }
       target.click();
     } else if (d && d.item) {
-      console.warn('Pulsante non trovato per:', d.item);
+      const itemLabel =
+        typeof d.item === 'string'
+          ? d.item
+          : (d.item && (d.item.name || d.item.slug || d.item.id)) || JSON.stringify(d.item);
+      console.debug('[SorarePilot Ext] Nessun pulsante compatibile nella vista corrente per:', itemLabel);
     }
   });
 })();
