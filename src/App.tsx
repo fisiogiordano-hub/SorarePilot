@@ -3487,6 +3487,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<PilotTab>('HOME');
   const [myClubSubTab, setMyClubSubTab] = useState<'GALLERIA' | 'ALLENAMENTO' | 'CASSAFORTE'>('GALLERIA');
   const [trainingSubTab, setTrainingSubTab] = useState<'NEAR_LEVEL_UP' | 'QUALITY_XP_RATIO'>('NEAR_LEVEL_UP');
+  const [vaultSubTab, setVaultSubTab] = useState<'BEST_RATIO' | 'RECOVERABLE_POINTS'>('BEST_RATIO');
   const [clubSortBy, setClubSortBy] = useState<string>('novita');
   /* GALLERY_FILTERS_STATE */
   const [galleryOpenGroups, setGalleryOpenGroups] = useState<Record<string, boolean>>({
@@ -4689,19 +4690,162 @@ export default function App() {
                     );
                   })()}
 
-                  {myClubSubTab === 'CASSAFORTE' && (
-                    <div className="bg-[#16161a] border border-[#2a2a32] p-20 rounded-2xl flex flex-col items-center justify-center text-center space-y-4 shadow-xl">
-                      <div className="w-16 h-16 rounded-2xl bg-[#0e0e12] border border-[#2a2a32] flex items-center justify-center shadow-inner">
-                        <Hourglass className="h-8 w-8 text-amber-400 animate-spin" />
-                      </div>
-                      <div>
-                        <h3 className="text-lg font-black text-white uppercase tracking-wider">{translations[currentLang]?.safeTitle || 'CASSAFORTE'}</h3>
-                        <div className="mt-3 inline-block px-4 py-1.5 rounded-full bg-[#0e0e12] border border-[#2a2a32] text-xs font-bold text-zinc-300 tracking-widest uppercase shadow">
-                          {translations[currentLang]?.comingSoon || 'Prossimamente'}
+                  {myClubSubTab === 'CASSAFORTE' && (() => {
+                    const raritySealingBase: Record<string, number> = {
+                      LIMITED: 100,
+                      RARE: 500,
+                      SUPER_RARE: 2500,
+                      UNIQUE: 10000,
+                      SET: 40,
+                      COMMON: 10
+                    };
+                    const byPlayerName = new Map<string, any[]>();
+                    const byTeamPos = new Map<string, any[]>();
+                    proCards.forEach((card: any) => {
+                      const pKey = String(card?.name || '').trim().toLowerCase();
+                      if (pKey) {
+                        const arr = byPlayerName.get(pKey) || [];
+                        arr.push(card);
+                        byPlayerName.set(pKey, arr);
+                      }
+                      const tpKey = `${String(card?.team || '').trim().toLowerCase()}__${String(card?.position || '').trim().toLowerCase()}`;
+                      if (tpKey !== '__') {
+                        const arr = byTeamPos.get(tpKey) || [];
+                        arr.push(card);
+                        byTeamPos.set(tpKey, arr);
+                      }
+                    });
+                    const enrichedVault = proCards.map((c: any) => {
+                      const rarityKey = String(c?.rarity || 'LIMITED').toUpperCase();
+                      const basePts = raritySealingBase[rarityKey] || 100;
+                      const l10 = Number(c?.l10Average || 0);
+                      const l5 = Number(c?.l5Average || 0);
+                      const perfAvg = l10 > 0 ? l10 : l5;
+                      const perfMult = perfAvg > 0 ? Math.max(0.75, Math.min(1.6, 0.7 + perfAvg / 100)) : 1.0;
+                      const seasonMult = c?.inSeason === false ? 0.85 : 1.1;
+                      const rawSealing = Number(c?.sealingPoints ?? c?.vaultPoints ?? 0);
+                      const sealingPoints = rawSealing > 0 ? rawSealing : Math.round(basePts * perfMult * seasonMult);
+                      const rawPrice = Number(c?.priceEur ?? c?.floorPriceEur ?? c?.askingPrice ?? 0);
+                      const effectiveEur = rawPrice > 0 ? rawPrice : Math.max(2, Number((basePts / 35).toFixed(2)));
+                      const ptsPerEur = Number((sealingPoints / effectiveEur).toFixed(2));
+                      const pKey = String(c?.name || '').trim().toLowerCase();
+                      const samePlayerCards = (pKey ? byPlayerName.get(pKey) : null) || [];
+                      const tpKey = `${String(c?.team || '').trim().toLowerCase()}__${String(c?.position || '').trim().toLowerCase()}`;
+                      const sameRoleCards = (tpKey !== '__' ? byTeamPos.get(tpKey) : null) || [];
+                      const duplicateCount = Math.max(0, samePlayerCards.length - 1);
+                      const roleBackupCount = Math.max(0, sameRoleCards.length - 1);
+                      const recoverablePoints = c?.sealed
+                        ? sealingPoints
+                        : duplicateCount > 0
+                          ? sealingPoints
+                          : roleBackupCount > 0
+                            ? Math.round(sealingPoints * 0.75)
+                            : 0;
+                      const recoveryReason = c?.sealed
+                        ? 'Già sigillata in Cassaforte'
+                        : duplicateCount > 0
+                          ? `Doppione in rosa (${samePlayerCards.length} copie)`
+                          : roleBackupCount > 0
+                            ? `Copertura stesso club/ruolo (${sameRoleCards.length} carte)`
+                            : 'Unica copia titolare in rosa';
+                      return {
+                        card: c,
+                        sealingPoints,
+                        effectiveEur,
+                        hasRealPrice: rawPrice > 0,
+                        ptsPerEur,
+                        recoverablePoints,
+                        recoveryReason
+                      };
+                    });
+                    const bestRatioList = [...enrichedVault]
+                      .filter((item) => !item.card?.sealed)
+                      .sort((a, b) => b.ptsPerEur - a.ptsPerEur);
+                    const recoverableList = [...enrichedVault]
+                      .filter((item) => item.recoverablePoints > 0)
+                      .sort((a, b) => b.recoverablePoints - a.recoverablePoints);
+                    const activeVaultList = vaultSubTab === 'BEST_RATIO' ? bestRatioList : recoverableList;
+                    const totalRecoverable = recoverableList.reduce((acc, item) => acc + item.recoverablePoints, 0);
+                    return (
+                      <div className="space-y-5">
+                        <div className="bg-[#16161a] border border-[#2a2a32] p-5 rounded-2xl flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 shadow-md">
+                          <div>
+                            <h3 className="text-lg font-black text-white uppercase tracking-wider">{translations[currentLang]?.safeTitle || 'CASSAFORTE'}</h3>
+                            <p className="text-xs text-zinc-400 mt-1">
+                              {vaultSubTab === 'BEST_RATIO'
+                                ? 'Carte con il miglior rendimento in punti sealing per ogni euro di valore.'
+                                : `Punti sealing recuperabili da carte già sigillate o doppioni/coperture in rosa (Totale: ${totalRecoverable} pt).`}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => { if (audioActive) sounds.playClick(); setVaultSubTab('BEST_RATIO'); }}
+                              className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${vaultSubTab === 'BEST_RATIO' ? 'bg-amber-500/20 text-amber-300 border-amber-400/50' : 'bg-[#0e0e12] text-zinc-400 border-[#282834] hover:text-white'}`}
+                            >
+                              Miglior rapporto punti sealing/euro
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => { if (audioActive) sounds.playClick(); setVaultSubTab('RECOVERABLE_POINTS'); }}
+                              className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${vaultSubTab === 'RECOVERABLE_POINTS' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50' : 'bg-[#0e0e12] text-zinc-400 border-[#282834] hover:text-white'}`}
+                            >
+                              Punti sealing recuperabili con la stessa carta
+                            </button>
+                          </div>
                         </div>
+                        {activeVaultList.length === 0 ? (
+                          <div className="bg-[#16161a] border border-[#2a2a32] p-12 rounded-2xl text-center text-xs text-zinc-400">
+                            {vaultSubTab === 'BEST_RATIO'
+                              ? 'Nessuna carta Pro disponibile per il calcolo punti sealing/euro.'
+                              : 'Nessun punto sealing recuperabile rilevato su doppioni o carte già sigillate.'}
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                            {activeVaultList.map(({ card, sealingPoints, effectiveEur, hasRealPrice, ptsPerEur, recoverablePoints, recoveryReason }, idx) => {
+                              const imgSrc = card.imageUrl || card.pictureUrl || '';
+                              return (
+                                <div key={card.id || idx} className="bg-[#16161a] border border-[#2a2a32] hover:border-amber-500/40 rounded-2xl p-4 flex gap-3.5 items-center transition-all shadow-md">
+                                  <div className="w-14 h-20 rounded-xl bg-[#0e0e12] border border-[#282834] overflow-hidden shrink-0 flex items-center justify-center">
+                                    {imgSrc ? (
+                                      <img src={imgSrc} alt={card.name} className="w-full h-full object-cover" loading="lazy" />
+                                    ) : (
+                                      <span className="text-[10px] font-black text-zinc-500 uppercase">{card.rarity || 'PRO'}</span>
+                                    )}
+                                  </div>
+                                  <div className="min-w-0 flex-1 space-y-2">
+                                    <div className="flex items-start justify-between gap-2">
+                                      <div className="min-w-0">
+                                        <div className="text-sm font-bold text-white truncate">{card.name}</div>
+                                        <div className="text-[11px] text-zinc-400 truncate">{card.team} · {card.position} · {card.rarity}</div>
+                                      </div>
+                                      <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/30 text-[10px] font-black text-amber-300 shrink-0">
+                                        {sealingPoints} pt
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center justify-between text-[11px] bg-[#0e0e12] border border-[#252530] rounded-lg px-2.5 py-1.5">
+                                      <span className="text-zinc-400">
+                                        {vaultSubTab === 'BEST_RATIO' ? 'Rapporto:' : 'Recuperabili:'}
+                                      </span>
+                                      <strong className="text-emerald-300">
+                                        {vaultSubTab === 'BEST_RATIO' ? `${ptsPerEur} pt/€` : `+${recoverablePoints} pt`}
+                                      </strong>
+                                    </div>
+                                    <div className="flex items-center justify-between text-[10px] text-zinc-400 pt-0.5">
+                                      <span>
+                                        Valore: <strong className="text-zinc-200">€{effectiveEur.toFixed(2)}{hasRealPrice ? '' : ' (stima)'}</strong>
+                                      </span>
+                                      <span className="truncate max-w-[165px] text-right text-zinc-300">{recoveryReason}</span>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  )}
+                    );
+                  })()}
                 </div>
               );
             })()}
