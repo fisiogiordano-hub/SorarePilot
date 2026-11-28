@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "SorarePilot Ext",
   "version": "0.1.0",
-  "description": "Il Co-Pilota Digitale per le tue attività su Sorare",
+  "description": "Estensione Browser di SorarePilot - Il Copilota digitale per le tue attività su Sorare",
   "permissions": [
     "storage",
     "tabs"
