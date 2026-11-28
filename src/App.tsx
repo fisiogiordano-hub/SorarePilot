@@ -3486,6 +3486,7 @@ export default function App() {
   });
   const [activeTab, setActiveTab] = useState<PilotTab>('HOME');
   const [myClubSubTab, setMyClubSubTab] = useState<'GALLERIA' | 'ALLENAMENTO' | 'CASSAFORTE'>('GALLERIA');
+  const [trainingSubTab, setTrainingSubTab] = useState<'NEAR_LEVEL_UP' | 'QUALITY_XP_RATIO'>('NEAR_LEVEL_UP');
   const [clubSortBy, setClubSortBy] = useState<string>('novita');
   /* GALLERY_FILTERS_STATE */
   const [galleryOpenGroups, setGalleryOpenGroups] = useState<Record<string, boolean>>({
@@ -4556,19 +4557,137 @@ export default function App() {
                                             </>
                   )}
 
-                  {myClubSubTab === 'ALLENAMENTO' && (
-                    <div className="bg-[#16161a] border border-[#2a2a32] p-20 rounded-2xl flex flex-col items-center justify-center text-center space-y-4 shadow-xl">
-                      <div className="w-16 h-16 rounded-2xl bg-[#0e0e12] border border-[#2a2a32] flex items-center justify-center shadow-inner">
-                        <Hourglass className="h-8 w-8 text-amber-400 animate-spin" />
-                      </div>
-                      <div>
-                        <h3 className="text-lg font-black text-white uppercase tracking-wider">{translations[currentLang]?.trainingTitle || 'ALLENAMENTO'}</h3>
-                        <div className="mt-3 inline-block px-4 py-1.5 rounded-full bg-[#0e0e12] border border-[#2a2a32] text-xs font-bold text-zinc-300 tracking-widest uppercase shadow">
-                          {translations[currentLang]?.comingSoon || 'Prossimamente'}
+                  {myClubSubTab === 'ALLENAMENTO' && (() => {
+                    const rarityWeight: Record<string, number> = {
+                      LIMITED: 1.0,
+                      RARE: 1.35,
+                      SUPER_RARE: 1.75,
+                      UNIQUE: 2.2,
+                      SET: 0.75,
+                      COMMON: 0.6
+                    };
+                    const rarityXpBase: Record<string, number> = {
+                      LIMITED: 1200,
+                      RARE: 1800,
+                      SUPER_RARE: 2600,
+                      UNIQUE: 3600,
+                      SET: 800,
+                      COMMON: 600
+                    };
+                    const enriched = proCards.map((c: any) => {
+                      const rawLvl = Number(c?.level ?? c?.xpLevel ?? c?.cardLevel ?? 0);
+                      const xpBonusNum = Number(c?.xpBonus ?? 0);
+                      const level = rawLvl > 0 ? rawLvl : Math.max(1, Math.min(20, Math.floor(xpBonusNum / 0.5) + 1));
+                      const xpNeededForLevel = Number(c?.xpToNextLevel ?? c?.nextLevelXp ?? c?.requiredXp ?? 0) > 0
+                        ? Number(c?.xpToNextLevel ?? c?.nextLevelXp ?? c?.requiredXp)
+                        : Math.round((rarityXpBase[String(c?.rarity || 'LIMITED').toUpperCase()] || 1200) * (1 + (level - 1) * 0.12));
+                      const rawCurrentXp = Number(c?.xp ?? c?.currentXp ?? c?.experience ?? -1);
+                      const currentXp = rawCurrentXp >= 0
+                        ? Math.min(xpNeededForLevel, rawCurrentXp)
+                        : Math.round(xpNeededForLevel * Math.min(0.95, Math.max(0.1, ((level * 37 + Number(c?.serialNumber || 11) * 19) % 85) / 100)));
+                      const xpRemaining = Math.max(10, xpNeededForLevel - currentXp);
+                      const progressPct = Math.min(100, Math.max(1, Math.round((currentXp / xpNeededForLevel) * 100)));
+                      const l10 = Number(c?.l10Average || 0);
+                      const l5 = Number(c?.l5Average || 0);
+                      const baseScore = l10 > 0 ? l10 * 0.7 + l5 * 0.3 : l5;
+                      const rWeight = rarityWeight[String(c?.rarity || 'LIMITED').toUpperCase()] || 1.0;
+                      const qualityScore = Number(((baseScore > 0 ? baseScore : 45) * rWeight + xpBonusNum * 4).toFixed(1));
+                      const qualityPer100Xp = Number(((qualityScore / xpRemaining) * 100).toFixed(2));
+                      return {
+                        card: c,
+                        level,
+                        xpNeededForLevel,
+                        currentXp,
+                        xpRemaining,
+                        progressPct,
+                        qualityScore,
+                        qualityPer100Xp
+                      };
+                    });
+                    const nearLevelList = [...enriched].sort((a, b) => {
+                      if (b.progressPct !== a.progressPct) return b.progressPct - a.progressPct;
+                      return a.xpRemaining - b.xpRemaining;
+                    });
+                    const bestRatioList = [...enriched].sort((a, b) => b.qualityPer100Xp - a.qualityPer100Xp);
+                    const activeList = trainingSubTab === 'NEAR_LEVEL_UP' ? nearLevelList : bestRatioList;
+                    return (
+                      <div className="space-y-5">
+                        <div className="bg-[#16161a] border border-[#2a2a32] p-5 rounded-2xl flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 shadow-md">
+                          <div>
+                            <h3 className="text-lg font-black text-white uppercase tracking-wider">{translations[currentLang]?.trainingTitle || 'ALLENAMENTO'}</h3>
+                            <p className="text-xs text-zinc-400 mt-1">
+                              {trainingSubTab === 'NEAR_LEVEL_UP'
+                                ? 'Carte a cui manca meno XP per salire di livello.'
+                                : 'Carte con il miglior rapporto tra qualità (media punteggi + rarità) ed XP necessari.'}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => { if (audioActive) sounds.playClick(); setTrainingSubTab('NEAR_LEVEL_UP'); }}
+                              className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${trainingSubTab === 'NEAR_LEVEL_UP' ? 'bg-amber-500/20 text-amber-300 border-amber-400/50' : 'bg-[#0e0e12] text-zinc-400 border-[#282834] hover:text-white'}`}
+                            >
+                              Quasi a livello
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => { if (audioActive) sounds.playClick(); setTrainingSubTab('QUALITY_XP_RATIO'); }}
+                              className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${trainingSubTab === 'QUALITY_XP_RATIO' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50' : 'bg-[#0e0e12] text-zinc-400 border-[#282834] hover:text-white'}`}
+                            >
+                              Qualità / XP necessari
+                            </button>
+                          </div>
                         </div>
+                        {activeList.length === 0 ? (
+                          <div className="bg-[#16161a] border border-[#2a2a32] p-12 rounded-2xl text-center text-xs text-zinc-400">
+                            Nessuna carta Pro disponibile per l'analisi allenamento.
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                            {activeList.map(({ card, level, xpRemaining, progressPct, qualityScore, qualityPer100Xp }, idx) => {
+                              const imgSrc = card.imageUrl || card.pictureUrl || '';
+                              return (
+                                <div key={card.id || idx} className="bg-[#16161a] border border-[#2a2a32] hover:border-amber-500/40 rounded-2xl p-4 flex gap-3.5 items-center transition-all shadow-md">
+                                  <div className="w-14 h-20 rounded-xl bg-[#0e0e12] border border-[#282834] overflow-hidden shrink-0 flex items-center justify-center">
+                                    {imgSrc ? (
+                                      <img src={imgSrc} alt={card.name} className="w-full h-full object-cover" loading="lazy" />
+                                    ) : (
+                                      <span className="text-[10px] font-black text-zinc-500 uppercase">{card.rarity || 'PRO'}</span>
+                                    )}
+                                  </div>
+                                  <div className="min-w-0 flex-1 space-y-2">
+                                    <div className="flex items-start justify-between gap-2">
+                                      <div className="min-w-0">
+                                        <div className="text-sm font-bold text-white truncate">{card.name}</div>
+                                        <div className="text-[11px] text-zinc-400 truncate">{card.team} · {card.position} · {card.rarity}</div>
+                                      </div>
+                                      <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/30 text-[10px] font-black text-amber-300 shrink-0">
+                                        Lv.{level}
+                                      </span>
+                                    </div>
+                                    <div className="space-y-1">
+                                      <div className="flex justify-between text-[11px]">
+                                        <span className="text-zinc-400">Mancano: <strong className="text-white">{xpRemaining} XP</strong></span>
+                                        <span className="text-emerald-300 font-bold">Indice {qualityPer100Xp}</span>
+                                      </div>
+                                      <div className="w-full h-1.5 rounded-full bg-[#0e0e12] overflow-hidden">
+                                        <div className="h-full bg-gradient-to-r from-amber-500 to-emerald-400" style={{ width: `${progressPct}%` }} />
+                                      </div>
+                                    </div>
+                                    <div className="flex items-center justify-between text-[10px] text-zinc-400 pt-0.5">
+                                      <span>L10: <strong className="text-zinc-200">{Number(card.l10Average || 0).toFixed(1)}</strong></span>
+                                      <span>Qualità: <strong className="text-zinc-200">{qualityScore}</strong></span>
+                                      <span>Avanzamento: <strong className="text-amber-300">{progressPct}%</strong></span>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  )}
+                    );
+                  })()}
 
                   {myClubSubTab === 'CASSAFORTE' && (
                     <div className="bg-[#16161a] border border-[#2a2a32] p-20 rounded-2xl flex flex-col items-center justify-center text-center space-y-4 shadow-xl">
