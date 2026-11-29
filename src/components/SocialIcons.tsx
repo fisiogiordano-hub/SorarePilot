@@ -1,6 +1,4 @@
-﻿import React from "react";
-
-export function TelegramLogo({ className = "w-6 h-6" }: { className?: string }) {
+﻿export function TelegramLogo({ className = "w-6 h-6" }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden="true">
       <circle cx="12" cy="12" r="12" fill="#26A5E4" />
@@ -35,3 +33,4 @@ export function YouTubeLogo({ className = "w-6 h-6" }: { className?: string }) {
     </svg>
   );
 }
+
