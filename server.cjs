@@ -1,4 +1,4 @@
-﻿require('dotenv').config();
+require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
@@ -20,7 +20,7 @@ const SORARE_CLIENT_ID = process.env.SORARE_CLIENT_ID || '';
 const SORARE_CLIENT_SECRET = process.env.SORARE_CLIENT_SECRET || '';
 const SORARE_REDIRECT_URI = process.env.SORARE_REDIRECT_URI || '';
 
-// Parametri di scalabilitÃ  e cache configurabili via env
+// Parametri di scalabilità e cache configurabili via env
 const SORARE_MAX_CONCURRENCY = Math.max(1, Number(process.env.SORARE_MAX_CONCURRENCY) || 6);
 const SORARE_REQUEST_TIMEOUT_MS = Math.max(2000, Number(process.env.SORARE_REQUEST_TIMEOUT_MS) || 12000);
 const USER_PROFILE_CACHE_TTL_MS = Math.max(5000, Number(process.env.USER_PROFILE_CACHE_TTL_MS) || 30000);
@@ -954,6 +954,9 @@ const CARDS_QUERY_FULL = `
             endDate
           }
           ... on Card {
+            cardL5: averageScore(type: LAST_FIVE_SO5_AVERAGE_SCORE)
+            cardL10: averageScore(type: LAST_TEN_PLAYED_SO5_AVERAGE_SCORE)
+            power
             player {
               id
               slug
@@ -1001,13 +1004,38 @@ const CARDS_QUERY_FULL = `
                   }
                 }
               }
-              l5: averageScore(type: LAST_FIVE_PLAYED)
-              l10: averageScore(type: LAST_TEN_PLAYED)
+              l5: averageScore(type: LAST_FIVE_SO5_AVERAGE_SCORE)
+              l10: averageScore(type: LAST_TEN_PLAYED_SO5_AVERAGE_SCORE)
               so5Scores(last: 20) {
                 score
-                status
+                scoreStatus
+                positionTyped
+                scoringVersion
+                decisiveScore {
+                  totalScore
+                }
                 game {
+                  id
                   date
+                  homeGoals
+                  awayGoals
+                  homeTeam {
+                    ... on Club {
+                      slug
+                      name
+                    }
+                  }
+                  awayTeam {
+                    ... on Club {
+                      slug
+                      name
+                    }
+                  }
+                  competition {
+                    slug
+                    name
+                    displayName
+                  }
                 }
               }
             }
@@ -1043,6 +1071,9 @@ const CARDS_QUERY_WITH_GAMES = `
             endDate
           }
           ... on Card {
+            cardL5: averageScore(type: LAST_FIVE_SO5_AVERAGE_SCORE)
+            cardL10: averageScore(type: LAST_TEN_PLAYED_SO5_AVERAGE_SCORE)
+            power
             player {
               id
               slug
@@ -1072,6 +1103,8 @@ const CARDS_QUERY_WITH_GAMES = `
                   }
                 }
               }
+              l5: averageScore(type: LAST_FIVE_SO5_AVERAGE_SCORE)
+              l10: averageScore(type: LAST_TEN_PLAYED_SO5_AVERAGE_SCORE)
               so5Scores(last: 20) {
                 score
               }
@@ -1108,6 +1141,9 @@ const CARDS_QUERY_FALLBACK = `
             endDate
           }
           ... on Card {
+            cardL5: averageScore(type: LAST_FIVE_SO5_AVERAGE_SCORE)
+            cardL10: averageScore(type: LAST_TEN_PLAYED_SO5_AVERAGE_SCORE)
+            power
             player {
               id
               slug
@@ -1118,6 +1154,8 @@ const CARDS_QUERY_FALLBACK = `
                 name
                 pictureUrl
               }
+              l5: averageScore(type: LAST_FIVE_SO5_AVERAGE_SCORE)
+              l10: averageScore(type: LAST_TEN_PLAYED_SO5_AVERAGE_SCORE)
               so5Scores(last: 20) {
                 score
               }
@@ -1430,14 +1468,31 @@ app.post('/api/user-cards', async (req, res) => {
           }
           return typeof s === 'number' && !isNaN(s) && s > 0;
         }).map(s => (typeof s === 'object' ? s.score : s));
-        const last5 = playedScores.slice(0, 5);
-        const fallbackL5 = last5.length > 0 ? Math.round(last5.reduce((x, y) => x + y, 0) / last5.length) : 0;
-        const last10 = playedScores.slice(0, 10);
-        const fallbackL10 = last10.length > 0 ? Math.round(last10.reduce((x, y) => x + y, 0) / last10.length) : 0;
-        const l5Average = typeof card.player?.l5 === 'number' && !isNaN(card.player.l5) ? Math.round(card.player.l5) : fallbackL5;
-        const l10Average = typeof card.player?.l10 === 'number' && !isNaN(card.player.l10) ? Math.round(card.player.l10) : fallbackL10;
+        const rawL5 = typeof card.cardL5 === 'number' && !isNaN(card.cardL5) ? card.cardL5 : card.player?.l5;
+        const rawL10 = typeof card.cardL10 === 'number' && !isNaN(card.cardL10) ? card.cardL10 : card.player?.l10;
+        const l5Average = typeof rawL5 === 'number' && !isNaN(rawL5) ? Math.round(rawL5) : 0;
+        const l10Average = typeof rawL10 === 'number' && !isNaN(rawL10) ? Math.round(rawL10) : 0;
 
         const gameInfo = extractNextGameWeekInfo(card.player?.activeClub, nextGwWindow);
+        const officialScores = rawScores
+          .filter(s => s && typeof s === 'object')
+          .map(s => ({
+            score: typeof s.score === 'number' && !isNaN(s.score) ? s.score : null,
+            scoreStatus: s.scoreStatus || (s.status ? String(s.status).toUpperCase() : null),
+            position: s.positionTyped || s.position || null,
+            scoringVersion: typeof s.scoringVersion === 'number' ? s.scoringVersion : null,
+            decisiveScore: typeof s.decisiveScore?.totalScore === 'number' ? s.decisiveScore.totalScore : null,
+            game: s.game ? {
+              id: s.game.id || null,
+              date: s.game.date || null,
+              homeGoals: typeof s.game.homeGoals === 'number' ? s.game.homeGoals : null,
+              awayGoals: typeof s.game.awayGoals === 'number' ? s.game.awayGoals : null,
+              homeTeam: s.game.homeTeam?.name || null,
+              awayTeam: s.game.awayTeam?.name || null,
+              competition: s.game.competition?.displayName || s.game.competition?.name || null
+            } : null
+          }));
+
         const officialU23 =
           typeof card.player?.u23Eligible === 'boolean' ? card.player.u23Eligible : undefined;
 
@@ -1453,8 +1508,23 @@ app.post('/api/user-cards', async (req, res) => {
           team: card.player?.activeClub?.name || 'Squadra',
           l10Average,
           l5Average,
+          officialScores,
           priceEur: lastPriceEur,
-          xpBonus: 0,
+          xpBonus: (() => {
+            const parsePct = (v) => {
+              if (v === null || v === undefined) return 0;
+              const n = Number(String(v).replace('%', '').replace(',', '.').trim());
+              return Number.isFinite(n) ? n : 0;
+            };
+            const pVal = parsePct(card.power);
+            if (pVal > 1) return Math.round(pVal);
+            const bd = card.powerBreakdown;
+            if (bd && typeof bd === 'object') {
+              const sum = parsePct(bd.collection) + parsePct(bd.fidelity) + parsePct(bd.lineup) + parsePct(bd.captain) + parsePct(bd.boost);
+              if (sum !== 0) return Math.round(sum);
+            }
+            return 0;
+          })(),
           isAvailable: canPlayLineup,
           canPlayLineup,
           isInVault,
@@ -1486,6 +1556,8 @@ app.post('/api/user-cards', async (req, res) => {
           sealed: isSealed,
           isInVault,
           lastDurationDays,
+          priceEth: lastPriceEur > 0 ? Number((lastPriceEur / 2800).toFixed(4)) : 0,
+          cardSubtitle: isListed ? 'In vendita' : (returnedFromSale && returnedAt ? 'Rientrata il ' + new Date(returnedAt).toLocaleDateString('it-IT', { day: '2-digit', month: 'short' }) : (card.inSeason ? 'In-Season' : 'Galleria')),
           askingPrice: lastPriceEur,
           player: card.player ? {
             id: card.player.id,
@@ -1726,7 +1798,7 @@ app.post('/api/submit-missions', async (req, res) => {
 
   if (invalidSubmission) {
     return res.status(400).json({
-      error: 'Una o piÃ¹ missioni contengono dati non validi.'
+      error: 'Una o più missioni contengono dati non validi.'
     });
   }
 
@@ -1854,12 +1926,12 @@ maintenanceTimer.unref();
 
 const server = app.listen(PORT, () => {
   console.log('======================================');
-  console.log('ðŸš€ SERVER SORAREPILOT ATTIVO');
-  console.log(`ðŸŒ Porta: ${PORT}`);
-  console.log(`ðŸ“ Missioni: ${MISSIONS_FILE}`);
-  console.log(`ðŸ“ Tracker vendite: ${SALES_TRACKER_FILE}`);
-  console.log(`ðŸ“¦ Frontend dist: ${DIST_DIR}`);
-  console.log(`âš¡ Max concorrenza Sorare: ${SORARE_MAX_CONCURRENCY}`);
+  console.log('🚀 SERVER SORAREPILOT ATTIVO');
+  console.log(`🌐 Porta: ${PORT}`);
+  console.log(`📁 Missioni: ${MISSIONS_FILE}`);
+  console.log(`📁 Tracker vendite: ${SALES_TRACKER_FILE}`);
+  console.log(`📦 Frontend dist: ${DIST_DIR}`);
+  console.log(`⚡ Max concorrenza Sorare: ${SORARE_MAX_CONCURRENCY}`);
   console.log('======================================');
 });
 
