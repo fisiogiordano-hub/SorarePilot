@@ -1,5 +1,6 @@
 ﻿import { playInsertCoinReady, formatInsertCoinReady } from './retroCue';
 import React, { useMemo, useState, useEffect, useRef } from 'react';
+import { TelegramLogo, XLogo, DiscordLogo, YouTubeLogo } from "./components/SocialIcons";
 import { 
   Users, 
   RefreshCw, 
@@ -277,21 +278,21 @@ export const AssistenzaModule: React.FC<{
       title: "TELEGRAM",
       url: "https://t.me/SorareAvatar",
       displayUrl: "t.me/SorareAvatar",
-      icon: "✈️",
+      icon: <TelegramLogo className="w-6 h-6" />,
       bgBadge: "bg-blue-500/20 text-blue-400 border-blue-500/30"
     },
     {
       title: "X - TWITTER",
       url: "https://x.com/SorareAvatar",
       displayUrl: "x.com/SorareAvatar",
-      icon: "✖️",
+      icon: <XLogo className="w-5 h-5" />,
       bgBadge: "bg-zinc-700/40 text-zinc-200 border-zinc-600"
     },
     {
       title: "DISCORD",
       url: "https://discord.gg/Drnfmejc",
       displayUrl: "discord.gg/Drnfmejc",
-      icon: "💬",
+      icon: <DiscordLogo className="w-6 h-6" />,
       bgBadge: "bg-indigo-500/20 text-indigo-400 border-indigo-500/30"
     }
   ];
@@ -363,21 +364,21 @@ export const CommunityModule: React.FC<{
       title: "X - TWITTER",
       url: "https://x.com/SorareAvatar",
       displayUrl: "x.com/SorareAvatar",
-      icon: "✖️",
+      icon: <XLogo className="w-5 h-5" />,
       bgBadge: "bg-zinc-700/40 text-zinc-200 border-zinc-600"
     },
     {
       title: "CANALE DISCORD DOUBLET9095",
       url: "https://discord.gg/ZG2EsABDQ",
       displayUrl: "discord.gg/ZG2EsABDQ",
-      icon: "💬",
+      icon: <DiscordLogo className="w-6 h-6" />,
       bgBadge: "bg-indigo-500/20 text-indigo-400 border-indigo-500/30"
     },
     {
       title: "CANALE YOUTUBE",
       url: "https://www.youtube.com/@sorare.avatar",
       displayUrl: "youtube.com/@sorare.avatar",
-      icon: "▶️",
+      icon: <YouTubeLogo className="w-6 h-6" />,
       bgBadge: "bg-red-500/20 text-red-400 border-red-500/30"
     }
   ];
@@ -392,7 +393,7 @@ export const CommunityModule: React.FC<{
         </div>
         <div>
           <h2 className="text-2xl font-bold">{t('community') || 'Community & Canali Ufficiali'}</h2>
-          <p className="text-xs text-zinc-400 mt-0.5">{t('supportSubtitle') || 'Contattami sulla piattaforma che preferisci per ricevere supporto.'}</p>
+          <p className="text-xs text-zinc-400 mt-0.5">Condividi insieme a tutti noi la grande avventura su Sorare!</p>
         </div>
       </div>
 
@@ -1132,7 +1133,7 @@ export const HomeModule: React.FC<{
             style={{
               transform: isCircleHovered ? 'scale(1.05)' : 'scale(1)',
               transition: 'transform 300ms ease',
-              cursor: isCircleHovered ? 'pointer' : 'default',
+              cursor: "url('/red-cursor.png') 0 0, auto",
             }}
             className="w-72 h-72 sm:w-[380px] sm:h-[380px] rounded-full overflow-hidden shrink-0 flex items-center justify-center bg-[#0a0a0c] border-[7px] border-zinc-200 pointer-events-auto"
           >
@@ -1176,7 +1177,7 @@ export const HomeModule: React.FC<{
                 transform: isCircleHovered ? 'scale(1.05)' : 'scale(1)',
                 transition: 'transform 300ms ease',
                 filter: 'drop-shadow(0 0 22px rgba(99, 102, 241, 0.8)) brightness(1.05)',
-                cursor: isCircleHovered ? 'pointer' : 'default',
+                cursor: "url('/red-cursor.png') 0 0, auto",
               }}
               onMouseEnter={() => setIsTitleHovered(true)} onMouseLeave={() => setIsTitleHovered(false)} className="relative inline-flex justify-center pointer-events-auto"
               title={t('visitYoutube') || 'Visita il canale YouTube'}
@@ -1201,7 +1202,7 @@ export const HomeModule: React.FC<{
             if (audioActive) sounds.playClick();
             setActiveTab('MISSIONS');
           }}
-          style={{ cursor: accountName ? 'pointer' : 'not-allowed' }}
+          style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
           className={`absolute -top-30 sm:-top-38 group flex flex-col items-center transition-all z-20 pointer-events-auto ${accountName ? 'hover:scale-110' : 'opacity-40'}`}
         >
           <div className="w-14 h-14 sm:w-18 sm:h-18 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-2xl group-hover:border-[#00bfff]">
@@ -1220,7 +1221,7 @@ export const HomeModule: React.FC<{
             if (audioActive) sounds.playClick();
             setActiveTab('SCOUTING');
           }}
-          style={{ cursor: accountName ? 'pointer' : 'not-allowed' }}
+          style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
           className={`absolute -top-2 -left-12 sm:-top-10 sm:left-[120px] group flex flex-col items-center transition-all z-20 pointer-events-auto ${accountName ? 'hover:scale-110' : 'opacity-40'}`}
         >
           <div className="w-14 h-14 sm:w-18 sm:h-18 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-2xl group-hover:border-[#00ff66]">
@@ -1239,7 +1240,7 @@ export const HomeModule: React.FC<{
             if (audioActive) sounds.playClick();
             setActiveTab('ARENA');
           }}
-          style={{ cursor: accountName ? 'pointer' : 'not-allowed' }}
+          style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
           className={`absolute -top-2 -right-12 sm:-top-10 sm:right-[120px] group flex flex-col items-center transition-all z-20 pointer-events-auto ${accountName ? 'hover:scale-110' : 'opacity-40'}`}
         >
           <div className="w-14 h-14 sm:w-18 sm:h-18 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-2xl group-hover:border-[#ffea00]">
@@ -1258,7 +1259,7 @@ export const HomeModule: React.FC<{
             if (audioActive) sounds.playClick();
             setActiveTab('SELLING');
           }}
-          style={{ cursor: accountName ? 'pointer' : 'not-allowed' }}
+          style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
           className={`absolute top-52 -left-20 sm:top-56 sm:left-[64px] group flex flex-col items-center transition-all z-20 pointer-events-auto ${accountName ? 'hover:scale-110' : 'opacity-40'}`}
         >
           <div className="w-14 h-14 sm:w-18 sm:h-18 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-2xl group-hover:border-[#ff003c]">
@@ -1277,7 +1278,7 @@ export const HomeModule: React.FC<{
             if (audioActive) sounds.playClick();
             setActiveTab('CRAFT');
           }}
-          style={{ cursor: accountName ? 'pointer' : 'not-allowed' }}
+          style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
           className={`absolute top-52 -right-20 sm:top-56 sm:right-[64px] group flex flex-col items-center transition-all z-20 pointer-events-auto ${accountName ? 'hover:scale-110' : 'opacity-40'}`}
         >
           <div className="w-14 h-14 sm:w-18 sm:h-18 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-2xl group-hover:border-[#d000ff]">
@@ -1379,7 +1380,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
                 if (audioActive) sounds.playClick();
                 handleRestrictedTab('SET');
               }}
-              style={{ cursor: !accountName ? 'not-allowed' : isSetSelected ? 'default' : 'pointer' }}
+              style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
               className={`w-1/2 py-1.5 rounded-lg text-center font-extrabold flex items-center justify-center space-x-1.5 transition-all ${
                 !accountName ? 'opacity-40' : ''
               } ${isSetSelected ? 'bg-[#1c1c24] text-white shadow opacity-100' : 'hover:text-white opacity-70'}`}
@@ -1395,7 +1396,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
                 if (audioActive) sounds.playClick();
                 setActiveTab('MISSIONS');
               }}
-              style={{ cursor: !accountName ? 'not-allowed' : isProSelected ? 'default' : 'pointer' }}
+              style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
               className={`w-1/2 py-1.5 rounded-lg text-center font-extrabold shadow flex items-center justify-center space-x-1.5 transition-all ${
                 !accountName ? 'opacity-40' : ''
               } ${isProSelected ? 'bg-[#1c1c24] text-white opacity-100' : 'hover:text-white opacity-70 bg-transparent shadow-none'}`}
@@ -1465,7 +1466,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
                 if (audioActive) sounds.playClick();
                 handleRestrictedTab('MISSIONS');
               }}
-              style={{ cursor: accountName ? 'pointer' : 'not-allowed' }}
+              style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
               className={`w-full px-4 py-3 rounded-xl flex items-center space-x-3.5 transition-all group ${
                 !accountName ? 'opacity-40' : ''
               } ${getItemStyle('MISSIONS')}`}
@@ -1483,7 +1484,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
                 if (audioActive) sounds.playClick();
                 handleRestrictedTab('SCOUTING');
               }}
-              style={{ cursor: accountName ? 'pointer' : 'not-allowed' }}
+              style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
               className={`w-full px-4 py-3 rounded-xl flex items-center space-x-3.5 transition-all group ${
                 !accountName ? 'opacity-40' : ''
               } ${getItemStyle('SCOUTING')}`}
@@ -1501,7 +1502,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
                 if (audioActive) sounds.playClick();
                 handleRestrictedTab('ARENA');
               }}
-              style={{ cursor: accountName ? 'pointer' : 'not-allowed' }}
+              style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
               className={`w-full px-4 py-3 rounded-xl flex items-center space-x-3.5 transition-all group ${
                 !accountName ? 'opacity-40' : ''
               } ${getItemStyle('ARENA')}`}
@@ -1519,7 +1520,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
                 if (audioActive) sounds.playClick();
                 handleRestrictedTab('SELLING');
               }}
-              style={{ cursor: accountName ? 'pointer' : 'not-allowed' }}
+              style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
               className={`w-full px-4 py-3 rounded-xl flex items-center space-x-3.5 transition-all group ${
                 !accountName ? 'opacity-40' : ''
               } ${getItemStyle('SELLING')}`}
@@ -1537,7 +1538,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
                 if (audioActive) sounds.playClick();
                 handleRestrictedTab('CRAFT');
               }}
-              style={{ cursor: accountName ? 'pointer' : 'not-allowed' }}
+              style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
               className={`w-full px-4 py-3 rounded-xl flex items-center space-x-3.5 transition-all group ${
                 !accountName ? 'opacity-40' : ''
               } ${getItemStyle('CRAFT')}`}
@@ -1560,7 +1561,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
                 if (audioActive) sounds.playClick();
                 alert(t('guideInfo') || 'Guida & info');
               }}
-              style={{ cursor: accountName ? 'pointer' : 'not-allowed' }}
+              style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
               className={`w-full px-4 py-3 rounded-xl flex items-center space-x-3.5 font-bold text-base transition-all group ${
                 !accountName ? 'opacity-40 text-zinc-400' : 'text-[#9a9aa8] hover:bg-[#15151a] hover:text-white'
               }`}
@@ -1578,7 +1579,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
                 if (audioActive) sounds.playClick();
                 setActiveTab('COMMUNITY');
               }}
-              style={{ cursor: accountName ? 'pointer' : 'not-allowed' }}
+              style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
               className={`w-full px-4 py-3 rounded-xl flex items-center space-x-3.5 transition-all group ${
                 !accountName ? 'opacity-40 text-zinc-400 font-bold text-base' : getItemStyle('COMMUNITY')
               }`}
@@ -1596,7 +1597,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
                 if (audioActive) sounds.playClick();
                 setActiveTab('ASSISTENZA');
               }}
-              style={{ cursor: accountName ? 'pointer' : 'not-allowed' }}
+              style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
               className={`w-full px-4 py-3 rounded-xl flex items-center space-x-3.5 transition-all group ${
                 !accountName ? 'opacity-40 text-zinc-400 font-bold text-base' : getItemStyle('ASSISTENZA')
               }`}
@@ -1614,7 +1615,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
                 if (audioActive) sounds.playClick();
                 setActiveTab('SETTING');
               }}
-              style={{ cursor: accountName ? 'pointer' : 'not-allowed' }}
+              style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
               className={`w-full px-4 py-3 rounded-xl flex items-center space-x-3.5 transition-all group ${
                 !accountName ? 'opacity-40 text-zinc-400 font-bold text-base' : getItemStyle('SETTING')
               }`}
@@ -3613,7 +3614,11 @@ export default function App() {
     '/audio/3.mp3',
     '/audio/4.mp3',
     '/audio/5.mp3',
-    '/audio/6.mp3'
+    '/audio/6.mp3',
+    '/audio/7.mp3',
+    '/audio/8.mp3',
+    '/audio/9.mp3',
+    '/audio/10.mp3'
   ];
 
   const CONSTANT_MUSIC_VOLUME = 0.15;
@@ -5058,3 +5063,9 @@ export default function App() {
     </div>
   );
 }
+
+
+
+
+
+

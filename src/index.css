@@ -1,27 +1,41 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
 
 body {
   margin: 0;
   background-color: #09090b;
   color: #f4f4f5;
   font-family: system-ui, -apple-system, sans-serif;
-  cursor: url('/red-cursor.png') 0 0, auto !important;
 }
 
-/* ==========================================
-   FORZA IL CURSORE PERSONALIZZATO SU TUTTO
-   ========================================== */
+/* Forza il cursore rosso su tutti gli elementi e stati (incluso clic/active/focus) */
 :root,
 html,
 body,
 #root,
-*, *::before, *::after,
-*:hover, *:active, *:focus, *:focus-visible,
-::-webkit-scrollbar,
-::-webkit-scrollbar-track,
-::-webkit-scrollbar-thumb,
-::-webkit-scrollbar-corner,
-a, button, input, select, textarea, [role="button"] {
+*,
+*::before,
+*::after,
+*:hover,
+*:active,
+*:focus,
+*:focus-visible,
+a,
+a:hover,
+a:active,
+a:focus,
+button,
+button:hover,
+button:active,
+button:focus,
+input,
+select,
+textarea,
+[role="button"],
+[role="button"]:hover,
+[role="button"]:active,
+.cursor-pointer,
+.cursor-pointer:hover,
+.cursor-pointer:active {
   cursor: url('/red-cursor.png') 0 0, auto !important;
 }
 
@@ -30,8 +44,7 @@ html,
 body,
 main,
 aside,
-.custom-scrollbar,
-* {
+.custom-scrollbar {
   scrollbar-width: auto !important;
   scrollbar-color: #9ca3af #18181b !important;
 }

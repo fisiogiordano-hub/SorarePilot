@@ -1,4 +1,4 @@
-export type Lang = 'IT' | 'EN' | 'FR' | 'ES';
+﻿export type Lang = 'IT' | 'EN' | 'FR' | 'ES';
 
 export const translations: Record<Lang, Record<string, string>> = {
   IT: {
@@ -64,7 +64,7 @@ export const translations: Record<Lang, Record<string, string>> = {
 
     // Assistenza & Link (AssistenzaModule)
     supportAndLinks: "Assistenza & Link Utili",
-    supportSubtitle: "Contattaci o unisciti alle nostre community ufficiali per ricevere supporto.",
+    supportSubtitle: "Contattami o unisciti alle nostre community per ricevere supporto.",
 
     // Live (LiveModule)
     liveScoresTitle: "Live Punteggi",
@@ -214,7 +214,7 @@ export const translations: Record<Lang, Record<string, string>> = {
     gdprExportNotice: "GDPR rights include access, rectification, and erasure of personal data.",
 
     supportAndLinks: "Support & Useful Links",
-    supportSubtitle: "Contact us or join our official communities for support.",
+    supportSubtitle: "Contattami o unisciti alle nostre community per ricevere supporto.",
 
     liveScoresTitle: "Live Scores",
     comingSoon: "Coming Soon",
@@ -359,7 +359,7 @@ export const translations: Record<Lang, Record<string, string>> = {
     gdprExportNotice: "Les droits RGPD incluent l'accès, la rectification et l'effacement des données personnelles.",
 
     supportAndLinks: "Assistance & Liens Utiles",
-    supportSubtitle: "Contactez-nous ou rejoignez nos communautés officielles pour obtenir de l'aide.",
+    supportSubtitle: "Contattami o unisciti alle nostre community per ricevere supporto.'aide.",
 
     liveScoresTitle: "Scores en direct",
     comingSoon: "Prochainement",
@@ -504,7 +504,7 @@ export const translations: Record<Lang, Record<string, string>> = {
     gdprExportNotice: "Los derechos de RGPD incluyen el acceso, rectificación y supresión de datos personales.",
 
     supportAndLinks: "Asistencia y Enlaces Útiles",
-    supportSubtitle: "Contáctanos o únete a nuestras comunidades oficiales para recibir asistencia.",
+    supportSubtitle: "Contattami o unisciti alle nostre community per ricevere supporto.",
 
     liveScoresTitle: "Puntuaciones en vivo",
     comingSoon: "Próximamente",
@@ -592,3 +592,4 @@ export const translations: Record<Lang, Record<string, string>> = {
     welcomeMessage: "Bienvenido a bordo, Pilote.",
   }
 };
+
