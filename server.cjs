@@ -20,7 +20,7 @@ const SORARE_CLIENT_ID = process.env.SORARE_CLIENT_ID || '';
 const SORARE_CLIENT_SECRET = process.env.SORARE_CLIENT_SECRET || '';
 const SORARE_REDIRECT_URI = process.env.SORARE_REDIRECT_URI || '';
 
-// Parametri di scalabilità e cache configurabili via env
+// Parametri di scalabilitÃ  e cache configurabili via env
 const SORARE_MAX_CONCURRENCY = Math.max(1, Number(process.env.SORARE_MAX_CONCURRENCY) || 6);
 const SORARE_REQUEST_TIMEOUT_MS = Math.max(2000, Number(process.env.SORARE_REQUEST_TIMEOUT_MS) || 12000);
 const USER_PROFILE_CACHE_TTL_MS = Math.max(5000, Number(process.env.USER_PROFILE_CACHE_TTL_MS) || 30000);
@@ -963,7 +963,6 @@ const CARDS_QUERY_FULL = `
               displayName
               position
               age
-              dateOfBirth
               u23Eligible
               activeClub {
                 slug
@@ -1080,7 +1079,6 @@ const CARDS_QUERY_WITH_GAMES = `
               displayName
               position
               age
-              dateOfBirth
               u23Eligible
               activeClub {
                 slug
@@ -1255,61 +1253,12 @@ function collectLineupCardRefs(node, cardIds, cardSlugs, insideCardsContainer = 
 }
 
 async function fetchActiveLineupCardSets(token, userKey = 'default') {
-  const cardIds = new Set();
-  const cardSlugs = new Set();
-  if (!token) return { cardIds, cardSlugs };
-
-  const candidateQueries = [
-    {
-      name: 'so5Lineups_cards',
-      query: `query GetSo5LineupsCards { currentUser { id slug so5Lineups { id cards { id slug } } } }`
-    },
-    {
-      name: 'so5Lineups_slots',
-      query: `query GetSo5LineupsSlots { currentUser { id slug so5Lineups { id slots { card { id slug } } } } }`
-    },
-    {
-      name: 'so5Lineups_lineupCards',
-      query: `query GetSo5LineupsLineupCards { currentUser { id slug so5Lineups { id lineupCards { card { id slug } } } } }`
-    },
-    {
-      name: 'activeSo5Lineups_cards',
-      query: `query GetActiveSo5LineupsCards { currentUser { id slug activeSo5Lineups { id cards { id slug } } } }`
-    },
-    {
-      name: 'upcomingSo5Lineups_cards',
-      query: `query GetUpcomingSo5LineupsCards { currentUser { id slug upcomingSo5Lineups { id cards { id slug } } } }`
-    },
-    {
-      name: 'lineups_cards',
-      query: `query GetLineupsCards { currentUser { id slug lineups { id cards { id slug } } } }`
-    },
-    {
-      name: 'so5Lineups_nodes',
-      query: `query GetSo5LineupsNodes { currentUser { id slug so5Lineups { id cards { nodes { id slug } } } } }`
-    }
-  ];
-
-  for (let i = 0; i < candidateQueries.length; i++) {
-    const item = candidateQueries[i];
-    const cacheKey = `active-lineups:${userKey}:${i}:${item.name}`;
-    try {
-      const data = await sorareGraphQL(item.query, {}, token, { retries: 0, cacheTtlMs: 30000, cacheKey });
-      if (data?.currentUser) {
-        collectLineupCardRefs(data.currentUser, cardIds, cardSlugs, false);
-        if (cardIds.size > 0 || cardSlugs.size > 0) {
-          console.log(`[LINEUPS] Query "${item.name}" ha trovato ${cardIds.size} ID e ${cardSlugs.size} slug in formazione.`);
-          break;
-        }
-      }
-    } catch (err) {
-      console.warn(`[LINEUPS] Query "${item.name}" fallita:`, err?.message || err);
-    }
+  if (token && !globalThis.__sorareLineupsDisabledLogged) {
+    globalThis.__sorareLineupsDisabledLogged = true;
+    console.log('[LINEUPS] Query su CurrentUser disabilitate: campi non presenti sullo schema GraphQL.');
   }
-
-  return { cardIds, cardSlugs };
+  return { cardIds: new Set(), cardSlugs: new Set() };
 }
-
 app.post('/api/user-cards', async (req, res) => {
   const { token, after = null } = req.body || {};
 
@@ -1332,6 +1281,12 @@ app.post('/api/user-cards', async (req, res) => {
 
     const cardsData = currentUser.cards;
     const cardNodes = cardsData?.nodes || [];
+    if (cardNodes.length > 0 && !globalThis.__loggedSampleCardSeason) {
+      globalThis.__loggedSampleCardSeason = true;
+      const sample = cardNodes[0];
+      console.log('[SEASON_DEBUG] keys:', Object.keys(sample || {}));
+      console.log('[SEASON_DEBUG] sample:', { id: sample?.id, slug: sample?.slug, name: sample?.name, rarityTyped: sample?.rarityTyped, inSeason: sample?.inSeason, season: sample?.season });
+    }
     const nextGwWindow = getNextGameWeekWindow();
     const candidateKeys = [currentUser.id, currentUser.slug, currentUser.nickname, 'default'].filter(Boolean);
     const userKey = currentUser.id || currentUser.slug || currentUser.nickname || 'default';
@@ -1539,6 +1494,60 @@ app.post('/api/user-cards', async (req, res) => {
           competitionSlug: gameInfo.competitionSlug,
           leagueSlug: gameInfo.leagueSlug,
           activeCompetitions: gameInfo.activeCompetitions,
+          ...(() => {
+            const pStatus = String(card.player?.playingStatus || '').toUpperCase();
+            const club = card.player?.activeClub || null;
+            const hasClubSlug = Boolean(club && String(club.slug || club.name || '').trim());
+            const domLeagueSlug = String(club?.domesticLeague?.slug || '').trim().toLowerCase();
+            const domLeagueName = String(club?.domesticLeague?.displayName || club?.domesticLeague?.name || '').trim().toLowerCase();
+
+            const rawActiveComps = Array.isArray(club?.activeCompetitions) ? club.activeCompetitions : [];
+            const upcomingComps = Array.isArray(club?.upcomingGames)
+              ? club.upcomingGames.map(g => g?.competition).filter(Boolean)
+              : [];
+
+            const combinedComps = [...rawActiveComps, ...upcomingComps];
+
+            const domInActiveComps = domLeagueSlug
+              ? combinedComps.some(c => String(c?.slug || '').trim().toLowerCase() === domLeagueSlug)
+              : false;
+
+            const intlKeywords = [
+              'afc', 'champions-league-elite', 'afc-champions',
+              'conmebol', 'libertadores', 'copa-libertadores',
+              'concacaf', 'champions-cup', 'leagues-cup', 'campeones',
+              'sudamericana', 'copa-sudamericana', 'recopa',
+              'fifa', 'club-world-cup', 'world-cup', 'intercontinental',
+              'uefa', 'champions-league', 'uefa-champions', 'ucl',
+              'europa-league', 'uefa-europa', 'uel',
+              'conference-league', 'uefa-conference', 'uecl',
+              'caf', 'ofc', 'international', 'continental', 'super-cup', 'supercup'
+            ];
+            const excludedKeywords = ['friendly', 'friendlies', 'amichevol', 'preseason', 'pre-season'];
+
+            const hasCoveredIntlComp = combinedComps.some(c => {
+              const slug = String(c?.slug || '').trim().toLowerCase();
+              const name = String(c?.displayName || c?.name || '').trim().toLowerCase();
+              const combined = `${slug} ${name}`.trim();
+              if (!combined) return false;
+              if (excludedKeywords.some(k => combined.includes(k))) return false;
+              if (domLeagueSlug && slug === domLeagueSlug) return false;
+              if (domLeagueName && name === domLeagueName) return false;
+              return intlKeywords.some(k => combined.includes(k));
+            });
+
+            let xBadgeType = null;
+            if (pStatus === 'RETIRED' || !hasClubSlug) {
+              xBadgeType = 'red';
+            } else if (!domInActiveComps && hasCoveredIntlComp) {
+              xBadgeType = 'blue';
+            }
+            return {
+              xBadgeType,
+              hasX: Boolean(xBadgeType),
+              playingStatus: pStatus || undefined
+            };
+          })(),
           u23Eligible: officialU23,
           opponent: gameInfo.opponent,
           isHome: gameInfo.isHome,
@@ -1565,8 +1574,62 @@ app.post('/api/user-cards', async (req, res) => {
             displayName: card.player.displayName,
             position: card.player.position,
             age: card.player.age,
-            birthDate: card.player.dateOfBirth,
-            u23Eligible: officialU23,
+            birthDate: (card.player.birthDate ?? null),
+            ...(() => {
+            const pStatus = String(card.player?.playingStatus || '').toUpperCase();
+            const club = card.player?.activeClub || null;
+            const hasClubSlug = Boolean(club && String(club.slug || club.name || '').trim());
+            const domLeagueSlug = String(club?.domesticLeague?.slug || '').trim().toLowerCase();
+            const domLeagueName = String(club?.domesticLeague?.displayName || club?.domesticLeague?.name || '').trim().toLowerCase();
+
+            const rawActiveComps = Array.isArray(club?.activeCompetitions) ? club.activeCompetitions : [];
+            const upcomingComps = Array.isArray(club?.upcomingGames)
+              ? club.upcomingGames.map(g => g?.competition).filter(Boolean)
+              : [];
+
+            const combinedComps = [...rawActiveComps, ...upcomingComps];
+
+            const domInActiveComps = domLeagueSlug
+              ? combinedComps.some(c => String(c?.slug || '').trim().toLowerCase() === domLeagueSlug)
+              : false;
+
+            const intlKeywords = [
+              'afc', 'champions-league-elite', 'afc-champions',
+              'conmebol', 'libertadores', 'copa-libertadores',
+              'concacaf', 'champions-cup', 'leagues-cup', 'campeones',
+              'sudamericana', 'copa-sudamericana', 'recopa',
+              'fifa', 'club-world-cup', 'world-cup', 'intercontinental',
+              'uefa', 'champions-league', 'uefa-champions', 'ucl',
+              'europa-league', 'uefa-europa', 'uel',
+              'conference-league', 'uefa-conference', 'uecl',
+              'caf', 'ofc', 'international', 'continental', 'super-cup', 'supercup'
+            ];
+            const excludedKeywords = ['friendly', 'friendlies', 'amichevol', 'preseason', 'pre-season'];
+
+            const hasCoveredIntlComp = combinedComps.some(c => {
+              const slug = String(c?.slug || '').trim().toLowerCase();
+              const name = String(c?.displayName || c?.name || '').trim().toLowerCase();
+              const combined = `${slug} ${name}`.trim();
+              if (!combined) return false;
+              if (excludedKeywords.some(k => combined.includes(k))) return false;
+              if (domLeagueSlug && slug === domLeagueSlug) return false;
+              if (domLeagueName && name === domLeagueName) return false;
+              return intlKeywords.some(k => combined.includes(k));
+            });
+
+            let xBadgeType = null;
+            if (pStatus === 'RETIRED' || !hasClubSlug) {
+              xBadgeType = 'red';
+            } else if (!domInActiveComps && hasCoveredIntlComp) {
+              xBadgeType = 'blue';
+            }
+            return {
+              xBadgeType,
+              hasX: Boolean(xBadgeType),
+              playingStatus: pStatus || undefined
+            };
+          })(),
+          u23Eligible: officialU23,
             activeClub: card.player.activeClub ? {
               slug: card.player.activeClub.slug,
               name: card.player.activeClub.name,
@@ -1589,6 +1652,27 @@ app.post('/api/user-cards', async (req, res) => {
 
       if (trackerChanged) {
         await saveSalesTrackerAsync(trackerData);
+      }
+
+      try {
+        const xSample = mapped
+          .filter(c => c.xBadgeType || c.player?.xBadgeType)
+          .slice(0, 25)
+          .map((c, idx) => {
+            const rawCard = cardNodes[idx] || {};
+            const clubRaw = rawCard.player?.activeClub || {};
+            return {
+              player: c.player?.displayName,
+              badge: c.xBadgeType || c.player?.xBadgeType,
+              status: rawCard.player?.playingStatus,
+              domLeague: clubRaw.domesticLeague ? `${clubRaw.domesticLeague.slug} (${clubRaw.domesticLeague.name})` : null,
+              activeComps: (clubRaw.activeCompetitions || []).map(x => `${x.slug}:${x.name}`),
+              upcomingComps: (clubRaw.upcomingGames || []).map(g => g?.competition ? `${g.competition.slug}:${g.competition.name}` : null).filter(Boolean)
+            };
+          });
+        console.log('[X-BADGE-DIAGNOSTIC]', JSON.stringify(xSample, null, 2));
+      } catch (e) {
+        console.log('[X-BADGE-DIAGNOSTIC-ERR]', e.message);
       }
 
       return mapped;
@@ -1798,7 +1882,7 @@ app.post('/api/submit-missions', async (req, res) => {
 
   if (invalidSubmission) {
     return res.status(400).json({
-      error: 'Una o più missioni contengono dati non validi.'
+      error: 'Una o piÃ¹ missioni contengono dati non validi.'
     });
   }
 
@@ -1926,12 +2010,12 @@ maintenanceTimer.unref();
 
 const server = app.listen(PORT, () => {
   console.log('======================================');
-  console.log('🚀 SERVER SORAREPILOT ATTIVO');
-  console.log(`🌐 Porta: ${PORT}`);
-  console.log(`📁 Missioni: ${MISSIONS_FILE}`);
-  console.log(`📁 Tracker vendite: ${SALES_TRACKER_FILE}`);
-  console.log(`📦 Frontend dist: ${DIST_DIR}`);
-  console.log(`⚡ Max concorrenza Sorare: ${SORARE_MAX_CONCURRENCY}`);
+  console.log('ðŸš€ SERVER SORAREPILOT ATTIVO');
+  console.log(`ðŸŒ Porta: ${PORT}`);
+  console.log(`ðŸ“ Missioni: ${MISSIONS_FILE}`);
+  console.log(`ðŸ“ Tracker vendite: ${SALES_TRACKER_FILE}`);
+  console.log(`ðŸ“¦ Frontend dist: ${DIST_DIR}`);
+  console.log(`âš¡ Max concorrenza Sorare: ${SORARE_MAX_CONCURRENCY}`);
   console.log('======================================');
 });
 
@@ -1946,4 +2030,10 @@ function gracefulShutdown(signal) {
 
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+
+
+
+
+
+
 
