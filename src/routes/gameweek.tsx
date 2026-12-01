@@ -54,7 +54,7 @@ function GameWeekPage() {
         <div>
           <div className="label-mono">CALENDARIO & FIXTURES</div>
           <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-            Game Week & Programmazione
+            GameWeek & Programmazione
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Consulta le partite in arrivo, i match-up e le condizioni meteo.
@@ -62,7 +62,7 @@ function GameWeekPage() {
         </div>
       </div>
 
-      {/* Selector GameWeek */}
+      {/* Selector Game Week */}
       <div className="flex gap-2 overflow-x-auto pb-2">
         {gameWeeks.map((gw) => (
           <button

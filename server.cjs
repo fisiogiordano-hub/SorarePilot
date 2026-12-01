@@ -1,4 +1,4 @@
-require('dotenv').config();
+﻿require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
@@ -339,6 +339,100 @@ async function getCurrentUserCached(token, queryText, queryName = 'user') {
   });
 }
 
+function buildOfficialGameWeekContext(fixtureNodes = [], nowMs = Date.now()) {
+  const list = Array.isArray(fixtureNodes) ? fixtureNodes : [];
+  const byRawGw = new Map();
+
+  for (const f of list) {
+    const rawGwNum = Number(f?.gameWeek);
+    const hasRawNum = Number.isFinite(rawGwNum);
+    const startMs = f?.startDate ? Date.parse(f.startDate) : NaN;
+    const endMs = f?.endDate ? Date.parse(f.endDate) : NaN;
+    if (!hasRawNum && !Number.isFinite(startMs) && !Number.isFinite(endMs)) continue;
+
+    const key = hasRawNum ? ("raw-" + rawGwNum) : (f?.slug || ("gw-" + startMs));
+    const state = String(f?.aasmState || "").toLowerCase();
+    const prev = byRawGw.get(key);
+
+    if (!prev) {
+      byRawGw.set(key, {
+        rawNumber: hasRawNum ? rawGwNum : null,
+        slug: f?.slug || key,
+        state: f?.aasmState || "",
+        status: (state === "started" || state === "opened") ? "OPEN" : (Number.isFinite(startMs) && startMs > nowMs ? "UPCOMING" : "PAST"),
+        startDate: Number.isFinite(startMs) ? new Date(startMs).toISOString() : (f?.startDate || null),
+        endDate: Number.isFinite(endMs) ? new Date(endMs).toISOString() : (f?.endDate || null),
+        startMs,
+        endMs
+      });
+    } else {
+      const mergedStartMs = Number.isFinite(prev.startMs) && Number.isFinite(startMs)
+        ? Math.min(prev.startMs, startMs)
+        : (Number.isFinite(prev.startMs) ? prev.startMs : startMs);
+      const mergedEndMs = Number.isFinite(prev.endMs) && Number.isFinite(endMs)
+        ? Math.max(prev.endMs, endMs)
+        : (Number.isFinite(prev.endMs) ? prev.endMs : endMs);
+      const isOpen = prev.status === "OPEN" || state === "started" || state === "opened";
+      prev.startMs = mergedStartMs;
+      prev.endMs = mergedEndMs;
+      prev.startDate = Number.isFinite(mergedStartMs) ? new Date(mergedStartMs).toISOString() : prev.startDate;
+      prev.endDate = Number.isFinite(mergedEndMs) ? new Date(mergedEndMs).toISOString() : prev.endDate;
+      if (isOpen) {
+        prev.status = "OPEN";
+        prev.state = f?.aasmState || prev.state;
+      } else if (prev.status === "PAST" && Number.isFinite(mergedStartMs) && mergedStartMs > nowMs) {
+        prev.status = "UPCOMING";
+      }
+    }
+  }
+
+  const orderedRaw = Array.from(byRawGw.values()).sort((a, b) => {
+    if (Number.isFinite(a.startMs) && Number.isFinite(b.startMs) && a.startMs !== b.startMs) return a.startMs - b.startMs;
+    if (a.rawNumber !== null && b.rawNumber !== null && a.rawNumber !== b.rawNumber) return a.rawNumber - b.rawNumber;
+    return 0;
+  });
+
+  const anchorIdx = (() => {
+    const openIdx = orderedRaw.findIndex((g) => g.status === "OPEN");
+    if (openIdx >= 0) return openIdx;
+    const activeWindowIdx = orderedRaw.findIndex((g) =>
+      Number.isFinite(g.startMs) && Number.isFinite(g.endMs) && nowMs >= g.startMs && nowMs <= g.endMs
+    );
+    if (activeWindowIdx >= 0) return activeWindowIdx;
+    const upcomingIdx = orderedRaw.findIndex((g) => g.status === "UPCOMING");
+    return upcomingIdx >= 0 ? upcomingIdx : 0;
+  })();
+
+  const allNormalized = orderedRaw.map((g, idx) => {
+    const gwNum = 35 + (idx - anchorIdx);
+    return {
+      id: "gw-" + gwNum,
+      number: gwNum,
+      name: "Gameweek " + gwNum,
+      slug: g.slug,
+      state: g.state,
+      status: g.status,
+      startDate: g.startDate,
+      endDate: g.endDate,
+      startMs: g.startMs,
+      endMs: g.endMs
+    };
+  });
+
+  const relevant = allNormalized.filter((g) => g.status === "OPEN" || g.status === "UPCOMING" || (Number.isFinite(g.endMs) && g.endMs >= nowMs));
+  const finalFixtures = relevant.length > 0 ? relevant : allNormalized;
+
+  const activeOrNext =
+    finalFixtures.find((g) => g.status === "OPEN") ||
+    finalFixtures.find((g) => g.status === "UPCOMING") ||
+    finalFixtures[0] ||
+    null;
+
+  return {
+    current: activeOrNext,
+    fixtures: finalFixtures
+  };
+}
 function getNextGameWeekWindow(now = new Date()) {
   const current = new Date(now.getTime());
   const day = current.getUTCDay();
@@ -415,14 +509,20 @@ function extractNextGameWeekInfo(activeClub, nextGwWindow) {
         .filter(c => c.slug || c.name || c.displayName)
     : [];
 
-  for (const game of games) {
-    if (!game || !game.date) continue;
-    const gameMs = Date.parse(game.date);
-    if (!Number.isFinite(gameMs)) continue;
+  const nowMs = Date.now();
+  const validFutureGames = games
+    .filter(game => game && game.date && Number.isFinite(Date.parse(game.date)))
+    .map(game => ({ game, gameMs: Date.parse(game.date) }))
+    .filter(item => item.gameMs >= (nowMs - 3 * 60 * 60 * 1000))
+    .sort((a, b) => a.gameMs - b.gameMs);
 
-    const isInNextGw = gameMs >= nextGwWindow.startMs && gameMs <= nextGwWindow.endMs;
-    if (!isInNextGw) continue;
+  const selectedItem =
+    validFutureGames.find(item => item.gameMs >= nextGwWindow.startMs && item.gameMs <= nextGwWindow.endMs) ||
+    validFutureGames[0] ||
+    null;
 
+  if (selectedItem) {
+    const { game } = selectedItem;
     const homeSlug = String(game.homeTeam?.slug || '').toLowerCase();
     const homeName = String(game.homeTeam?.name || '').toLowerCase();
 
@@ -1226,6 +1326,36 @@ async function fetchUserCardsGraphQL(token, afterCursor) {
   });
 }
 
+const activeLineupCache = new Map();
+const ACTIVE_LINEUP_CACHE_TTL_MS = 60 * 1000;
+
+const ACTIVE_FIXTURES_LINEUPS_QUERY = `
+  query GetActiveFixtureLineups {
+    so5 {
+      so5Fixtures(first: 20) {
+        nodes {
+          slug
+          gameWeek
+          aasmState
+          startDate
+          endDate
+          mySo5Lineups {
+            id
+            draft
+            so5Appearances {
+              id
+              anyCard {
+                id
+                slug
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
 function collectLineupCardRefs(node, cardIds, cardSlugs, insideCardsContainer = false) {
   if (!node || typeof node !== 'object') return;
   if (Array.isArray(node)) {
@@ -1247,17 +1377,73 @@ function collectLineupCardRefs(node, cardIds, cardSlugs, insideCardsContainer = 
     }
   }
   for (const [key, val] of Object.entries(node)) {
-    const nextInsideCards = insideCardsContainer || /cards?|lineupCards?|slots?/i.test(key);
+    const nextInsideCards = insideCardsContainer || /cards?|lineupCards?|slots?|anyCard|so5Appearances?/i.test(key);
     collectLineupCardRefs(val, cardIds, cardSlugs, nextInsideCards);
   }
 }
 
 async function fetchActiveLineupCardSets(token, userKey = 'default') {
-  if (token && !globalThis.__sorareLineupsDisabledLogged) {
-    globalThis.__sorareLineupsDisabledLogged = true;
-    console.log('[LINEUPS] Query su CurrentUser disabilitate: campi non presenti sullo schema GraphQL.');
+  if (!token) {
+    return { cardIds: new Set(), cardSlugs: new Set(), fixtureNodes: [] };
   }
-  return { cardIds: new Set(), cardSlugs: new Set() };
+
+  const cacheKey = String(userKey || 'default');
+  const cached = activeLineupCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return {
+      cardIds: new Set(cached.cardIds),
+      cardSlugs: new Set(cached.cardSlugs),
+      fixtureNodes: Array.isArray(cached.fixtureNodes) ? cached.fixtureNodes : []
+    };
+  }
+
+  const cardIds = new Set();
+  const cardSlugs = new Set();
+  let fixtureNodes = [];
+
+  try {
+    const data = await sorareGraphQL(ACTIVE_FIXTURES_LINEUPS_QUERY, {}, token, { retries: 1 });
+    fixtureNodes = data?.so5?.so5Fixtures?.nodes || [];
+    const now = Date.now();
+
+    for (const fixture of fixtureNodes) {
+      const state = String(fixture?.aasmState || '').toLowerCase();
+      const endMs = fixture?.endDate ? Date.parse(fixture.endDate) : NaN;
+      const isClosedByState = state === 'closed' || state === 'ended' || state === 'cancelled';
+      const isClosedByDate = Number.isFinite(endMs) && endMs < now && state !== 'started' && state !== 'opened';
+      if (isClosedByState || isClosedByDate) {
+        continue;
+      }
+
+      const lineups = Array.isArray(fixture?.mySo5Lineups) ? fixture.mySo5Lineups : [];
+      const activeLineups = lineups.filter(l => l && l.draft !== true);
+      if (activeLineups.length > 0) {
+        console.log('[LINEUPS] fixture:', fixture?.slug, 'gw:', fixture?.gameWeek, 'state:', fixture?.aasmState, 'activeLineups:', activeLineups.length);
+      }
+      for (const lineup of activeLineups) {
+        collectLineupCardRefs(lineup, cardIds, cardSlugs, false);
+      }
+    }
+
+    console.log('[LINEUPS] fixtureNodes:', fixtureNodes.length, 'states:', fixtureNodes.map(f => f?.aasmState), 'ids:', cardIds.size, 'slugs:', cardSlugs.size);
+    activeLineupCache.set(cacheKey, {
+      cardIds: Array.from(cardIds),
+      cardSlugs: Array.from(cardSlugs),
+      fixtureNodes,
+      expiresAt: Date.now() + ACTIVE_LINEUP_CACHE_TTL_MS
+    });
+  } catch (err) {
+    console.warn('[LINEUPS] Errore recupero formazioni attive:', err?.message || err);
+    if (cached) {
+      return {
+        cardIds: new Set(cached.cardIds),
+        cardSlugs: new Set(cached.cardSlugs),
+        fixtureNodes: Array.isArray(cached.fixtureNodes) ? cached.fixtureNodes : []
+      };
+    }
+  }
+
+  return { cardIds, cardSlugs, fixtureNodes };
 }
 app.post('/api/user-cards', async (req, res) => {
   const { token, after = null } = req.body || {};
@@ -1287,10 +1473,28 @@ app.post('/api/user-cards', async (req, res) => {
       console.log('[SEASON_DEBUG] keys:', Object.keys(sample || {}));
       console.log('[SEASON_DEBUG] sample:', { id: sample?.id, slug: sample?.slug, name: sample?.name, rarityTyped: sample?.rarityTyped, inSeason: sample?.inSeason, season: sample?.season });
     }
-    const nextGwWindow = getNextGameWeekWindow();
     const candidateKeys = [currentUser.id, currentUser.slug, currentUser.nickname, 'default'].filter(Boolean);
     const userKey = currentUser.id || currentUser.slug || currentUser.nickname || 'default';
-    const { cardIds: activeLineupCardIds, cardSlugs: activeLineupCardSlugs } = await fetchActiveLineupCardSets(token, userKey);
+    const lineupFetchResult = await fetchActiveLineupCardSets(token, userKey);
+    const activeLineupCardIds = lineupFetchResult.cardIds;
+    const activeLineupCardSlugs = lineupFetchResult.cardSlugs;
+    const activeLineupFixtureNodes = lineupFetchResult.fixtureNodes || [];
+
+    const fallbackGwWindow = getNextGameWeekWindow();
+    const officialGwCtx = buildOfficialGameWeekContext(
+      activeLineupFixtureNodes,
+      Date.now()
+    );
+    const officialCurrentGw = officialGwCtx && officialGwCtx.current ? officialGwCtx.current : null;
+    const nextGwWindow = {
+      startMs: officialCurrentGw && Number.isFinite(officialCurrentGw.startMs) ? officialCurrentGw.startMs : fallbackGwWindow.startMs,
+      endMs: officialCurrentGw && Number.isFinite(officialCurrentGw.endMs) ? officialCurrentGw.endMs : fallbackGwWindow.endMs,
+      startIso: officialCurrentGw && officialCurrentGw.startDate ? officialCurrentGw.startDate : fallbackGwWindow.startIso,
+      endIso: officialCurrentGw && officialCurrentGw.endDate ? officialCurrentGw.endDate : fallbackGwWindow.endIso,
+      officialGwNumber: officialCurrentGw && officialCurrentGw.number ? officialCurrentGw.number : null,
+      officialGwSlug: officialCurrentGw && officialCurrentGw.slug ? officialCurrentGw.slug : null,
+      officialGwState: officialCurrentGw && officialCurrentGw.state ? officialCurrentGw.state : null
+    };
 
     const formattedCards = await withTrackerLock(async () => {
       const trackerData = await loadSalesTrackerAsync();
@@ -1682,8 +1886,66 @@ app.post('/api/user-cards', async (req, res) => {
       nickname: currentUser.nickname,
       nextGameWeekWindow: {
         start: nextGwWindow.startIso,
-        end: nextGwWindow.endIso
+        end: nextGwWindow.endIso,
+        gameWeekNumber: nextGwWindow.officialGwNumber || null,
+        slug: nextGwWindow.officialGwSlug || null,
+        state: nextGwWindow.officialGwState || null
       },
+      officialGameWeeks: (() => {
+        const baseList = (typeof officialGwCtx !== 'undefined' && officialGwCtx && Array.isArray(officialGwCtx.fixtures))
+          ? officialGwCtx.fixtures.map((gw) => ({ ...gw, fixtures: [] }))
+          : [];
+        const matchMap = new Map();
+        for (const c of (formattedCards || [])) {
+          const club = c?.club || c?.team || '';
+          const opp = c?.opponent || '';
+          const dateVal = c?.nextGameDate || null;
+          const compVal = c?.competition || 'Match';
+          if (club && opp && dateVal) {
+            const key = [String(club).toLowerCase(), String(opp).toLowerCase(), String(dateVal)].sort().join('|');
+            if (!matchMap.has(key)) {
+              const isHome = Boolean(c?.isHome);
+              matchMap.set(key, {
+                id: 'fx-' + key.replace(/[^a-z0-9]/g, '').slice(0, 24),
+                homeTeam: isHome ? club : opp,
+                awayTeam: isHome ? opp : club,
+                date: dateVal,
+                competition: compVal
+              });
+            }
+          }
+        }
+        const realFixtures = Array.from(matchMap.values()).sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+        console.log('[CAL_DIAG] formattedCards:', (formattedCards || []).length, '| uniqueMatches:', realFixtures.length, '| officialGWs:', baseList.map(g => `${g.number}:${g.startDate}->${g.endDate}`));
+        if (baseList.length > 0) {
+          const fallbackIdx = (() => {
+            const openIdx = baseList.findIndex((g) => g.status === 'OPEN');
+            if (openIdx >= 0) return openIdx;
+            const upcomingIdx = baseList.findIndex((g) => g.status === 'UPCOMING');
+            return upcomingIdx >= 0 ? upcomingIdx : 0;
+          })();
+
+          for (const fx of realFixtures) {
+            const fxMs = Date.parse(fx.date);
+            let matchedIdx = -1;
+            if (Number.isFinite(fxMs)) {
+              matchedIdx = baseList.findIndex((gw) =>
+                Number.isFinite(gw.startMs) &&
+                Number.isFinite(gw.endMs) &&
+                fxMs >= gw.startMs &&
+                fxMs <= gw.endMs
+              );
+            }
+            const targetGw = baseList[matchedIdx >= 0 ? matchedIdx : fallbackIdx];
+            if (targetGw) {
+              targetGw.fixtures.push(fx);
+            }
+          }
+          for (const gw of baseList) { if (Array.isArray(gw.fixtures)) gw.fixtures.sort((a, b) => (Date.parse(a?.date || 0) || 0) - (Date.parse(b?.date || 0) || 0)); }
+          return baseList;
+        }
+        return [];
+      })(),
       cards: formattedCards,
       pageInfo: {
         hasNextPage: cardsData?.pageInfo?.hasNextPage || false,
@@ -2008,6 +2270,7 @@ maintenanceTimer.unref();
 // AVVIO SERVER E SHUTDOWN PULITO
 // -------------------------------------------------------------
 
+console.log('[LISTEN_CHECK] avvio listen su porta:', PORT);
 const server = app.listen(PORT, () => {
   console.log('======================================');
   console.log('ðŸš€ SERVER SORAREPILOT ATTIVO');
