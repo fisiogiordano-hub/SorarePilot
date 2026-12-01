@@ -1830,11 +1830,23 @@ app.post('/api/user-cards', async (req, res) => {
               return intlKeywords.some(k => combined.includes(k));
             });
 
+            const hasAnyDomesticLeague = Boolean(domLeagueSlug || domLeagueName);
+            const hasAnyCompOrGame = combinedComps.length > 0;
+            const hasNonDomesticComp = combinedComps.some(c => {
+              const slug = String(c?.slug || '').trim().toLowerCase();
+              const name = String(c?.displayName || c?.name || '').trim().toLowerCase();
+              if (!slug && !name) return false;
+              if (domLeagueSlug && slug === domLeagueSlug) return false;
+              if (domLeagueName && name === domLeagueName) return false;
+              return true;
+            });
             let xBadgeType = null;
             if (pStatus === 'RETIRED' || !hasClubSlug) {
               xBadgeType = 'red';
-            } else if (!domInActiveComps && hasCoveredIntlComp) {
+            } else if (!domInActiveComps && (hasCoveredIntlComp || hasNonDomesticComp)) {
               xBadgeType = 'blue';
+            } else if (!hasAnyDomesticLeague || (!domInActiveComps && !hasAnyCompOrGame)) {
+              xBadgeType = 'red';
             }
             return {
               xBadgeType,
@@ -1911,11 +1923,23 @@ app.post('/api/user-cards', async (req, res) => {
               return intlKeywords.some(k => combined.includes(k));
             });
 
+            const hasAnyDomesticLeague = Boolean(domLeagueSlug || domLeagueName);
+            const hasAnyCompOrGame = combinedComps.length > 0;
+            const hasNonDomesticComp = combinedComps.some(c => {
+              const slug = String(c?.slug || '').trim().toLowerCase();
+              const name = String(c?.displayName || c?.name || '').trim().toLowerCase();
+              if (!slug && !name) return false;
+              if (domLeagueSlug && slug === domLeagueSlug) return false;
+              if (domLeagueName && name === domLeagueName) return false;
+              return true;
+            });
             let xBadgeType = null;
             if (pStatus === 'RETIRED' || !hasClubSlug) {
               xBadgeType = 'red';
-            } else if (!domInActiveComps && hasCoveredIntlComp) {
+            } else if (!domInActiveComps && (hasCoveredIntlComp || hasNonDomesticComp)) {
               xBadgeType = 'blue';
+            } else if (!hasAnyDomesticLeague || (!domInActiveComps && !hasAnyCompOrGame)) {
+              xBadgeType = 'red';
             }
             return {
               xBadgeType,
@@ -1949,7 +1973,16 @@ app.post('/api/user-cards', async (req, res) => {
       }
 
       try {
-        const xSample = mapped
+        const blueCardsAudit = mapped.filter(c => (c.xBadgeType || c.player?.xBadgeType) === 'blue').map((c, i) => ({
+  player: c.player?.displayName || c.name,
+  status: c.playingStatus || c.player?.playingStatus,
+  team: c.team,
+  domLeague: c.player?.activeClub?.domesticLeague ? `${c.player.activeClub.domesticLeague.slug}:${c.player.activeClub.domesticLeague.name}` : null,
+  activeComps: (c.player?.activeClub?.activeCompetitions || []).map(x => `${x.slug}:${x.name}`),
+  upcomingComps: (c.player?.activeClub?.upcomingGames || []).map(g => g?.competition ? `${g.competition.slug}:${g.competition.name}` : null).filter(Boolean)
+}));
+console.log('[X_BLUE_AUDIT] count=' + blueCardsAudit.length, JSON.stringify(blueCardsAudit));
+const xSample = mapped
           .filter(c => c.xBadgeType || c.player?.xBadgeType)
           .slice(0, 25)
           .map((c, idx) => {

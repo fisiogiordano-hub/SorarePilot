@@ -188,23 +188,23 @@ interface AppNotification {
 }
 
 const CraftingCapsuleIcon: React.FC<{ className?: string }> = ({ className = "h-6 w-6" }) => (
- <svg 
- viewBox="0 0 24 24" 
- fill="none" 
- xmlns="http://www.w3.org/2000/svg" 
- className={className}
- style={{ filter: 'drop-shadow(0 0 10px #d000ff)' }}
- >
- <g transform="rotate(15 12 12)">
- <path d="M9.5 0.5H14.5V2H9.5V0.5Z" fill="#d000ff" />
- <path d="M5.5 2H18.5V5.5H5.5V2Z" fill="#16161a" stroke="#d000ff" strokeWidth="1.5" strokeLinejoin="round" />
- <path d="M6.5 5.5H17.5V19.5H6.5V5.5Z" fill="#d000ff" fillOpacity="0.3" stroke="#d000ff" strokeWidth="1.5" />
- <path d="M8 9C10 11 14 10 16 12" stroke="#ffffff" strokeWidth="1.2" strokeLinecap="round" opacity="0.8" />
- <path d="M8 13 · C11 12 13 15 16 14" stroke="#d000ff" strokeWidth="1" strokeLinecap="round" opacity="0.9" />
- <path d="M8 17C10 16 14 18 16 17" stroke="#ffffff" strokeWidth="1" strokeLinecap="round" opacity="0.7" />
- <path d="M5.5 19.5H18.5V23H5.5V19.5Z" fill="#16161a" stroke="#d000ff" strokeWidth="1.5" strokeLinejoin="round" />
- </g>
- </svg>
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    className={className}
+    style={{ filter: 'drop-shadow(0 0 12px rgba(208, 0, 255, 0.95)) drop-shadow(0 0 22px rgba(208, 0, 255, 0.65))' }}
+  >
+    <g transform="rotate(15 12 12)">
+      <path d="M9.5 0.5H14.5V2H9.5V0.5Z" fill="#d000ff" />
+      <path d="M5.5 2H18.5V5.5H5.5V2Z" fill="#16161a" stroke="#d000ff" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M6.5 5.5H17.5V19.5H6.5V5.5Z" fill="#d000ff" fillOpacity="0.35" stroke="#d000ff" strokeWidth="1.5" />
+      <path d="M8 9C10 11 14 10 16 12" stroke="#ffffff" strokeWidth="1.2" strokeLinecap="round" opacity="0.85" />
+      <path d="M8 13C11 12 13 15 16 14" stroke="#d000ff" strokeWidth="1" strokeLinecap="round" opacity="0.95" />
+      <path d="M8 17C10 16 14 18 16 17" stroke="#ffffff" strokeWidth="1" strokeLinecap="round" opacity="0.8" />
+      <path d="M5.5 19.5H18.5V23H5.5V19.5Z" fill="#16161a" stroke="#d000ff" strokeWidth="1.5" strokeLinejoin="round" />
+    </g>
+  </svg>
 );
 
 const NotificationBell: React.FC<{
@@ -1010,59 +1010,58 @@ const [accountFlash, setAccountFlash] = useState(false);
 </div>
 
 {/* ---> PULSANTE MY CLUB AGGIORNATO <--- */}
- <div className="absolute left-7 top-1/14 z-30 flex flex-col items-start" style={{ transform: 'translateY(calc(-50% + 5.2cm))' }}>
+ <div className="absolute left-7 top-1/13 z-30 flex flex-col items-start gap-12" style={{ transform: 'translateY(calc(-50% + 5.2cm))' }}>
  <button
+  type="button"
+  onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
+  onClick={() => {
+    if (audioActive) sounds.playClick();
+    setActiveTab('LIVE');
+  }}
+  className="hover:scale-105 hover:shadow-[0_0_22px_rgba(239,68,68,0.85)] shadow-[0_0_12px_rgba(239,68,68,0.45)] px-10 py-6 rounded-2xl flex items-center space-x-3 bg-red-600/90 hover:bg-red-600 text-white font-black text-base uppercase tracking-wider transition-all border-2 border-red-300 hover:border-red-400 active:shadow-[0_0_18px_rgba(239,68,68,0.75)] active:scale-95 cursor-pointer relative group"
+  title={t('liveScoresTitle') || 'Segui i punteggi in diretta'}
+>
+  <span className="w-3 h-3 rounded-full bg-white shrink-0"></span>
+  <span className="tracking-widest">{t('live') || 'LIVE'}</span>
+</button>
+ 
+  <button
  type="button"
  onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
  onClick={() => {
  if (audioActive) sounds.playClick();
  setActiveTab('MY_CLUB');
  }}
- className="px-6 py-4 rounded-2xl bg-amber-600 hover:bg-amber-300 text-slate-150 font-black text-sm uppercase tracking-wider transition-all shadow-[0_0_4px_rgba(251,191,36,0.3)] border-2 border-amber-300 hover:scale-105 cursor-pointer flex items-center space-x-2.5"
+ className="px-6 py-6 rounded-2xl bg-amber-600 hover:bg-amber-300 text-slate-10 font-black text-sm uppercase tracking-wider transition-all shadow-[0_0_12px_rgba(245,158,11,0.45)] border-2 border-amber-300 hover:scale-105 cursor-pointer flex items-center space-x-2.5"
  title={t('goToMyClub') || 'Vai al tuo club'}
  >
- <ShieldCheck className="h-8 w-5" />
+ <ShieldCheck className="h-8 w-8" />
  <span>{t('myClub') || 'Il Mio Club'}</span>
  </button>
- 
-  <button
-  type="button"
-  style={{ marginTop: '1.5cm', filter: 'drop-shadow(0 0 16px rgba(0, 255, 102, 0.6))' }}
-  onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
-  onClick={() => {
-  if (audioActive) sounds.playClick();
-  setActiveTab('CALENDAR');
-  }}
-  className="bg-[#16161a] hover:bg-[#202028] border-2 border-[#00ff66] px-5 py-3 rounded-2xl flex items-center space-x-3 transition-all group shadow-sm cursor-pointer hover:scale-105"
-  title={t('calendar') || 'Calendario'}
-  >
-  <div className="w-9 h-9 rounded-full bg-[#00ff66]/20 text-[#00ff66] border border-[#00ff66]/40 flex items-center justify-center shrink-0 shadow-[0_0_5px_rgba(0,255,102,0.65)]">
-  <Calendar className="h-4 w-4 stroke-[2.5]" />
-  </div>
-  <div className="text-left">
-  <p className="text-sm font-black text-white tracking-widest group-hover:text-[#00ff66] transition-colors uppercase">{t('calendar') || 'Calendario'}</p>
-  <p className="text-[10px] font-bold text-[#00ff66]/80 uppercase tracking-wider">{t('bestMatchups') || ''}</p>
-  </div>
-  </button>
 </div>
 
  {/* 1. BLOCCO SUPERIORE ESTREMO IN ALTO A DESTRA */}
- <div className="absolute top-0 right-0 flex items-center space-x-2.5 z-30 translate-y-[3mm]">
+ <div className="absolute top-1 right-0 flex items-center space-x-2.5 z-30">
  
  {/* Pulsante LIVE Rosso */}
  <button
- type="button"
- onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
- onClick={() => {
- if (audioActive) sounds.playClick();
- setActiveTab('LIVE');
- }}
- className="px-4 h-12 rounded-2xl flex items-center space-x-2 bg-red-600/90 hover:bg-red-600 text-white font-black text-xs uppercase tracking-wider transition-all border-2 border-red-500 hover:border-red-400 active:shadow-[0_0_18px_rgba(239,68,68,0.75)] active:scale-95 cursor-pointer relative group"
- title={t('liveScoresTitle') || 'Segui i punteggi in diretta'}
- >
- <span className="w-2.5 h-2.5 rounded-full bg-white shrink-0"></span>
- <span className="tracking-widest">{t('live') || 'LIVE'}</span>
- </button>
+  type="button"
+  onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
+  onClick={() => {
+    if (audioActive) sounds.playClick();
+    setActiveTab('CALENDAR');
+  }}
+  className="bg-[#16161a] hover:bg-[#202028] border-2 border-[#00ff66] px-4 py-3 rounded-2xl flex items-center translate-y-2 space-x-3 transition-all group shadow-sm cursor-pointer shrink-0"
+  style={{ filter: 'drop-shadow(0 0 6px rgba(0, 255, 102, 0.6))' }}
+>
+  <div className="w-9 h-9 rounded-full bg-[#00ff66]/20 text-[#00ff66] border border-[#00ff66]/40 flex items-center justify-center shrink-0 shadow-[0_0_2px_rgba(0,255,102,0.2)]">
+    <Calendar className="h-4 w-4 stroke-[2.5]" />
+  </div>
+  <div className="text-left">
+    <p className="text-sm font-black text-white tracking-widest group-hover:text-[#00ff66] transition-colors uppercase">{t('calendar')}</p>
+    <p className="text-[10px] font-bold text-[#00ff66]/80 uppercase tracking-wider">GAME WEEKS</p>
+  </div>
+</button>
 
  
  <NotificationBell
@@ -1078,7 +1077,7 @@ const [accountFlash, setAccountFlash] = useState(false);
  onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
  onClick={handleSyncClick}
  disabled={isSyncing}
- className="w-12 h-12 rounded-2xl flex items-center justify-center transition-all shadow-sm relative group bg-[#16161a] hover:bg-[#202028] border-2 border-zinc-700 hover:border-indigo-500 cursor-pointer disabled:opacity-55"
+ className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all shadow-sm relative group bg-[#16161a] hover:bg-[#202028] border-2 border-zinc-700 hover:border-indigo-500 cursor-pointer disabled:opacity-55 ${(() => { try { const n = Number(localStorage.getItem(`sorarepilot_last_sync_click_${accountName || 'default'}`) || 0); return n > 0 && (Date.now() - n) >= 43200000; } catch { return false; } })() ? 'animate-pulse border-amber-400 shadow-[0_0_18px_rgba(251,191,36,0.85)]' : ''}`}
  title={t('syncAccount') || 'Sincronizza account'}
  >
  <RefreshCw className={`h-5 w-5 text-indigo-400 transition-transform ${isSyncing ? 'animate-spin' : 'group-hover:scale-110'}`} />
@@ -1329,7 +1328,7 @@ const [accountFlash, setAccountFlash] = useState(false);
  className={`absolute -top-30 sm:-top-38 group flex flex-col items-center transition-all z-20 pointer-events-auto ${accountName ? 'hover:scale-110' : 'opacity-40'}`}
  >
  <div className="w-14 h-14 sm:w-18 sm:h-18 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-2xl group-hover:border-[#00bfff]">
- <Target strokeWidth={2.8} className="h-7 w-7 sm:h-9 sm:w-9 text-[#00bfff]" style={{ filter: 'drop-shadow(0 0 14px #00bfff)' }} />
+ <Target strokeWidth={2.8} className="h-7 w-7 sm:h-9 sm:w-9 text-[#00bfff]" style={{ filter: 'drop-shadow(0 0 12px rgba(0, 191, 255, 0.95)) drop-shadow(0 0 22px rgba(0, 191, 255, 0.65))' }} />
  </div>
  <span className="text-[11px] font-black text-white mt-1 uppercase tracking-wider bg-black/80 px-2 py-0.5 rounded-md border border-white/10 shadow">
  {accountName ? (t('missions') || 'Missioni') : (t('locked') || 'Bloccato')}
@@ -1348,7 +1347,7 @@ const [accountFlash, setAccountFlash] = useState(false);
  className={`absolute -top-2 -left-12 sm:-top-10 sm:left-[120px] group flex flex-col items-center transition-all z-20 pointer-events-auto ${accountName ? 'hover:scale-110' : 'opacity-40'}`}
  >
  <div className="w-14 h-14 sm:w-18 sm:h-18 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-2xl group-hover:border-[#00ff66]">
- <Search strokeWidth={2.8} className="h-7 w-7 sm:h-9 sm:w-9 text-[#00ff66]" style={{ filter: 'drop-shadow(0 0 14px #00ff66)' }} />
+ <Search strokeWidth={2.8} className="h-7 w-7 sm:h-9 sm:w-9 text-[#00ff66]" style={{ filter: 'drop-shadow(0 0 12px rgba(0, 255, 102, 0.95)) drop-shadow(0 0 22px rgba(0, 255, 102, 0.65))' }} />
  </div>
  <span className="text-[11px] font-black text-white mt-1 uppercase tracking-wider bg-black/80 px-2 py-0.5 rounded-md border border-white/10 shadow">
  {accountName ? (t('scouting') || 'Scouting') : (t('locked') || 'Bloccato')}
@@ -1367,7 +1366,7 @@ const [accountFlash, setAccountFlash] = useState(false);
  className={`absolute -top-2 -right-12 sm:-top-10 sm:right-[120px] group flex flex-col items-center transition-all z-20 pointer-events-auto ${accountName ? 'hover:scale-110' : 'opacity-40'}`}
  >
  <div className="w-14 h-14 sm:w-18 sm:h-18 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-2xl group-hover:border-[#ffea00]">
- <Users strokeWidth={2.8} className="h-7 w-7 sm:h-9 sm:w-9 text-[#ffea00]" style={{ filter: 'drop-shadow(0 0 14px #ffea00)' }} />
+ <Users strokeWidth={2.8} className="h-7 w-7 sm:h-9 sm:w-9 text-[#ffea00]" style={{ filter: 'drop-shadow(0 0 12px rgba(255, 234, 0, 0.95)) drop-shadow(0 0 22px rgba(255, 234, 0, 0.65))' }} />
  </div>
  <span className="text-[11px] font-black text-white mt-1 uppercase tracking-wider bg-black/80 px-2 py-0.5 rounded-md border border-white/10 shadow">
  {accountName ? (t('lineups') || 'Formazioni') : (t('locked') || 'Bloccato')}
@@ -1386,7 +1385,7 @@ const [accountFlash, setAccountFlash] = useState(false);
  className={`absolute top-52 -left-20 sm:top-56 sm:left-[64px] group flex flex-col items-center transition-all z-20 pointer-events-auto ${accountName ? 'hover:scale-110' : 'opacity-40'}`}
  >
  <div className="w-14 h-14 sm:w-18 sm:h-18 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-2xl group-hover:border-[#ff003c]">
- <DollarSign strokeWidth={2.8} className="h-7 w-7 sm:h-9 sm:w-9 text-[#ff003c]" style={{ filter: 'drop-shadow(0 0 14px #ff003c)' }} />
+ <DollarSign strokeWidth={2.8} className="h-7 w-7 sm:h-9 sm:w-9 text-[#ff003c]" style={{ filter: 'drop-shadow(0 0 12px rgba(255, 0, 60, 0.95)) drop-shadow(0 0 22px rgba(255, 0, 60, 0.65))' }} />
  </div>
  <span className="text-[11px] font-black text-white mt-1 uppercase tracking-wider bg-black/80 px-2 py-0.5 rounded-md border border-white/10 shadow">
  {accountName ? (t('selling') || 'Vendite') : (t('locked') || 'Bloccato')}
@@ -1454,7 +1453,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  <aside className="w-68 bg-[#0a0a0c] border-r border-[#222228] flex flex-col justify-between shrink-0 h-screen sticky top-0 p-4 select-none z-30 overflow-y-auto custom-scrollbar">
  <div className="space-y-1.5">
  {/* LOGO E TASTI SET/PRO ATTACCATI IN ALTO */}
- <div className="space-y-1 px-1 pt-0">
+ <div className="space-y-0 px-1 pt-2">
  <div className="flex flex-col items-center text-center space-y-0 pb-1">
  <div 
  onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
@@ -1494,7 +1493,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  </div>
 
  {/* TASTI SET E PRO NEUTRI IN HOME, CLICCABILI ENTRAMBI */}
- <div className="bg-[#121216] p-1.5 rounded-xl border border-[#222228] flex items-center justify-between text-sm font-bold text-zinc-400 mt-2">
+ <div className="bg-[#121216] p-1.5 rounded-xl border border-[#222228] flex items-center justify-between text-sm font-bold text-zinc-400 mt-0">
  <button 
  type="button" 
  onMouseEnter={() => { if (audioActive && accountName && !isSetSelected) sounds.playHover(); }}
@@ -1543,7 +1542,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  }}
  className={`w-full px-4 py-3 rounded-xl flex items-center space-x-3.5 transition-all group cursor-pointer ${getItemStyle('HOME')}`}
  >
- <HomeIcon strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px #ffffff)' }} />
+ <HomeIcon strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 22px rgba(255, 255, 255, 0.65))' }} />
  <span>{t('home') || 'Home'}</span>
  </button>
  </nav>
@@ -1559,7 +1558,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  }}
  className={`w-full px-4 py-3 rounded-xl flex items-center space-x-3.5 transition-all group cursor-pointer ${getItemStyle('HOME')}`}
  >
- <HomeIcon strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px #ffffff)' }} />
+ <HomeIcon strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 22px rgba(255, 255, 255, 0.65))' }} />
  <span>{t('home') || 'Home'}</span>
  </button>
  </nav>
@@ -1577,7 +1576,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  }}
  className={`w-full px-4 py-3 rounded-xl flex items-center space-x-3.5 transition-all group cursor-pointer ${getItemStyle('HOME')}`}
  >
- <HomeIcon strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px #ffffff)' }} />
+ <HomeIcon strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 22px rgba(255, 255, 255, 0.65))' }} />
  <span>{t('home') || 'Home'}</span>
  </button>
 
@@ -1594,7 +1593,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  !accountName ? 'opacity-40' : ''
  } ${getItemStyle('MISSIONS')}`}
  >
- <Target strokeWidth={2.8} className="h-5 w-5 shrink-0 text-[#00bfff] transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 14px #00bfff)' }} />
+ <Target strokeWidth={2.8} className="h-5 w-5 shrink-0 text-[#00bfff] transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px rgba(0, 191, 255, 0.95)) drop-shadow(0 0 22px rgba(0, 191, 255, 0.65))' }} />
  <span>{t('missions') || 'Missions'}</span>
  {!accountName && <Lock className="h-4 w-4 ml-auto text-zinc-500" />}
  </button>
@@ -1612,7 +1611,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  !accountName ? 'opacity-40' : ''
  } ${getItemStyle('SCOUTING')}`}
  >
- <Search strokeWidth={2.8} className="h-5 w-5 shrink-0 text-[#00ff66] transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 14px #00ff66)' }} />
+ <Search strokeWidth={2.8} className="h-5 w-5 shrink-0 text-[#00ff66] transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px rgba(0, 255, 102, 0.95)) drop-shadow(0 0 22px rgba(0, 255, 102, 0.65))' }} />
  <span>{t('scouting') || 'Scouting'}</span>
  {!accountName && <Lock className="h-4 w-4 ml-auto text-zinc-500" />}
  </button>
@@ -1630,7 +1629,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  !accountName ? 'opacity-40' : ''
  } ${getItemStyle('ARENA')}`}
  >
- <Users strokeWidth={2.8} className="h-5 w-5 shrink-0 text-[#ffea00] transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 14px #ffea00)' }} />
+ <Users strokeWidth={2.8} className="h-5 w-5 shrink-0 text-[#ffea00] transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px rgba(255, 234, 0, 0.95)) drop-shadow(0 0 22px rgba(255, 234, 0, 0.65))' }} />
  <span>{t('lineups') || 'Lineups'}</span>
  {!accountName && <Lock className="h-4 w-4 ml-auto text-zinc-500" />}
  </button>
@@ -1648,7 +1647,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  !accountName ? 'opacity-40' : ''
  } ${getItemStyle('SELLING')}`}
  >
- <DollarSign strokeWidth={2.8} className="h-5 w-5 shrink-0 text-[#ff003c] transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 14px #ff003c)' }} />
+ <DollarSign strokeWidth={2.8} className="h-5 w-5 shrink-0 text-[#ff003c] transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px rgba(255, 0, 60, 0.95)) drop-shadow(0 0 22px rgba(255, 0, 60, 0.65))' }} />
  <span>{t('selling') || 'Selling'}</span>
  {!accountName && <Lock className="h-4 w-4 ml-auto text-zinc-500" />}
  </button>
@@ -1689,7 +1688,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  !accountName ? 'opacity-40 text-zinc-400' : 'text-[#9a9aa8] hover:bg-[#15151a] hover:text-white'
  }`}
  >
- <BookOpen strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px #ffffff)' }} />
+ <BookOpen strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 22px rgba(255, 255, 255, 0.65))' }} />
  <span>{t('guideInfo') || 'Guida & info'}</span>
  {!accountName && <Lock className="h-4 w-4 ml-auto text-zinc-500" />}
  </button>
@@ -1707,7 +1706,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  !accountName ? 'opacity-40 text-zinc-400 font-bold text-base' : getItemStyle('COMMUNITY')
  }`}
  >
- <MessageCircle strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px #ffffff)' }} />
+ <MessageCircle strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 22px rgba(255, 255, 255, 0.65))' }} />
  <span>{t('community') || 'Community'}</span>
  {!accountName && <Lock className="h-4 w-4 ml-auto text-zinc-500" />}
  </button>
@@ -1725,7 +1724,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  !accountName ? 'opacity-40 text-zinc-400 font-bold text-base' : getItemStyle('ASSISTENZA')
  }`}
  >
- <HelpCircle strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px #ffffff)' }} />
+ <HelpCircle strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 22px rgba(255, 255, 255, 0.65))' }} />
  <span>{t('support') || 'Assistenza'}</span>
  {!accountName && <Lock className="h-4 w-4 ml-auto text-zinc-500" />}
  </button>
@@ -1743,13 +1742,33 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  !accountName ? 'opacity-40 text-zinc-400 font-bold text-base' : getItemStyle('SETTING')
  }`}
  >
- <Settings strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px #ffffff)' }} />
+ <Settings strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 22px rgba(255, 255, 255, 0.65))' }} />
  <span>{t('settings') || 'Impostazioni'}</span>
  {!accountName && <Lock className="h-4 w-4 ml-auto text-zinc-500" />}
  </button>
  </nav>
  )}
  </div>
+  {activeTab !== 'HOME' && activeTab !== 'MY_CLUB' && (
+  <div className="pt-3 mt-2 border-t border-[#222228]">
+  <button
+  type="button"
+  onMouseEnter={() => { if (accountName && audioActive) sounds.playHover(); }}
+  onClick={() => {
+  if (!accountName) return;
+  if (audioActive) sounds.playClick();
+  setActiveTab('MY_CLUB');
+  }}
+  style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
+  title={t('goToMyClub') || 'Vai al tuo club'}
+  className={`w-full px-4 py-3 rounded-xl flex items-center space-x-3 bg-amber-600 hover:bg-amber-300 text-slate-10 font-black text-sm uppercase tracking-wider transition-all border-2 border-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.45)] hover:scale-[1.02] ${!accountName ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}`}
+  >
+  <ShieldCheck className="h-6 w-6 shrink-0" />
+  <span>{t('myClub') || 'Il Mio Club'}</span>
+  {!accountName && <Lock className="h-4 w-4 ml-auto" />}
+  </button>
+  </div>
+  )}
  </aside>
  );
 };
@@ -2153,7 +2172,7 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
  <div className="bg-[#16161a] border border-[#2a2a32] p-8 rounded-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shadow-md">
  <div className="flex items-center space-x-4">
  <div className="w-14 h-14 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-xl shrink-0">
- <Target strokeWidth={2.8} className="h-7 w-7 text-[#00bfff]" style={{ filter: 'drop-shadow(0 0 14px #00bfff)' }} />
+ <Target strokeWidth={2.8} className="h-7 w-7 text-[#00bfff]" style={{ filter: 'drop-shadow(0 0 12px rgba(0, 191, 255, 0.95)) drop-shadow(0 0 22px rgba(0, 191, 255, 0.65))' }} />
  </div>
  <div>
  <h2 className="text-2xl font-bold text-white">{t('missionsManager')}</h2>
@@ -2287,7 +2306,7 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
  <img src={card.pictureUrl} alt={card.name} className="w-full h-full object-contain" />
  {(() => {
  const rawBadge = String((card as any)?.xBadgeType || (card as any)?.player?.xBadgeType || '').toLowerCase();
- const hasAnyX = rawBadge === 'blue' || rawBadge === 'red' || Boolean((card as any)?.hasX) || Boolean((card as any)?.hasCross) || Boolean((card as any)?.uncovered) || Boolean((card as any)?.uncoveredLeague);
+                const hasAnyX = rawBadge === 'blue' || rawBadge === 'red' || Boolean((card as any)?.hasX) || Boolean((card as any)?.hasCross) || Boolean((card as any)?.uncovered) || Boolean((card as any)?.uncoveredLeague);
  if (!hasAnyX) return null;
  const isBlue = rawBadge === 'blue';
  return (
@@ -2458,7 +2477,7 @@ const LineupsModule: React.FC<{
  <Users 
  strokeWidth={2.8}
  className="h-7 w-7 text-[#ffea00]" 
- style={{ filter: 'drop-shadow(0 0 14px #ffea00)' }}
+ style={{ filter: 'drop-shadow(0 0 12px rgba(255, 234, 0, 0.95)) drop-shadow(0 0 22px rgba(255, 234, 0, 0.65))' }}
  />
  </div>
  <div>
@@ -2475,15 +2494,15 @@ const LineupsModule: React.FC<{
  if (audioActive) sounds.playClick();
  setActiveTab('CALENDAR');
  }}
- className="bg-[#16161a] hover:bg-[#202028] border-2 border-[#00ff66] px-5 py-3 rounded-2xl flex items-center space-x-3 transition-all group shadow-sm cursor-pointer"
- style={{ filter: 'drop-shadow(0 0 16px rgba(0, 255, 102, 0.6))' }}
+ className="bg-[#16161a] hover:bg-[#202028] border-2 border-[#00ff66] px-4 py-3 rounded-2xl flex items-center space-x-3 transition-all group shadow-sm cursor-pointer"
+ style={{ filter: 'drop-shadow(0 0 6px rgba(0, 255, 102, 0.6))' }}
  >
  <div className="w-9 h-9 rounded-full bg-[#00ff66]/20 text-[#00ff66] border border-[#00ff66]/40 flex items-center justify-center shrink-0 shadow-[0_0_5px_rgba(0,255,102,0.65)]">
  <Calendar className="h-4 w-4 stroke-[2.5]" />
  </div>
  <div className="text-left">
  <p className="text-sm font-black text-white tracking-widest group-hover:text-[#00ff66] transition-colors uppercase">{t('calendar')}</p>
- <p className="text-[10px] font-bold text-[#00ff66]/80 uppercase tracking-wider">{t('bestMatchups')}</p>
+ <p className="text-[10px] font-bold text-[#00ff66]/80 uppercase tracking-wider">{t('GAME WEEKS')}</p>
  </div>
  </button>
 
@@ -2909,7 +2928,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  <DollarSign
  strokeWidth={2.8}
  className="h-7 w-7 text-[#ff003c]"
- style={{ filter: 'drop-shadow(0 0 14px #ff003c)' }}
+ style={{ filter: 'drop-shadow(0 0 12px rgba(255, 0, 60, 0.95)) drop-shadow(0 0 22px rgba(255, 0, 60, 0.65))' }}
  />
  </div>
  <div>
@@ -3376,7 +3395,7 @@ const ScoutingModule: React.FC<{
  <div className="bg-[#16161a] border border-[#2a2a32] p-8 rounded-2xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 text-white shadow-md">
  <div className="flex items-center space-x-4">
  <div className="w-14 h-14 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-xl shrink-0">
- <Search strokeWidth={2.8} className="h-7 w-7 text-[#00ff66]" style={{ filter: 'drop-shadow(0 0 14px #00ff66)' }} />
+ <Search strokeWidth={2.8} className="h-7 w-7 text-[#00ff66]" style={{ filter: 'drop-shadow(0 0 12px rgba(0, 255, 102, 0.95)) drop-shadow(0 0 22px rgba(0, 255, 102, 0.65))' }} />
  </div>
  <div>
  <h2 className="text-2xl font-bold">{translations[currentLang]?.scoutingManager || 'Scouting Manager'}</h2>
@@ -3564,6 +3583,7 @@ const GlobalTopRightBar: React.FC<{
  notifications: AppNotification[];
  onClearNotifications: () => void;
  currentLang: 'IT' | 'EN' | 'FR' | 'ES';
+  hideLiveButton?: boolean;
 }> = ({
  t,
  audioActive,
@@ -3578,8 +3598,29 @@ const GlobalTopRightBar: React.FC<{
  notifications,
  onClearNotifications,
  currentLang,
+  hideLiveButton = false,
 }) => {
  const [showSyncSuccess, setShowSyncSuccess] = useState(false);
+  const getLastSyncClick = () => {
+    try {
+      const raw = localStorage.getItem(`sorarepilot_last_sync_click_${accountName || 'default'}`);
+      const n = raw ? Number(raw) : 0;
+      return Number.isFinite(n) && n > 0 ? n : null;
+    } catch { return null; }
+  };
+  const [isSyncOverdue, setIsSyncOverdue] = useState<boolean>(() => {
+    const last = getLastSyncClick();
+    return last !== null && (Date.now() - last) >= 43200000;
+  });
+  React.useEffect(() => {
+    const checkOverdue = () => {
+      const last = getLastSyncClick(); const overdue = last !== null && (Date.now() - last) >= 43200000;
+      setIsSyncOverdue((prev) => prev === overdue ? prev : overdue);
+    };
+    checkOverdue();
+    const timer = window.setInterval(checkOverdue, 2000);
+    return () => window.clearInterval(timer);
+  }, [accountName]);
   const [accountFlash, setAccountFlash] = useState(false);
  const wasSyncingRef = React.useRef(false);
 
@@ -3602,6 +3643,7 @@ const GlobalTopRightBar: React.FC<{
 
  return (
  <div className="flex items-center space-x-2.5 z-30">
+  {!hideLiveButton && (
  <button
  type="button"
  onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
@@ -3616,6 +3658,7 @@ const GlobalTopRightBar: React.FC<{
  <span className="w-2.5 h-2.5 rounded-full bg-white shrink-0"></span>
  <span className="tracking-widest">{t('live') || 'LIVE'}</span>
  </button>
+  )}
 
  {accountName && (
  <div className="relative inline-flex flex-col items-center">
@@ -3624,10 +3667,10 @@ const GlobalTopRightBar: React.FC<{
  onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
  onClick={() => {
  setShowSyncSuccess(false);
- onSyncClick();
+ try { localStorage.setItem(`sorarepilot_last_sync_click_${accountName || 'default'}`, String(Date.now())); } catch {} setIsSyncOverdue(false); onSyncClick();
  }}
  disabled={isSyncing}
- className="w-12 h-12 rounded-2xl flex items-center justify-center transition-all relative group bg-[#16161a] hover:bg-[#202028] border-2 border-zinc-700 hover:border-indigo-500 active:border-indigo-400 active:shadow-[0_0_16px_rgba(99,102,241,0.65)] active:scale-95 cursor-pointer disabled:opacity-55"
+ className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all relative group bg-[#16161a] hover:bg-[#202028] border-2 border-zinc-700 hover:border-indigo-500 active:border-indigo-400 active:shadow-[0_0_16px_rgba(99,102,241,0.65)] active:scale-95 cursor-pointer disabled:opacity-55 ${isSyncOverdue && !isSyncing ? 'animate-pulse border-amber-400 shadow-[0_0_18px_rgba(251,191,36,0.85)]' : ''}`}
  title={t('syncAccount') || 'Sincronizza account'}
  >
  <RefreshCw className={`h-5 w-5 text-indigo-400 transition-transform ${isSyncing ? 'animate-spin' : 'group-hover:scale-110'}`} />
@@ -4681,6 +4724,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  };
 
  const handleManualSync = () => {
+    try { localStorage.setItem(`sorarepilot_last_sync_click_${accountName || 'default'}`, String(Date.now())); } catch {}
  if (isBackgroundSyncing) return;
  const activeToken = token || localStorage.getItem('sorare_token') || localStorage.getItem('sorare_auth_token') || '';
  if (!activeToken) {
@@ -4720,7 +4764,8 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  notifications={notifications}
  onClearNotifications={handleClearNotifications}
  currentLang={currentLang}
- />
+  hideLiveButton={activeTab === 'LIVE'}
+  />
  </div>
  )}
  {globalSyncSuccess && (
@@ -4933,48 +4978,71 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  if (count > 1) clubDuplicateKeys.add(key);
  });
 
- const hasClubXBadge = (card: any): boolean => {
- const badgeType = String(
- card?.xBadgeType ||
- card?.player?.xBadgeType ||
- ''
- ).toLowerCase();
- if (badgeType === 'red' || badgeType === 'blue') {
- return true;
- }
+  const hasClubXBadge = (card: any): boolean => {
+    if (!card) return false;
+    const badgeType = String(
+      card?.xBadgeType ||
+      card?.player?.xBadgeType ||
+      card?.badgeType ||
+      ''
+    ).trim().toLowerCase();
+    if (badgeType === 'red' || badgeType === 'blue' || badgeType === 'x') return true;
 
- const pStatus = String(
- card?.playingStatus ||
- card?.player?.playingStatus ||
- ''
- ).toUpperCase();
- if (pStatus === 'RETIRED') {
- return true;
- }
+    const boolFlags = [
+      card?.hasX,
+      card?.hasCross,
+      card?.uncovered,
+      card?.nonCovered,
+      card?.isUncovered,
+      card?.uncoveredLeague,
+      card?.notCovered,
+      card?.player?.hasX,
+      card?.player?.hasCross,
+      card?.player?.uncovered,
+      card?.player?.uncoveredLeague
+    ];
+    if (boolFlags.some(Boolean)) return true;
 
- const activeClub = card?.player?.activeClub;
- if (activeClub?.domesticLeague?.licensed === false) {
- return true;
- }
+    const pStatus = String(
+      card?.playingStatus ||
+      card?.player?.playingStatus ||
+      card?.player?.status ||
+      ''
+    ).trim().toUpperCase();
+    if (pStatus === 'RETIRED' || pStatus === 'UNCOVERED' || pStatus === 'NON_COVERED') return true;
 
- const hasActiveClubObj = Boolean(
- activeClub && String(activeClub.slug || activeClub.name || '').trim()
- );
- const teamName = String(
- card?.team ||
- card?.clubName ||
- activeClub?.name ||
- ''
- )
- .trim()
- .toLowerCase();
+    const activeClub = card?.player?.activeClub || card?.activeClub;
+    if (activeClub?.domesticLeague?.licensed === false || activeClub?.licensed === false) return true;
 
- if (!hasActiveClubObj && (!teamName || teamName === 'squadra' || teamName === 'svincolato' || teamName === 'free agent')) {
- return true;
- }
+    const hasActiveClubObj = Boolean(
+      activeClub && String(activeClub.slug || activeClub.name || '').trim()
+    );
+    const teamName = String(
+      card?.team ||
+      card?.clubName ||
+      card?.club ||
+      activeClub?.name ||
+      ''
+    ).trim().toLowerCase();
 
- return false;
- };
+    if (!hasActiveClubObj && (!teamName || teamName === 'squadra' || teamName === 'svincolato' || teamName === 'free agent')) {
+      return true;
+    }
+
+    const comps = Array.isArray(activeClub?.activeCompetitions) ? activeClub.activeCompetitions : [];
+    const games = Array.isArray(activeClub?.upcomingGames) ? activeClub.upcomingGames : [];
+    const hasDomLeague = Boolean(activeClub?.domesticLeague?.slug || activeClub?.domesticLeague?.name || activeClub?.domesticLeague?.displayName);
+    if (!hasDomLeague && comps.length === 0 && games.length === 0) {
+      return true;
+    }
+
+    return false;
+  };
+  if (typeof window !== 'undefined' && !(window as any).__X_DEBUG_PRINTED__ && Array.isArray(proCards) && proCards.length > 0) {
+    (window as any).__X_DEBUG_PRINTED__ = true;
+    console.log('[X_AUDIT_MATCHED]', proCards.filter(hasClubXBadge).map((c: any) => ({ name: c.name, team: c.team, xBadgeType: c.xBadgeType, league: c.player?.activeClub?.league || c.league, comp: c.competition, comps: c.player?.activeClub?.activeCompetitions })));
+    console.log('[X_AUDIT_SAMPLE_NON_MATCHED]', proCards.filter((c: any) => !hasClubXBadge(c)).slice(0, 15).map((c: any) => ({ name: c.name, team: c.team, xBadgeType: c.xBadgeType, league: c.player?.activeClub?.league || c.league, comp: c.competition, comps: c.player?.activeClub?.activeCompetitions })));
+  }
  const filteredProCards = proCards.filter((card: any) => {
  const matchesSearch = 
  (card.name || '').toLowerCase().includes(playerSearchQuery.toLowerCase()) ||
@@ -5349,7 +5417,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  : 'bg-[#0e0e12] text-zinc-300 border-[#282834] hover:border-zinc-500'
  }`}
  >
- {clubOnlyWithX ? 'solo non coperte (X)' : 'mostra non coperte (X)'}
+                {clubOnlyWithX ? 'solo non coperte' : 'mostra non coperte'}
  </button>
  <button type="button" onClick={resetGalleryFilters} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#18181f] border-4 border-red-600 text-zinc-300 hover:text-white cursor-pointer ml-auto whitespace-nowrap shrink-0">
  Reset parametri
@@ -5373,7 +5441,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  <img src={card.pictureUrl} alt={card.name} className="w-full h-full object-contain" />
  {(() => {
  const rawBadge = String((card as any)?.xBadgeType || (card as any)?.player?.xBadgeType || '').toLowerCase();
- const hasAnyX = rawBadge === 'blue' || rawBadge === 'red' || Boolean((card as any)?.hasX) || Boolean((card as any)?.hasCross) || Boolean((card as any)?.uncovered) || Boolean((card as any)?.uncoveredLeague);
+                const hasAnyX = hasClubXBadge(card) || rawBadge === 'blue' || rawBadge === 'red' || Boolean((card as any)?.hasX) || Boolean((card as any)?.hasCross) || Boolean((card as any)?.uncovered) || Boolean((card as any)?.uncoveredLeague);
  if (!hasAnyX) return null;
  const isBlue = rawBadge === 'blue';
  return (
