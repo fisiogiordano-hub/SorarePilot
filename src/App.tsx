@@ -1,4 +1,4 @@
-
+﻿
 const SORARE_DB_NAME = 'sorare_pilot_cards_db';
 const SORARE_STORE_NAME = 'cards_store';
 const SORARE_CARDS_KEY = 'synced_cards_v1';
@@ -363,7 +363,7 @@ export const AssistenzaModule: React.FC<{
  title: "GRUPPO BOT AVATAR",
  url: "https://t.me/SorareAvatarBot",
  displayUrl: "t.me/SorareAvatarBot",
- icon: "??",
+ icon: "🤖",
  bgBadge: "bg-sky-500/20 text-sky-400 border-sky-500/30"
  },
  {
@@ -449,7 +449,7 @@ export const CommunityModule: React.FC<{
  title: "GRUPPO BOT AVATAR",
  url: "https://t.me/SorareAvatarBot",
  displayUrl: "t.me/SorareAvatarBot",
- icon: "??",
+ icon: "🤖",
  bgBadge: "bg-sky-500/20 text-sky-400 border-sky-500/30"
  },
  {
@@ -1010,7 +1010,7 @@ const [accountFlash, setAccountFlash] = useState(false);
 </div>
 
 {/* ---> PULSANTE MY CLUB AGGIORNATO <--- */}
- <div className="absolute left-7 top-4/15 -translate-y-1/2 z-30">
+ <div className="absolute left-7 top-1/14 z-30 flex flex-col items-start" style={{ transform: 'translateY(calc(-50% + 5.2cm))' }}>
  <button
  type="button"
  onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
@@ -1024,7 +1024,27 @@ const [accountFlash, setAccountFlash] = useState(false);
  <ShieldCheck className="h-8 w-5" />
  <span>{t('myClub') || 'Il Mio Club'}</span>
  </button>
- </div>
+ 
+  <button
+  type="button"
+  style={{ marginTop: '1.5cm', filter: 'drop-shadow(0 0 16px rgba(0, 255, 102, 0.6))' }}
+  onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
+  onClick={() => {
+  if (audioActive) sounds.playClick();
+  setActiveTab('CALENDAR');
+  }}
+  className="bg-[#16161a] hover:bg-[#202028] border-2 border-[#00ff66] px-5 py-3 rounded-2xl flex items-center space-x-3 transition-all group shadow-sm cursor-pointer hover:scale-105"
+  title={t('calendar') || 'Calendario'}
+  >
+  <div className="w-9 h-9 rounded-full bg-[#00ff66]/20 text-[#00ff66] border border-[#00ff66]/40 flex items-center justify-center shrink-0 shadow-[0_0_5px_rgba(0,255,102,0.65)]">
+  <Calendar className="h-4 w-4 stroke-[2.5]" />
+  </div>
+  <div className="text-left">
+  <p className="text-sm font-black text-white tracking-widest group-hover:text-[#00ff66] transition-colors uppercase">{t('calendar') || 'Calendario'}</p>
+  <p className="text-[10px] font-bold text-[#00ff66]/80 uppercase tracking-wider">{t('bestMatchups') || ''}</p>
+  </div>
+  </button>
+</div>
 
  {/* 1. BLOCCO SUPERIORE ESTREMO IN ALTO A DESTRA */}
  <div className="absolute top-0 right-0 flex items-center space-x-2.5 z-30 translate-y-[3mm]">
@@ -1044,7 +1064,13 @@ const [accountFlash, setAccountFlash] = useState(false);
  <span className="tracking-widest">{t('live') || 'LIVE'}</span>
  </button>
 
- {/* Tasto Sincronizza a icona */}
+ 
+ <NotificationBell
+ audioActive={Boolean(audioActive)}
+ notifications={notifications}
+ onClearNotifications={onClearNotifications}
+ currentLang={currentLang}
+ />{/* Tasto Sincronizza a icona */}
  {accountName && (
  <div className="inline-flex items-center space-x-2">
  <button
@@ -1065,13 +1091,6 @@ const [accountFlash, setAccountFlash] = useState(false);
  )}
  </div>
  )}
-
- <NotificationBell
- audioActive={Boolean(audioActive)}
- notifications={notifications}
- onClearNotifications={onClearNotifications}
- currentLang={currentLang}
- />
 
 
  {accountName && (
@@ -3849,8 +3868,7 @@ export default function App() {
  '/audio/6.mp3',
  '/audio/7.mp3',
  '/audio/8.mp3',
- '/audio/9.mp3',
- '/audio/10.mp3'
+ '/audio/9.mp3'
  ];
 
  const CONSTANT_MUSIC_VOLUME = 0.15;
@@ -4827,17 +4845,65 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  .trim();
  };
 
+ // Deroga temporanea (solo anno / stagione 2026) per cambio calendario J League
+ const isTemporaryJLeagueExclusionActive = (nowDate = new Date()): boolean => {
+  return nowDate.getUTCFullYear() === 2026;
+ };
+
+ const isExcludedJLeagueCard = (c: any, nowDate = new Date()): boolean => {
+  if (!isTemporaryJLeagueExclusionActive(nowDate)) return false;
+  const club = c?.player?.activeClub || c?.player?.club || null;
+  const comps = [
+   ...(Array.isArray(c?.activeCompetitions) ? c.activeCompetitions : []),
+   ...(Array.isArray(club?.activeCompetitions) ? club.activeCompetitions : [])
+  ].map((x: any) => `${x?.slug || ''} ${x?.name || ''} ${x?.displayName || ''}`);
+  const parts = [
+   c?.leagueSlug,
+   c?.competitionSlug,
+   c?.competition,
+   c?.league,
+   c?.clubSlug,
+   c?.teamSlug,
+   c?.team,
+   c?.clubName,
+   c?.slug,
+   club?.domesticLeague?.slug,
+   club?.domesticLeague?.name,
+   club?.domesticLeague?.displayName,
+   club?.league,
+   club?.competition,
+   club?.slug,
+   club?.name,
+   ...comps
+  ].filter(Boolean).map((v) => String(v).toLowerCase());
+  const hay = parts.join(' ');
+  return /\bj[-_.\s]?1?\s*league\b|\bj1[-_\s]league\b|\bj-league\b|\bmeiji\s+yasuda\s+j1\b/.test(hay);
+ };
  const isCardInSeason = (c: any): boolean => {
- if (c?.inSeason === true || c?.isInSeason === true) return true;
- const statusText = [
- c?.seasonStatus,
- c?.seasonLabel
- ]
- .filter(Boolean)
- .join(' ')
- .trim()
- .toLowerCase();
- return statusText === 'in-season' || statusText === 'in season' || statusText === 'in_season';
+ if (isExcludedJLeagueCard(c)) return false;
+
+  if (typeof c?.inSeason === 'boolean') return c.inSeason;
+  if (typeof c?.isInSeason === 'boolean') return c.isInSeason;
+
+  const rawYear =
+    c?.seasonYear ??
+    (typeof c?.season === 'object' ? c?.season?.startYear : null) ??
+    c?.season;
+
+  const parsedYear = Number(rawYear);
+  if (Number.isFinite(parsedYear) && parsedYear > 0) {
+    return parsedYear >= 2026;
+  }
+
+  const seasonText = String(
+    (typeof c?.season === 'object' ? c?.season?.name : c?.season) ||
+    c?.seasonStatus ||
+    c?.seasonLabel ||
+    ''
+  ).trim().toLowerCase();
+
+  if (seasonText.includes('2026')) return true;
+  return seasonText === 'in-season' || seasonText === 'in season' || seasonText === 'in_season';
  };
 
  const isCardOnSale = (c: any): boolean => {
@@ -5120,7 +5186,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  >
  <div className="w-full flex items-center justify-between text-[11px] font-black uppercase tracking-wider text-zinc-200 select-none">
  <span>CARTA</span>
- <span>{galleryOpenGroups.CARTA ? ' · ' : ' · '}</span>
+ 
  </div>
  {galleryOpenGroups.CARTA && (
  <div onClick={(e) => e.stopPropagation()} className="mt-2.5 space-y-2 text-xs cursor-default">
@@ -5159,7 +5225,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  >
  <div className="w-full flex items-center justify-between text-[11px] font-black uppercase tracking-wider text-zinc-200 select-none">
  <span>INFO PARTITA</span>
- <span>{galleryOpenGroups.INFO_PARTITA ? ' · ' : ' · '}</span>
+ 
  </div>
  {galleryOpenGroups.INFO_PARTITA && (
  <div onClick={(e) => e.stopPropagation()} className="mt-2.5 space-y-2 text-xs cursor-default">
@@ -5181,7 +5247,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  >
  <div className="w-full flex items-center justify-between text-[11px] font-black uppercase tracking-wider text-zinc-200 select-none">
  <span>GIOCATORE</span>
- <span>{galleryOpenGroups.GIOCATORE ? ' · ' : ' · '}</span>
+ 
  </div>
  {galleryOpenGroups.GIOCATORE && (
  <div onClick={(e) => e.stopPropagation()} className="mt-2.5 space-y-2 text-xs cursor-default">
@@ -5207,7 +5273,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  >
  <div className="w-full flex items-center justify-between text-[11px] font-black uppercase tracking-wider text-zinc-200 select-none">
  <span>COLLEZIONABILI</span>
- <span>{galleryOpenGroups.COLLEZIONABILI ? ' · ' : ' · '}</span>
+ 
  </div>
  {galleryOpenGroups.COLLEZIONABILI && (
  <div onClick={(e) => e.stopPropagation()} className="mt-2.5 space-y-2 text-xs cursor-default">
@@ -5264,6 +5330,18 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  </button>
  <button
  type="button"
+ onClick={() => setClubOnlyDuplicates(!clubOnlyDuplicates)}
+ className={`px-3.5 py-2 rounded-lg text-xs font-bold uppercase transition-all cursor-pointer border ${
+ clubOnlyDuplicates
+ ? 'bg-amber-500 text-white border-amber-400 shadow'
+ : 'bg-[#0e0e12] text-zinc-300 border-[#282834] hover:border-zinc-500'
+ }`}
+ >
+ {clubOnlyDuplicates ? 'solo doppione' : 'mostra doppione'}
+ </button>
+
+  <button
+ type="button"
  onClick={() => setClubOnlyWithX(!clubOnlyWithX)}
  className={`px-3.5 py-2 rounded-lg text-xs font-bold uppercase transition-all cursor-pointer border ${
  clubOnlyWithX
@@ -5273,19 +5351,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  >
  {clubOnlyWithX ? 'solo non coperte (X)' : 'mostra non coperte (X)'}
  </button>
-
- <button
- type="button"
- onClick={() => setClubOnlyDuplicates(!clubOnlyDuplicates)}
- className={`px-3.5 py-2 rounded-lg text-xs font-bold uppercase transition-all cursor-pointer border ${
- clubOnlyDuplicates
- ? 'bg-amber-500 text-black border-amber-400 shadow'
- : 'bg-[#0e0e12] text-zinc-300 border-[#282834] hover:border-zinc-500'
- }`}
- >
- {clubOnlyDuplicates ? 'solo doppione' : 'mostra doppione'}
- </button>
- <button type="button" onClick={resetGalleryFilters} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#18181f] border border-[#2c2c38] text-zinc-300 hover:text-white cursor-pointer ml-auto whitespace-nowrap shrink-0">
+ <button type="button" onClick={resetGalleryFilters} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#18181f] border-4 border-red-600 text-zinc-300 hover:text-white cursor-pointer ml-auto whitespace-nowrap shrink-0">
  Reset parametri
  </button>
  </div>

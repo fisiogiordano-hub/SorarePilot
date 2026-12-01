@@ -1054,6 +1054,11 @@ const CARDS_QUERY_FULL = `
             endDate
           }
           ... on Card {
+            seasonYear
+            season {
+              startYear
+              name
+            }
             cardL5: averageScore(type: LAST_FIVE_SO5_AVERAGE_SCORE)
             cardL10: averageScore(type: LAST_TEN_PLAYED_SO5_AVERAGE_SCORE)
             power
@@ -1268,6 +1273,76 @@ const CARDS_QUERY_FALLBACK = `
 let preferredCardsQueryMode = 'full';
 let lastFallbackModeAt = 0;
 const FALLBACK_RECOVERY_MS = 120000;
+
+// Deroga temporanea (solo anno / stagione 2026) per cambio calendario J League
+function isTemporaryJLeagueExclusionActive(nowDate = new Date()) {
+  return nowDate.getUTCFullYear() === 2026;
+}
+
+function isExcludedJLeagueCard(card, nowDate = new Date()) {
+  if (!isTemporaryJLeagueExclusionActive(nowDate)) return false;
+  const club = card?.player?.activeClub || card?.player?.club || null;
+  const comps = [
+    ...(Array.isArray(card?.activeCompetitions) ? card.activeCompetitions : []),
+    ...(Array.isArray(club?.activeCompetitions) ? club.activeCompetitions : [])
+  ].map((x) => `${x?.slug || ''} ${x?.name || ''} ${x?.displayName || ''}`);
+  const parts = [
+    card?.leagueSlug,
+    card?.competitionSlug,
+    card?.competition,
+    card?.league,
+    card?.clubSlug,
+    card?.teamSlug,
+    card?.team,
+    card?.clubName,
+    card?.slug,
+    club?.domesticLeague?.slug,
+    club?.domesticLeague?.name,
+    club?.domesticLeague?.displayName,
+    club?.league,
+    club?.competition,
+    club?.slug,
+    club?.name,
+    ...comps
+  ].filter(Boolean).map((v) => String(v).toLowerCase());
+  const hay = parts.join(' ');
+  return /\bj[-_.\s]?1?\s*league\b|\bj1[-_\s]league\b|\bj-league\b|\bmeiji\s+yasuda\s+j1\b/.test(hay);
+}
+function resolveSorareInSeason(card, nowDate = new Date()) {
+  if (isExcludedJLeagueCard(card, nowDate)) return false;
+  if (typeof card?.inSeason === "boolean") return card.inSeason;
+  if (typeof card?.isInSeason === "boolean") return card.isInSeason;
+
+  const rawStart =
+    card?.season?.startYear ??
+    card?.seasonYear ??
+    card?.season?.year ??
+    null;
+
+  let startYear = Number(rawStart);
+  if (!Number.isFinite(startYear) || startYear <= 0) {
+    const seasonStr = String(card?.season?.name || card?.season || "");
+    const match = seasonStr.match(/\b(20\d{2})\b/);
+    if (match) startYear = Number(match[1]);
+  }
+
+  if (!Number.isFinite(startYear) || startYear <= 0) {
+    return false;
+  }
+
+  const currentYear = nowDate.getUTCFullYear();
+  const activeSeasonYear = currentYear >= 2026 ? 2026 : currentYear;
+
+  const nextSeasonStart = new Date(Date.UTC(startYear + 1, 6, 1));
+  const elevenDaysMs = 11 * 24 * 60 * 60 * 1000;
+  const expiredByElevenDayRule = nowDate.getTime() >= (nextSeasonStart.getTime() - elevenDaysMs);
+
+  if (expiredByElevenDayRule) {
+    return false;
+  }
+
+  return startYear >= activeSeasonYear;
+}
 
 async function fetchUserCardsGraphQL(token, afterCursor) {
   if (
@@ -1688,7 +1763,22 @@ app.post('/api/user-cards', async (req, res) => {
           canPlayLineup,
           isInVault,
           isOnSale,
-          inSeason: typeof card.inSeason === 'boolean' ? card.inSeason : Boolean(card.inSeasonEligible || (card.season && /2025|2026|2027|current|in_season/i.test(String(card.season.name || card.season.slug || card.season))) || new RegExp('2025|2026|2027').test(String(card.slug || '') + ' ' + String(card.name || ''))),
+          ...(() => {
+            const val = resolveSorareInSeason(card);
+            if (typeof globalThis.__seasonTraceCount !== 'number') globalThis.__seasonTraceCount = 0;
+            if (globalThis.__seasonTraceCount < 10) {
+              globalThis.__seasonTraceCount++;
+              console.log('[SEASON_TRACE]', JSON.stringify({
+                name: card.player?.displayName || card.name || card.slug,
+                slug: card.slug,
+                league: card.player?.activeClub?.domesticLeague?.slug || card.player?.activeClub?.domesticLeague?.name || null,
+                seasonYear: card.seasonYear,
+                season: card.season,
+                resolvedInSeason: val
+              }));
+            }
+            return { inSeason: val };
+          })(),
           isInLineup: Boolean(isInActiveLineupSet || card.isInLineup || isInOtherLineup),
           isInOtherLineup,
           hasUpcomingGame: gameInfo.hasUpcomingGame,

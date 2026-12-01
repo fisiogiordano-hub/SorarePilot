@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Puzzle, RefreshCw, Pause, Play, Square, ExternalLink, Download } from "lucide-react";
+import { RefreshCw, Pause, Play, Square, ExternalLink, Download } from "lucide-react";
 import { isExtensionReady, requestQueueState, subscribeExtension, pauseQueue, resumeQueue, stopQueue } from "./extension-client";
 import type { QueueState } from "./extension-client";
 
@@ -43,9 +43,9 @@ export function ExtensionBar({ activeFlow = "home", showSorareGuide = true }: Ex
     <div className="bg-[#16161a] border border-[#2a2a32] p-6 rounded-2xl space-y-4 shadow-md text-white">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center shrink-0"><Puzzle className="h-5 w-5" /></div>
+          <div className="w-10 h-10 rounded-xl bg-[#0e0e14] border border-indigo-400/40 flex items-center justify-center overflow-hidden shrink-0 shadow"><img src="/extension-logo.png" alt="SorarePilot Ext" className="w-full h-full object-cover" /></div>
           <div>
-            <h3 className="text-base font-bold text-white">{ready ? "Estensione attiva" : "Estensione non rilevata"}</h3>
+            <h3 className="text-base font-bold text-white">{ready ? "Estensione attiva - SorarePilot Ext" : "Estensione non rilevata - SorarePilot Ext"}</h3>
             <p className="text-xs text-zinc-400">Stato: {qState.mode} - {qState.completedCount}/{qState.totalCount}{qState.lastMessage ? " - " + qState.lastMessage : ""}</p>
           </div>
         </div>
