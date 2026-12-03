@@ -1,4 +1,4 @@
-﻿
+
 const SORARE_DB_NAME = 'sorare_pilot_cards_db';
 const SORARE_STORE_NAME = 'cards_store';
 const SORARE_CARDS_KEY = 'synced_cards_v1';
@@ -93,7 +93,8 @@ const savePersistedCards = (nextCards: SorareCard[]): Promise<void> => {
 
 ﻿const sortFixturesByDate = (list: any[]) => [...(list || [])].sort((a: any, b: any) => (Date.parse(a?.date || 0) || 0) - (Date.parse(b?.date || 0) || 0));
 import { playInsertCoinReady, formatInsertCoinReady } from './retroCue';
-import React, { useMemo, useState, useEffect, useRef } from 'react';
+import React, {useMemo, useState, useEffect, useRef} from 'react';
+import { fetchOfficialFloorPricesBySlugs, applyFloorPricesToCards } from './lib/sorare-floor-prices';
 import { TelegramLogo, XLogo, DiscordLogo, YouTubeLogo } from "./components/SocialIcons";
 import { 
  Users, 
@@ -2807,20 +2808,96 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  s.includes('has_x')
  );
  });
+ const [sellSortBy, setSellSortBy] = useState<string>('novita');
  const visibleSaleCards = (() => {
+ let baseList: any[] = [];
  switch (sellCategory) {
  case 'OVER_30':
- return over30Cards;
+ baseList = over30Cards;
+ break;
  case 'CAPITAL_GAIN':
- return capitalGainCards;
+ baseList = capitalGainCards;
+ break;
  case 'DUPLICATES':
- return duplicateCards;
+ baseList = duplicateCards;
+ break;
  case 'WITH_X':
- return cardsWithX;
+ baseList = cardsWithX;
+ break;
  case 'UNSOLD':
  default:
- return expiredCards;
+ baseList = expiredCards;
+ break;
  }
+
+ const toNum = (v: any) => {
+ const n = Number(String(v ?? '').replace(',', '.').replace(/[^0-9.-]/g, ''));
+ return Number.isFinite(n) ? n : 0;
+ };
+ const toName = (c: any) => String(c?.name || c?.player?.displayName || c?.player?.name || '').trim();
+ const toPrice = (c: any) => {
+ const candidates = [c?.priceEur, c?.floorPriceEur, c?.askingPrice, c?.minPrice, c?.amount];
+ for (const item of candidates) {
+ const num = toNum(item);
+ if (num > 0) return num;
+ }
+ return 0;
+ };
+ const toSeal = (c: any) => {
+ const direct = toNum(c?.sealingPoints ?? c?.vaultPoints ?? c?.sealScore);
+ if (direct > 0) return direct;
+ const rKey = String(c?.rarity || 'LIMITED').toUpperCase();
+ const baseMap: Record<string, number> = {
+ LIMITED: 100,
+ RARE: 500,
+ SUPER_RARE: 2500,
+ UNIQUE: 10000,
+ SET: 40,
+ COMMON: 10,
+ };
+ const base = baseMap[rKey] || 100;
+ const avg = toNum(c?.l10Average) || toNum(c?.l5Average);
+ const mult = avg > 0 ? Math.max(0.75, Math.min(1.6, 0.7 + avg / 100)) : 1;
+ return Math.round(base * mult);
+ };
+
+ const indexed = baseList.map((card: any, idx: number) => ({ card, idx }));
+ indexed.sort((a, b) => {
+ const ca = a.card;
+ const cb = b.card;
+ const byName = () => toName(ca).localeCompare(toName(cb), undefined, { sensitivity: 'base' });
+ if (sellSortBy === 'novita') return a.idx - b.idx;
+ if (sellSortBy === 'punteggio_max') {
+ const sa = toNum(ca?.l10Average);
+ const sb = toNum(cb?.l10Average);
+ return sb !== sa ? sb - sa : byName();
+ }
+ if (sellSortBy === 'prezzo_max') {
+ const pa = toPrice(ca);
+ const pb = toPrice(cb);
+ return pb !== pa ? pb - pa : byName();
+ }
+ if (sellSortBy === 'prezzo_min') {
+ const pa = toPrice(ca);
+ const pb = toPrice(cb);
+ const aZero = pa <= 0;
+ const bZero = pb <= 0;
+ if (aZero !== bZero) return aZero ? 1 : -1;
+ return pa !== pb ? pa - pb : byName();
+ }
+ if (sellSortBy === 'nome') {
+ const cmp = byName();
+ return cmp !== 0 ? cmp : toNum(cb?.l10Average) - toNum(ca?.l10Average);
+ }
+ if (sellSortBy === 'sealing') {
+ const sa = toSeal(ca);
+ const sb = toSeal(cb);
+ return sb !== sa ? sb - sa : byName();
+ }
+ return a.idx - b.idx;
+ });
+
+ return indexed.map((item) => item.card);
  })();
 
  const toggleSelectCard = (id: string) => {
@@ -2959,7 +3036,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  <div className="bg-[#16161a] border border-[#2a2a32] p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-md">
  <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
  <label htmlFor="sell-category-select" className="text-xs font-black text-zinc-300 uppercase tracking-wider shrink-0">
- Seleziona carte da mettere in vendita
+ Carte da mettere in vendita
  </label>
  <select
  id="sell-category-select"
@@ -2971,12 +3048,30 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  }}
  className="bg-[#0e0e12] border border-[#2e2e3a] focus:border-[#ff003c] text-white text-sm font-bold rounded-xl px-4 py-2.5 outline-none cursor-pointer min-w-[240px]"
  >
- <option value="UNSOLD">Carte invendute ({expiredCards.length})</option>
- <option value="OVER_30">Carte over30 ({over30Cards.length})</option>
- <option value="CAPITAL_GAIN">Carte in plusvalenza ({capitalGainCards.length})</option>
- <option value="DUPLICATES">Carte doppioni / stesso giocatore ({duplicateCards.length})</option>
- <option value="WITH_X">Carte con la X ({cardsWithX.length})</option>
+  <option value="UNSOLD">Invendute ({expiredCards.length})</option>
+  <option value="CAPITAL_GAIN">Plusvalenze ({capitalGainCards.length})</option>
+  <option value="OVER_30">Over 30 ({over30Cards.length})</option>
+  <option value="DUPLICATES">Doppione ({duplicateCards.length})</option>
+  <option value="WITH_X">Non coperte ({cardsWithX.length})</option>
  </select>
+ <div className="flex items-center gap-2 sm:ml-2">
+ <label htmlFor="sell-sort-select" className="text-xs font-black text-zinc-300 uppercase tracking-wider shrink-0">
+ ORDINA PER:
+ </label>
+ <select
+ id="sell-sort-select"
+                  value={sellSortBy}
+                  onChange={(e) => { if (audioActive) sounds.playClick(); setSellSortBy(e.target.value); }}
+ className="bg-[#0e0e12] border border-[#2e2e3a] focus:border-[#ff003c] text-white text-sm font-bold rounded-xl px-4 py-2.5 outline-none cursor-pointer w-[270px] max-w-full shrink-0"
+ >
+ <option value="novita">Novità</option>
+ <option value="punteggio_max">Punteggio Medio Massimo (L10)</option>
+ <option value="prezzo_max">Prezzo Massimo</option>
+ <option value="prezzo_min">Prezzo Minimo</option>
+ <option value="nome">Nome Giocatore (A-Z)</option>
+ <option value="sealing">Valore Sealing</option>
+ </select>
+ </div>
  </div>
 
  <div className="flex items-center gap-2">
@@ -3142,15 +3237,12 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  <span className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded border ${getRarityBadge(card.rarity)}`}>
  {card.rarity}
  </span>
- <span className="text-[10px] bg-red-500/20 text-red-400 border border-red-500/30 font-black px-1.5 py-0.5 rounded uppercase">
- {t('expiredCardBadge')}
- </span>
  </div>
  <h4 className="font-bold text-white text-sm truncate mt-1">{card.name}</h4>
  <p className="text-xs text-zinc-400 truncate">{card.team}</p>
  <div className="flex items-center justify-between text-xs mt-1.5 pt-1 border-t border-[#2a2a32]">
- <span className="text-amber-400 font-bold">L5: {card.l5Average}</span>
- <span className="text-emerald-400 font-bold">{t('priceLabel')}: · {card.lastPriceEur || card.askingPrice || card.priceEur || '--'}</span>
+ <span className="text-amber-400 font-bold">L10: {card.l10Average ?? 0}</span>
+ <span className="text-emerald-400 font-bold">{t('priceLabel')}: · {card.lastPriceEur || card.askingPrice || card.priceEur || card.floorPriceEur || '--'}</span>
  </div>
  </div>
  </div>
@@ -3608,6 +3700,7 @@ const GlobalTopRightBar: React.FC<{
       return Number.isFinite(n) && n > 0 ? n : null;
     } catch { return null; }
   };
+
   const [isSyncOverdue, setIsSyncOverdue] = useState<boolean>(() => {
     const last = getLastSyncClick();
     return last !== null && (Date.now() - last) >= 43200000;
@@ -3752,7 +3845,29 @@ const GlobalTopRightBar: React.FC<{
  );
 };
 
-export default function App() {
+
+
+const isOfficialSorareU23 = (c: any): boolean => {
+  if (typeof c?.u23Eligible === 'boolean') return c.u23Eligible;
+  if (typeof c?.player?.u23Eligible === 'boolean') return c.player.u23Eligible;
+  const rawBirth = c?.birthDate || c?.playerBirthDate || c?.player?.birthDate || c?.player?.dateOfBirth;
+  const now = new Date();
+  const cutoffYear = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
+  const seasonCutoff = new Date(cutoffYear, 6, 1);
+  if (rawBirth) {
+    const dob = new Date(rawBirth);
+    if (!Number.isNaN(dob.getTime())) {
+      let seasonAge = seasonCutoff.getFullYear() - dob.getFullYear();
+      const m = seasonCutoff.getMonth() - dob.getMonth();
+      if (m < 0 || (m === 0 && seasonCutoff.getDate() < dob.getDate())) seasonAge--;
+      return seasonAge <= 23;
+    }
+  }
+  const directAge = [c?.age, c?.playerAge, c?.player?.age].find((v) => typeof v === 'number' && Number.isFinite(v));
+  return typeof directAge === 'number' ? directAge <= 23 : false;
+};
+
+function App() {
  const [calGameWeeks, setCalGameWeeks] = useState<any[]>(() => {
  try { return getLocalGameWeeks(); } catch { return []; }
  });
@@ -3776,7 +3891,8 @@ export default function App() {
  }
  });
  const [trainingSubTab, setTrainingSubTab] = useState<'NEAR_LEVEL_UP' | 'QUALITY_XP_RATIO'>('NEAR_LEVEL_UP');
- const [vaultSubTab, setVaultSubTab] = useState<'BEST_RATIO' | 'RECOVERABLE_POINTS'>('BEST_RATIO');
+ const [vaultSubTab, setVaultSubTab] = useState<'BEST_RATIO' | 'RECOVERABLE_POINTS' | 'BEST_TO_SEAL' | 'BEST_TO_UNSEAL' | null>(null);
+  const [vaultLockFilter, setVaultLockFilter] = useState<'FREE' | 'ALL' | 'SEALED'>('ALL');
  const [clubSortBy, setClubSortBy] = useState<string>('novita');
  /* GALLERY_FILTERS_STATE */
  const [galleryOpenGroups, setGalleryOpenGroups] = useState<Record<string, boolean>>({
@@ -3835,6 +3951,8 @@ export default function App() {
  setHideListedCards(false);
  setOnlyNotInLineup(false);
  setClubOnlyWithX(false);
+    setGalleryUnder23(false);
+    setGalleryOver30(false);
  setClubOnlyDuplicates(false);
  };
  
@@ -3852,6 +3970,8 @@ export default function App() {
  const [hideListedCards, setHideListedCards] = useState<boolean>(false);
  const [onlyNotInLineup, setOnlyNotInLineup] = useState<boolean>(false);
  const [clubOnlyWithX, setClubOnlyWithX] = useState<boolean>(false);
+  const [galleryUnder23, setGalleryUnder23] = useState<boolean>(false);
+  const [galleryOver30, setGalleryOver30] = useState<boolean>(false);
  const [clubOnlyDuplicates, setClubOnlyDuplicates] = useState<boolean>(false);
  
  const [token, setToken] = useState<string>(() => localStorage.getItem('sorare_token') || '');
@@ -4059,6 +4179,13 @@ export default function App() {
 
  if (persisted.length > 0) {
  setCards(persisted);
+  const persistedSlugs = persisted.map((c: any) => (typeof c?.slug === 'string' && c.slug.trim()) ? c.slug.trim() : (typeof c?.player?.slug === 'string' ? c.player.slug.trim() : '')).filter((s: string) => s.length > 0);
+  if (persistedSlugs.length > 0) {
+    fetchOfficialFloorPricesBySlugs(persistedSlugs, true).then((floorMap) => {
+      if (!floorMap || Object.keys(floorMap).length === 0) return;
+      setCards((prev: SorareCard[]) => applyFloorPricesToCards(prev, floorMap));
+    });
+  }
  }
 
  if (savedToken && savedName && !accountName) {
@@ -4679,7 +4806,8 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  hasX: typeof c.hasX === 'boolean' ? c.hasX : Boolean(c.xBadgeType || c.player?.xBadgeType || String(c.player?.playingStatus || '').toUpperCase() === 'RETIRED' || !(c.player?.activeClub?.slug || c.player?.activeClub?.name)),
  player: c.player || undefined,
  age: typeof c.age === 'number' ? c.age : (typeof c.player?.age === 'number' ? c.player.age : undefined),
- dateOfBirth: c.dateOfBirth || c.player?.dateOfBirth || c.player?.birthDate || undefined
+ dateOfBirth: c.dateOfBirth || c.player?.dateOfBirth || c.player?.birthDate || undefined,
+ u23Eligible: typeof c.u23Eligible === 'boolean' ? c.u23Eligible : (typeof c.player?.u23Eligible === 'boolean' ? c.player.u23Eligible : undefined)
  }));
  const byId = new Map<string, SorareCard>();
  for (const c of accumulatedCards) {
@@ -4690,6 +4818,16 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  }
  accumulatedCards = Array.from(byId.values());
  setCards([...accumulatedCards]);
+  const slugsToEnrich = accumulatedCards
+    .map((c: any) => (typeof c?.slug === 'string' ? c.slug.trim() : ''))
+    .filter((s: string) => s.length > 0);
+  if (slugsToEnrich.length > 0) {
+    fetchOfficialFloorPricesBySlugs(slugsToEnrich, true).then((floorMap) => {
+      if (!floorMap || Object.keys(floorMap).length === 0) return;
+      accumulatedCards = applyFloorPricesToCards(accumulatedCards, floorMap);
+      setCards((prev: SorareCard[]) => applyFloorPricesToCards(prev, floorMap));
+    });
+  }
 
  if (releaseOverlayTimer) {
  clearTimeout(releaseOverlayTimer);
@@ -5053,6 +5191,14 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  if (hideListedCards && !isCardOnSale(card)) return false;
  if (onlyNotInLineup && isCardInActiveLineup(card)) return false;
  if (clubOnlyWithX && !hasClubXBadge(card)) return false;
+    if (galleryUnder23) {
+      if (typeof isOfficialSorareU23 === 'function' && !isOfficialSorareU23(card)) return false;
+    }
+    if (galleryOver30) {
+      const rawAge = (card as any)?.age ?? (card as any)?.playerAge ?? (card as any)?.player?.age ?? null;
+      const ageVal = rawAge !== null && rawAge !== undefined && rawAge !== '' ? Number(rawAge) : NaN;
+      if (Number.isNaN(ageVal) || ageVal <= 30) return false;
+    }
  if (clubOnlyDuplicates) {
  const key = normalizePlayerKey(card);
  if (!key || !clubDuplicateKeys.has(key)) return false;
@@ -5217,13 +5363,16 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  </div>
 
  {myClubSubTab === 'GALLERIA' && proCards.length > 0 && (
- <div className="flex items-center space-x-2 bg-[#16161a] border border-[#2a2a32] px-3 py-1.5 rounded-xl">
- <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wide">{translations[currentLang]?.sortBy || 'Ordina per'}:</span>
- <select
- value={clubSortBy}
- onChange={(e) => setClubSortBy(e.target.value)}
- className="bg-[#0e0e12] text-white text-xs font-bold border border-[#282834] rounded-lg px-3 py-1.5 focus:outline-none focus:border-amber-500 transition-colors cursor-pointer"
- >
+                <div className="flex items-center gap-2">
+                  <label htmlFor="gallery-sort-select" className="text-xs font-black text-zinc-300 uppercase tracking-wider shrink-0">
+                    ORDINA PER:
+                  </label>
+                  <select
+                    id="gallery-sort-select"
+                    value={clubSortBy}
+                    onChange={(e) => { setClubSortBy(e.target.value); }}
+                    className="bg-[#0e0e12] border border-[#2e2e3a] focus:border-amber-500 text-white text-sm font-bold rounded-xl px-4 py-2.5 outline-none cursor-pointer w-[270px] max-w-full shrink-0"
+                  >
  <option value="novita">Novità</option>
  <option value="punteggio_max">Punteggio Medio Massimo (L10)</option>
  <option value="prezzo_max">Prezzo Massimo</option>
@@ -5231,8 +5380,8 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  <option value="nome">Nome Giocatore (A-Z)</option>
  <option value="sealing">Valore Sealing</option>
  </select>
- </div>
- )}
+                </div>
+              )}
  </div>
 
  {myClubSubTab === 'GALLERIA' && (
@@ -5369,7 +5518,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  : 'bg-[#0e0e12] text-zinc-300 border-[#282834] hover:border-zinc-500'
  }`}
  >
- {inSeasonOnly ? 'solo in-season' : 'tutte le stagioni'}
+ IN-SEASON
  </button>
  
 
@@ -5382,7 +5531,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  : 'bg-[#0e0e12] text-zinc-300 border-[#282834] hover:border-zinc-500'
  }`}
  >
- {hideListedCards ? 'solo in vendita' : 'mostra in vendita'}
+ IN VENDITA
  </button>
 
  <button
@@ -5394,7 +5543,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  : 'bg-[#0e0e12] text-zinc-300 border-[#282834] hover:border-zinc-500'
  }`}
  >
- {onlyNotInLineup ? 'solo non schierate' : translations[currentLang]?.allFormationsFilter || 'Tutte (Formazioni)'}
+ NON SCHIERATE
  </button>
  <button
  type="button"
@@ -5405,7 +5554,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  : 'bg-[#0e0e12] text-zinc-300 border-[#282834] hover:border-zinc-500'
  }`}
  >
- {clubOnlyDuplicates ? 'solo doppione' : 'mostra doppione'}
+ DOPPIONE
  </button>
 
   <button
@@ -5417,11 +5566,39 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  : 'bg-[#0e0e12] text-zinc-300 border-[#282834] hover:border-zinc-500'
  }`}
  >
-                {clubOnlyWithX ? 'solo non coperte' : 'mostra non coperte'}
+                NON COPERTE
  </button>
- <button type="button" onClick={resetGalleryFilters} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#18181f] border-4 border-red-600 text-zinc-300 hover:text-white cursor-pointer ml-auto whitespace-nowrap shrink-0">
- Reset parametri
+
+ <button
+ type="button"
+ onClick={() => setGalleryUnder23(!galleryUnder23)}
+ className={`px-3.5 py-2 rounded-lg text-xs font-bold uppercase transition-all cursor-pointer border ${
+ galleryUnder23
+ ? 'bg-green-600 text-white border-green-500 shadow'
+ : 'bg-[#0e0e12] text-zinc-300 border-[#282834] hover:border-zinc-500'
+ }`}
+ >
+ UNDER23
  </button>
+
+ <button
+ type="button"
+ onClick={() => setGalleryOver30(!galleryOver30)}
+ className={`px-3.5 py-2 rounded-lg text-xs font-bold uppercase transition-all cursor-pointer border ${
+ galleryOver30
+ ? 'bg-violet-600 text-white border-violet-500 shadow'
+ : 'bg-[#0e0e12] text-zinc-300 border-[#282834] hover:border-zinc-500'
+ }`}
+ >
+ OVER30
+ </button>
+ <button
+ type="button"
+ onClick={resetGalleryFilters}
+ className={`px-3.5 py-2 rounded-lg text-xs font-bold uppercase transition-all cursor-pointer ml-auto whitespace-nowrap shrink-0 ${(inSeasonOnly || hideListedCards || onlyNotInLineup || clubOnlyDuplicates || clubOnlyWithX || galleryUnder23 || galleryOver30) ? 'bg-[#18181f] border-2 border-red-600 text-white shadow' : 'bg-[#0e0e12] text-zinc-300 border border-[#282834] hover:border-zinc-500'}`}
+>
+ RESET PARAMETRI
+</button>
  </div>
  </div>
  )}
@@ -5584,52 +5761,49 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  Nessuna carta Pro disponibile per l'analisi allenamento.
  </div>
  ) : (
- <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
- {activeList.map(({ card, level, xpRemaining, progressPct, qualityScore, qualityPer100Xp }, idx) => {
- const imgSrc = card.imageUrl || card.pictureUrl || '';
- return (
- <div key={card.id || idx} className="bg-[#16161a] border border-[#2a2a32] hover:border-amber-500/40 rounded-2xl p-4 flex gap-3.5 items-center transition-all shadow-md">
- <div className="w-14 h-20 rounded-xl bg-[#0e0e12] border border-[#282834] overflow-hidden shrink-0 flex items-center justify-center">
- {imgSrc ? (
- <img src={imgSrc} alt={card.name} className="w-full h-full object-cover" loading="lazy" />
- ) : (
- <span className="text-[10px] font-black text-zinc-500 uppercase">{card.rarity || 'PRO'}</span>
- )}
- </div>
- <div className="min-w-0 flex-1 space-y-2">
- <div className="flex items-start justify-between gap-2">
- <div className="min-w-0">
- <div className="text-sm font-bold text-white truncate">{card.name}</div>
- <div className="text-[11px] text-zinc-400 truncate">{card.team} · {card.position} · {card.rarity}</div>
- </div>
- <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/30 text-[10px] font-black text-amber-300 shrink-0">
- Lv.{level}
- </span>
- </div>
- <div className="space-y-1">
- <div className="flex justify-between text-[11px]">
- <span className="text-zinc-400">Mancano: <strong className="text-white">{xpRemaining} XP</strong></span>
- <span className="text-emerald-300 font-bold">Indice {qualityPer100Xp}</span>
- </div>
- <div className="w-full h-1.5 rounded-full bg-[#0e0e12] overflow-hidden">
- <div className="h-full bg-gradient-to-r from-amber-500 to-emerald-400" style={{ width: `${progressPct}%` }} />
- </div>
- </div>
- <div className="flex items-center justify-between text-[10px] text-zinc-400 pt-0.5">
- <span>L10: <strong className="text-zinc-200">{Number(card.l10Average || 0).toFixed(1)}</strong></span>
- <span>Qualit · : <strong className="text-zinc-200">{qualityScore}</strong></span>
- <span>Avanzamento: <strong className="text-amber-300">{progressPct}%</strong></span>
- </div>
- </div>
- </div>
- );
- })}
- </div>
- )}
- </div>
- );
- })()}
-
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+            {activeList.map(({ card, level, xpRemaining, progressPct, qualityScore, qualityPer100Xp }, idx) => {
+              const imgSrc = card.pictureUrl || card.imageUrl || '';
+              return (
+                <div key={card.id || idx} className="bg-[#16161a] border border-[#2a2a32] hover:border-amber-500/40 p-3 rounded-2xl overflow-visible flex flex-col items-center justify-between space-y-2 shadow-lg transition-all">
+                  <div className="w-full max-w-[180px] aspect-[5/8] overflow-visible p-1 flex items-center justify-center relative">
+                    {imgSrc ? (
+                      <img src={imgSrc} alt={card.name} className="w-full h-full object-contain" loading="lazy" />
+                    ) : (
+                      <span className="text-[10px] font-black text-zinc-500 uppercase">{card.rarity || 'PRO'}</span>
+                    )}
+                  </div>
+                  <div className="w-full space-y-1.5 pt-1.5 text-left border-t border-[#262630]">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <p className="text-xs font-black text-white truncate">{card.name}</p>
+                      <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/30 text-[10px] font-black text-amber-300 shrink-0">
+                        Lv.{level}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-zinc-400 truncate">
+                      {card.team} · {card.position} · {card.rarity}
+                    </p>
+                    <div className="flex items-center justify-between text-[11px] pt-0.5">
+                      <span className="text-zinc-400">Mancano: <strong className="text-white">{xpRemaining} XP</strong></span>
+                      <span className="text-emerald-300 font-bold text-[10px]">Indice {qualityPer100Xp}</span>
+                    </div>
+                    <div className="w-full h-1.5 rounded-full bg-[#0e0e12] overflow-hidden">
+                      <div className="h-full bg-gradient-to-r from-amber-500 to-emerald-400" style={{ width: `${progressPct}%` }} />
+                    </div>
+                    <div className="flex items-center justify-between text-[10px] text-zinc-400 pt-0.5">
+                      <span>L10: <strong className="text-zinc-200">{Number(card.l10Average || 0).toFixed(1)}</strong></span>
+                      <span>Qualità: <strong className="text-zinc-200">{qualityScore}</strong></span>
+                      <span><strong className="text-amber-300">{progressPct}%</strong></span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+      )}
+    </div>
+  );
+})()}
  {myClubSubTab === 'CASSAFORTE' && (() => {
  const raritySealingBase: Record<string, number> = {
  LIMITED: 100,
@@ -5639,22 +5813,8 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  SET: 40,
  COMMON: 10
  };
- const byPlayerName = new Map<string, any[]>();
- const byTeamPos = new Map<string, any[]>();
- proCards.forEach((card: any) => {
- const pKey = String(card?.name || '').trim().toLowerCase();
- if (pKey) {
- const arr = byPlayerName.get(pKey) || [];
- arr.push(card);
- byPlayerName.set(pKey, arr);
- }
- const tpKey = `${String(card?.team || '').trim().toLowerCase()}__${String(card?.position || '').trim().toLowerCase()}`;
- if (tpKey !== '__') {
- const arr = byTeamPos.get(tpKey) || [];
- arr.push(card);
- byTeamPos.set(tpKey, arr);
- }
- });
+ const nowMs = Date.now();
+ const fourteenDaysMs = 14 * 24 * 60 * 60 * 1000;
  const enrichedVault = proCards.map((c: any) => {
  const rarityKey = String(c?.rarity || 'LIMITED').toUpperCase();
  const basePts = raritySealingBase[rarityKey] || 100;
@@ -5668,43 +5828,70 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  const rawPrice = Number(c?.priceEur ?? c?.floorPriceEur ?? c?.askingPrice ?? 0);
  const effectiveEur = rawPrice > 0 ? rawPrice : Math.max(2, Number((basePts / 35).toFixed(2)));
  const ptsPerEur = Number((sealingPoints / effectiveEur).toFixed(2));
- const pKey = String(c?.name || '').trim().toLowerCase();
- const samePlayerCards = (pKey ? byPlayerName.get(pKey) : null) || [];
- const tpKey = `${String(c?.team || '').trim().toLowerCase()}__${String(c?.position || '').trim().toLowerCase()}`;
- const sameRoleCards = (tpKey !== '__' ? byTeamPos.get(tpKey) : null) || [];
- const duplicateCount = Math.max(0, samePlayerCards.length - 1);
- const roleBackupCount = Math.max(0, sameRoleCards.length - 1);
- const recoverablePoints = c?.sealed
- ? sealingPoints
- : duplicateCount > 0
- ? sealingPoints
- : roleBackupCount > 0
- ? Math.round(sealingPoints * 0.75)
- : 0;
- const recoveryReason = c?.sealed
- ? 'Gi · sigillata in Cassaforte'
- : duplicateCount > 0
- ? `Doppione in rosa (${samePlayerCards.length} copie)`
- : roleBackupCount > 0
- ? `Copertura stesso club/ruolo (${sameRoleCards.length} carte)`
- : 'Unica copia titolare in rosa';
+ const isSealed = Boolean(c?.sealed);
+ const isToBuy = c?.isOwned === false || c?.owned === false || String(c?.source || '').toUpperCase().includes('BUY') || String(c?.source || '').toUpperCase().includes('MARKET');
+ const prevSealing = Number(c?.initialSealingPoints ?? c?.sealedPoints ?? Math.round(sealingPoints * 0.75));
+ const recoverablePoints = isSealed ? Math.max(0, sealingPoints - prevSealing) : 0;
+ const isUnder23 = isOfficialSorareU23(c);
+ const isOlderPlayer = !isUnder23;
+ const scoresArr = Array.isArray(c?.officialScores) ? c.officialScores : [];
+ const playedScores = scoresArr.filter((sc: any) => sc && sc.score !== null && sc.score !== undefined && String(sc.scoreStatus || '').toUpperCase() !== 'DNP');
+ const recentPlaysCount = playedScores.length > 0 ? playedScores.length : (l5 > 0 ? 3 : (l10 > 0 ? 2 : 0));
+ const lowOrNoPlay = recentPlaysCount <= 1 && l5 < 35 && l10 < 35;
+ const somePlayLowScore = recentPlaysCount >= 2 && l5 < 48 && l10 < 48;
+ const qualifiesToSeal = !isSealed && isUnder23 && ((lowOrNoPlay && sealingPoints >= 5) || (somePlayLowScore && sealingPoints >= 20));
+ const rawLockDate = c?.sealedAt ?? c?.vaultedAt ?? c?.lockedAt ?? null;
+ const lockDateMs = rawLockDate ? new Date(rawLockDate).getTime() : NaN;
+ const lockedOver14Days = !Number.isNaN(lockDateMs) ? (nowMs - lockDateMs) >= fourteenDaysMs : isSealed;
+ const playsContinuously = recentPlaysCount >= 3 || (l5 >= 45 && l10 >= 45);
+ const goodOrHighScores = l5 >= 55 || l10 >= 55 || (perfAvg >= 52);
+ const isPlaying = recentPlaysCount >= 1 || l5 > 0 || l10 > 0;
+ const isGoalkeeper = String(c?.position || '').toLowerCase() === 'goalkeeper' || String(c?.position || '').toUpperCase() === 'GK';
+ const qualifiesToUnseal = isSealed && lockedOver14Days && ((isOlderPlayer && playsContinuously && goodOrHighScores) || (Boolean(c?.inSeason) && isPlaying) || (isGoalkeeper && isPlaying));
+ const statusNote = qualifiesToUnseal
+ ? (isGoalkeeper ? 'Portiere attivo · Sblocco >14gg' : c?.inSeason ? 'In-Season attivo · Sblocco >14gg' : 'Profilo maturo/alto · Sblocco >14gg')
+ : qualifiesToSeal
+ ? (lowOrNoPlay ? `Under 23 poco attivo · ${sealingPoints} pt` : `Under 23 punteggi bassi · ${sealingPoints} pt`)
+ : recoverablePoints > 0
+ ? `Recuperabili +${recoverablePoints} pt (era ${prevSealing} pt)`
+ : `${String(c?.team || '')} · ${String(c?.position || '')} · ${String(c?.rarity || '')}`;
  return {
  card: c,
  sealingPoints,
  effectiveEur,
  hasRealPrice: rawPrice > 0,
  ptsPerEur,
+ isToBuy,
+ isSealed,
  recoverablePoints,
- recoveryReason
+ qualifiesToSeal,
+ qualifiesToUnseal,
+ statusNote
  };
  });
  const bestRatioList = [...enrichedVault]
- .filter((item) => !item.card?.sealed)
+ .filter((item) => item.isToBuy)
  .sort((a, b) => b.ptsPerEur - a.ptsPerEur);
  const recoverableList = [...enrichedVault]
- .filter((item) => item.recoverablePoints > 0)
+ .filter((item) => item.isSealed && item.recoverablePoints > 0)
  .sort((a, b) => b.recoverablePoints - a.recoverablePoints);
- const activeVaultList = vaultSubTab === 'BEST_RATIO' ? bestRatioList : recoverableList;
+ const bestToSealList = [...enrichedVault]
+ .filter((item) => item.qualifiesToSeal)
+ .sort((a, b) => b.sealingPoints - a.sealingPoints);
+ const bestToUnsealList = [...enrichedVault]
+ .filter((item) => item.qualifiesToUnseal)
+ .sort((a, b) => b.card.l10Average - a.card.l10Average);
+ const baseVaultList =
+ vaultSubTab === 'BEST_RATIO' ? bestRatioList :
+ vaultSubTab === 'RECOVERABLE_POINTS' ? recoverableList :
+ vaultSubTab === 'BEST_TO_SEAL' ? bestToSealList :
+ vaultSubTab === 'BEST_TO_UNSEAL' ? bestToUnsealList :
+ enrichedVault;
+ const activeVaultList = baseVaultList.filter((item: any) => {
+ if (vaultLockFilter === 'FREE') return !item.isSealed;
+ if (vaultLockFilter === 'SEALED') return Boolean(item.isSealed);
+ return true;
+ });
  const totalRecoverable = recoverableList.reduce((acc, item) => acc + item.recoverablePoints, 0);
  return (
  <div className="space-y-5">
@@ -5713,70 +5900,108 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  <h3 className="text-lg font-black text-white uppercase tracking-wider">{translations[currentLang]?.safeTitle || 'CASSAFORTE'}</h3>
  <p className="text-xs text-zinc-400 mt-1">
  {vaultSubTab === 'BEST_RATIO'
- ? 'Carte con il miglior rendimento in punti sealing per ogni euro di valore.'
- : `Punti sealing recuperabili da carte giÃ · sigillate o doppioni/coperture in rosa (Totale: ${totalRecoverable} pt).`}
+ ? 'Carte da acquistare con il miglior rapporto punti sealing per euro di floor.'
+ : vaultSubTab === 'RECOVERABLE_POINTS'
+ ? `Carte bloccate che ora valgono piu punti sealing rispetto al blocco (Recupero totale: +${totalRecoverable} pt).`
+ : vaultSubTab === 'BEST_TO_SEAL'
+ ? 'Carte Under 23 in galleria da bloccare: poco impiego (>=5 pt) o punteggi bassi con piu impiego (>=20 pt).'
+ : vaultSubTab === 'BEST_TO_UNSEAL'
+ ? 'Carte bloccate da almeno 14 giorni da sbloccare: profilo maturo con punteggi alti, In-Season attivi o portieri attivi.'
+ : 'Tutte le carte della galleria valutate per blocco e sblocco in Cassaforte.'}
  </p>
  </div>
- <div className="flex flex-wrap gap-2">
+ <div className="flex flex-wrap items-center gap-2.5">
+ <div className="inline-flex items-center bg-[#0e0e12] border border-[#282834] rounded-xl p-1 gap-1" role="group" aria-label="Filtro stato cassaforte">
  <button
  type="button"
- onClick={() => { if (audioActive) sounds.playClick(); setVaultSubTab('BEST_RATIO'); }}
+ onClick={() => { if (audioActive) sounds.playClick(); setVaultLockFilter('FREE'); }}
+ className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${vaultLockFilter === 'FREE' ? 'bg-sky-500/25 text-sky-300 border border-sky-400/50' : 'text-zinc-400 hover:text-white border border-transparent'}`}
+ >
+ Libere
+ </button>
+ <button
+ type="button"
+ onClick={() => { if (audioActive) sounds.playClick(); setVaultLockFilter('ALL'); }}
+ className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${vaultLockFilter === 'ALL' ? 'bg-zinc-700/60 text-white border border-zinc-500/50' : 'text-zinc-400 hover:text-white border border-transparent'}`}
+ >
+ OFF
+ </button>
+ <button
+ type="button"
+ onClick={() => { if (audioActive) sounds.playClick(); setVaultLockFilter('SEALED'); }}
+ className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${vaultLockFilter === 'SEALED' ? 'bg-amber-500/25 text-amber-300 border border-amber-400/50' : 'text-zinc-400 hover:text-white border border-transparent'}`}
+ >
+ Bloccate
+ </button>
+ </div>
+ <button
+ type="button"
+ onClick={() => { if (audioActive) sounds.playClick(); setVaultSubTab((prev) => (prev === 'BEST_RATIO' ? null : 'BEST_RATIO')); }}
  className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${vaultSubTab === 'BEST_RATIO' ? 'bg-amber-500/20 text-amber-300 border-amber-400/50' : 'bg-[#0e0e12] text-zinc-400 border-[#282834] hover:text-white'}`}
  >
  Miglior rapporto punti sealing/euro
  </button>
  <button
  type="button"
- onClick={() => { if (audioActive) sounds.playClick(); setVaultSubTab('RECOVERABLE_POINTS'); }}
+ onClick={() => { if (audioActive) sounds.playClick(); setVaultSubTab((prev) => (prev === 'RECOVERABLE_POINTS' ? null : 'RECOVERABLE_POINTS')); }}
  className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${vaultSubTab === 'RECOVERABLE_POINTS' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50' : 'bg-[#0e0e12] text-zinc-400 border-[#282834] hover:text-white'}`}
  >
  Punti sealing recuperabili con la stessa carta
+ </button>
+ <button
+ type="button"
+ onClick={() => { if (audioActive) sounds.playClick(); setVaultSubTab((prev) => (prev === 'BEST_TO_SEAL' ? null : 'BEST_TO_SEAL')); }}
+ className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${vaultSubTab === 'BEST_TO_SEAL' ? 'bg-sky-500/20 text-sky-300 border-sky-400/50' : 'bg-[#0e0e12] text-zinc-400 border-[#282834] hover:text-white'}`}
+ >
+ Conviene bloccare in cassaforte
+ </button>
+ <button
+ type="button"
+ onClick={() => { if (audioActive) sounds.playClick(); setVaultSubTab((prev) => (prev === 'BEST_TO_UNSEAL' ? null : 'BEST_TO_UNSEAL')); }}
+ className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${vaultSubTab === 'BEST_TO_UNSEAL' ? 'bg-rose-500/20 text-rose-300 border-rose-400/50' : 'bg-[#0e0e12] text-zinc-400 border-[#282834] hover:text-white'}`}
+ >
+ Conviene sbloccare dopo 14 giorni
  </button>
  </div>
  </div>
  {activeVaultList.length === 0 ? (
  <div className="bg-[#16161a] border border-[#2a2a32] p-12 rounded-2xl text-center text-xs text-zinc-400">
- {vaultSubTab === 'BEST_RATIO'
- ? 'Nessuna carta Pro disponibile per il calcolo punti sealing/euro.'
- : 'Nessun punto sealing recuperabile rilevato su doppioni o carte giÃ · sigillate.'}
+ Nessuna carta corrisponde ai criteri selezionati per questa modalita.
  </div>
  ) : (
- <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
- {activeVaultList.map(({ card, sealingPoints, effectiveEur, hasRealPrice, ptsPerEur, recoverablePoints, recoveryReason }, idx) => {
- const imgSrc = card.imageUrl || card.pictureUrl || '';
+ <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">
+ {activeVaultList.map(({ card, sealingPoints, effectiveEur, hasRealPrice, ptsPerEur, recoverablePoints, statusNote }, idx) => {
+ const imgSrc = card.pictureUrl || card.imageUrl || "https://images.sorare.com/cards/default.png";
  return (
- <div key={card.id || idx} className="bg-[#16161a] border border-[#2a2a32] hover:border-amber-500/40 rounded-2xl p-4 flex gap-3.5 items-center transition-all shadow-md">
- <div className="w-14 h-20 rounded-xl bg-[#0e0e12] border border-[#282834] overflow-hidden shrink-0 flex items-center justify-center">
- {imgSrc ? (
- <img src={imgSrc} alt={card.name} className="w-full h-full object-cover" loading="lazy" />
- ) : (
- <span className="text-[10px] font-black text-zinc-500 uppercase">{card.rarity || 'PRO'}</span>
- )}
+ <div key={card.id || idx} className="bg-[#16161a] border border-[#2a2a32] hover:border-amber-500/40 p-3 rounded-2xl overflow-visible flex flex-col items-center space-y-1.5 shadow-lg transition-all">
+ <div className="w-full max-w-[180px] aspect-[5/8] overflow-visible p-1 flex items-center justify-center relative">
+ <img
+ src={imgSrc}
+ alt={card.name}
+ loading="lazy"
+ className="w-full h-full object-contain"
+ onError={(e) => { e.currentTarget.src = "https://images.sorare.com/cards/default.png"; }}
+ />
  </div>
- <div className="min-w-0 flex-1 space-y-2">
- <div className="flex items-start justify-between gap-2">
- <div className="min-w-0">
- <div className="text-sm font-bold text-white truncate">{card.name}</div>
- <div className="text-[11px] text-zinc-400 truncate">{card.team} · {card.position} · {card.rarity}</div>
- </div>
- <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/30 text-[10px] font-black text-amber-300 shrink-0">
+ <div className="w-full space-y-1.5 pt-1 text-left">
+ <p className="text-xs font-black text-white truncate text-center">{card.name}</p>
+ <div className="flex items-center justify-between gap-1 px-0.5">
+ <span className="px-1.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/30 text-[10px] font-black text-amber-300">
  {sealingPoints} pt
  </span>
- </div>
- <div className="flex items-center justify-between text-[11px] bg-[#0e0e12] border border-[#252530] rounded-lg px-2.5 py-1.5">
- <span className="text-zinc-400">
- {vaultSubTab === 'BEST_RATIO' ? 'Rapporto:' : 'Recuperabili:'}
+ <span className="text-[10px] font-bold text-emerald-300 truncate">
+ {vaultSubTab === 'BEST_RATIO' ? (String(ptsPerEur) + " pt/€") : vaultSubTab === 'RECOVERABLE_POINTS' ? ("+" + String(recoverablePoints) + " pt") : ("L10 " + String(Number(card.l10Average || 0).toFixed(1)))}
  </span>
- <strong className="text-emerald-300">
- {vaultSubTab === 'BEST_RATIO' ? `${ptsPerEur} pt/ · ` : `+${recoverablePoints} pt`}
+ </div>
+ <div className="flex items-center justify-between text-[10px] text-zinc-300 px-0.5">
+ <span>Floor</span>
+ <strong className="text-white">
+ €{effectiveEur.toFixed(2)}{hasRealPrice ? "" : " (stima)"}
  </strong>
  </div>
- <div className="flex items-center justify-between text-[10px] text-zinc-400 pt-0.5">
- <span>
- Valore: <strong className="text-zinc-200"> · {effectiveEur.toFixed(2)}{hasRealPrice ? '' : ' (stima)'}</strong>
- </span>
- <span className="truncate max-w-[165px] text-right text-zinc-300">{recoveryReason}</span>
- </div>
+ <p className="text-[10px] text-zinc-400 truncate px-0.5">
+ {statusNote}
+ </p>
  </div>
  </div>
  );
@@ -6020,14 +6245,4 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  );
 }
 
-
-
-
-
-
-
-
-
-
-
-
+export default App;

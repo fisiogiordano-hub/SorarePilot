@@ -625,6 +625,44 @@ app.get('/api/health', (req, res) => {
     timestamp: new Date().toISOString()
   });
 });
+app.post('/api/floor-prices', async (req, res) => {
+  try {
+    const rawSlugs = Array.isArray(req.body?.slugs) ? req.body.slugs : [];
+    const slugs = Array.from(new Set(rawSlugs.map((s) => (typeof s === 'string' ? s.trim() : '')).filter(Boolean))).slice(0, 50);
+    if (slugs.length === 0) return res.json({ prices: {} });
+    const query = `query FloorPricesBySlugs($slugs: [String!]!) { anyCards(slugs: $slugs) { slug publicMinPrices { eurCents } privateMinPrices { eurCents } } }`;
+    const headers = { 'Content-Type': 'application/json' };
+    const apiKey = process.env.SORARE_API_KEY || req.headers['x-sorare-api-key'] || '';
+    if (String(apiKey).trim()) headers['API-KEY'] = String(apiKey).trim();
+    const authHeader = req.headers['authorization'] || process.env.SORARE_AUTHORIZATION || '';
+    if (String(authHeader).trim()) headers['Authorization'] = String(authHeader).trim();
+    const resp = await fetch('https://api.sorare.com/graphql', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ query, variables: { slugs } })
+    });
+    if (!resp.ok) return res.json({ prices: {}, warning: 'upstream_' + resp.status });
+    const json = await resp.json();
+    if (Array.isArray(json?.errors) && json.errors.length > 0) {
+      console.warn('[floor-prices] Sorare GraphQL errors:', JSON.stringify(json.errors.slice(0, 3)));
+    }
+    const cards = Array.isArray(json?.data?.anyCards) ? json.data.anyCards : [];
+    const toEur = (v) => {
+      const n = typeof v === 'number' ? v : Number(v);
+      return Number.isFinite(n) && n > 0 ? Number((n / 100).toFixed(2)) : null;
+    };
+    const prices = {};
+    for (const card of cards) {
+      const s = typeof card?.slug === 'string' ? card.slug.trim() : '';
+      if (!s) continue;
+      const val = toEur(card?.publicMinPrices?.eurCents) ?? toEur(card?.privateMinPrices?.eurCents);
+      if (val !== null && val > 0) prices[s] = val;
+    }
+    return res.json({ prices });
+  } catch (err) {
+    return res.json({ prices: {}, warning: err?.message || 'floor_error' });
+  }
+});
 
 // -------------------------------------------------------------
 // CALLBACK OAUTH SORARE (SCAMBIO CODE -> ACCESS TOKEN)
