@@ -1,8 +1,8 @@
-﻿const SORARE_GRAPHQL_ENDPOINT = 'https://api.sorare.com/graphql';
+﻿const BACKEND_FLOOR_PRICES_ENDPOINT = '/api/floor-prices';
 const CACHE_STORAGE_KEY = 'sorare_pilot_floor_prices_v1';
 const CACHE_TTL_MS = 15 * 60 * 1000;
-const BATCH_SIZE = 25;
-const BATCH_DELAY_MS = 100;
+const BATCH_SIZE = 30;
+const BATCH_DELAY_MS = 350;
 
 interface CachedFloorEntry {
   floorPriceEur: number | null;
@@ -102,58 +102,7 @@ function sleep(ms: number): Promise<void> {
 async function fetchBatchFromBackend(slugs: string[]): Promise<Record<string, number> | null> {
   if (typeof fetch === 'undefined') return null;
   try {
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    const apiKey = getOptionalApiKey();
-    if (apiKey) headers['x-sorare-api-key'] = apiKey;
-    const authToken = getOptionalAuthToken();
-    if (authToken) headers['Authorization'] = authToken;
-    const resp = await fetch('/api/floor-prices', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ slugs }),
-    });
-    if (!resp.ok) return null;
-    const data = await resp.json();
-    if (!data || typeof data.prices !== 'object' || !data.prices) return null;
-    const map: Record<string, number> = {};
-    for (const [k, v] of Object.entries(data.prices)) {
-      const n = typeof v === 'number' ? v : Number(v);
-      if (k && Number.isFinite(n) && n > 0) map[k] = Number(n.toFixed(2));
-    }
-    return map;
-  } catch {
-    return null;
-  }
-}
-
-async function fetchBatchFromSorare(slugs: string[]): Promise<Record<string, number>> {
-  const result: Record<string, number> = {};
-  if (slugs.length === 0) return result;
-  const batchKey = [...slugs].sort().join('|');
-  if (inFlightBatches[batchKey]) return inFlightBatches[batchKey];
-  const promise = (async () => {
-    try {
-      const viaBackend = await fetchBatchFromBackend(slugs);
-      if (viaBackend && Object.keys(viaBackend).length > 0) {
-        return viaBackend;
-      }
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      const apiKey = getOptionalApiKey();
-      if (apiKey) headers['API-KEY'] = apiKey;
-      const response = await fetch(SORARE_GRAPHQL_ENDPOINT, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ query: FLOOR_PRICES_QUERY, variables: { slugs } }),
-      });
-      if (!response.ok) return result;
-      const json = await response.json();
-      const cards = Array.isArray(json?.data?.anyCards) ? json.data.anyCards : [];
-      for (const card of cards) {
-        const slug = typeof card?.slug === 'string' ? card.slug.trim() : '';
-        if (!slug) continue;
-        const floorEur = extractOfficialFloorEur(card);
-        if (floorEur !== null && floorEur > 0) result[slug] = floorEur;
-      }
+    
     } catch {} finally {
       delete inFlightBatches[batchKey];
     }

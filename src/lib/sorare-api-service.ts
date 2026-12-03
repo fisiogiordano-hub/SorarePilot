@@ -1,7 +1,7 @@
 import type { UserCard } from './collection-service';
 import { saveLocalCards } from './collection-service';
 
-const SORARE_GRAPHQL_ENDPOINT = 'https://api.sorare.com/graphql';
+const SORARE_GRAPHQL_ENDPOINT = '/api/graphql';
 
 const GET_USER_CARDS_QUERY = `
   query GetUserCards($slug: String!) {

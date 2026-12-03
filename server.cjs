@@ -2019,7 +2019,6 @@ app.post('/api/user-cards', async (req, res) => {
   activeComps: (c.player?.activeClub?.activeCompetitions || []).map(x => `${x.slug}:${x.name}`),
   upcomingComps: (c.player?.activeClub?.upcomingGames || []).map(g => g?.competition ? `${g.competition.slug}:${g.competition.name}` : null).filter(Boolean)
 }));
-console.log('[X_BLUE_AUDIT] count=' + blueCardsAudit.length, JSON.stringify(blueCardsAudit));
 const xSample = mapped
           .filter(c => c.xBadgeType || c.player?.xBadgeType)
           .slice(0, 25)
@@ -2035,9 +2034,7 @@ const xSample = mapped
               upcomingComps: (clubRaw.upcomingGames || []).map(g => g?.competition ? `${g.competition.slug}:${g.competition.name}` : null).filter(Boolean)
             };
           });
-        console.log('[X-BADGE-DIAGNOSTIC]', JSON.stringify(xSample, null, 2));
       } catch (e) {
-        console.log('[X-BADGE-DIAGNOSTIC-ERR]', e.message);
       }
 
       return mapped;
@@ -2077,7 +2074,6 @@ const xSample = mapped
           }
         }
         const realFixtures = Array.from(matchMap.values()).sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
-        console.log('[CAL_DIAG] formattedCards:', (formattedCards || []).length, '| uniqueMatches:', realFixtures.length, '| officialGWs:', baseList.map(g => `${g.number}:${g.startDate}->${g.endDate}`));
         if (baseList.length > 0) {
           const fallbackIdx = (() => {
             const openIdx = baseList.findIndex((g) => g.status === 'OPEN');

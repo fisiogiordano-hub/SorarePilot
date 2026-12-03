@@ -4181,7 +4181,7 @@ function App() {
  setCards(persisted);
   const persistedSlugs = persisted.map((c: any) => (typeof c?.slug === 'string' && c.slug.trim()) ? c.slug.trim() : (typeof c?.player?.slug === 'string' ? c.player.slug.trim() : '')).filter((s: string) => s.length > 0);
   if (persistedSlugs.length > 0) {
-    fetchOfficialFloorPricesBySlugs(persistedSlugs, true).then((floorMap) => {
+    fetchOfficialFloorPricesBySlugs(persistedSlugs, false).then((floorMap) => {
       if (!floorMap || Object.keys(floorMap).length === 0) return;
       setCards((prev: SorareCard[]) => applyFloorPricesToCards(prev, floorMap));
     });
@@ -4818,16 +4818,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  }
  accumulatedCards = Array.from(byId.values());
  setCards([...accumulatedCards]);
-  const slugsToEnrich = accumulatedCards
-    .map((c: any) => (typeof c?.slug === 'string' ? c.slug.trim() : ''))
-    .filter((s: string) => s.length > 0);
-  if (slugsToEnrich.length > 0) {
-    fetchOfficialFloorPricesBySlugs(slugsToEnrich, true).then((floorMap) => {
-      if (!floorMap || Object.keys(floorMap).length === 0) return;
-      accumulatedCards = applyFloorPricesToCards(accumulatedCards, floorMap);
-      setCards((prev: SorareCard[]) => applyFloorPricesToCards(prev, floorMap));
-    });
-  }
+
 
  if (releaseOverlayTimer) {
  clearTimeout(releaseOverlayTimer);
@@ -4837,6 +4828,18 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
 
  console.log('[SorarePilot Sync] pagina ricevuta:', newCards.length, 'totale accumulato:', accumulatedCards.length, 'hasNextPage:', data.pageInfo?.hasNextPage, 'endCursor:', data.pageInfo?.endCursor);
  if (accumulatedCards.length > 0) {
+ const finalSlugs = accumulatedCards
+ .filter((c: any) => !(typeof c?.floorPriceEur === 'number' && c.floorPriceEur > 0) && !(typeof c?.priceEur === 'number' && c.priceEur > 0))
+ .map((c: any) => (typeof c?.slug === 'string' && c.slug.trim()) ? c.slug.trim() : (typeof c?.player?.slug === 'string' ? c.player.slug.trim() : ''))
+ .filter((s: string) => s.length > 0);
+ if (finalSlugs.length > 0) {
+ fetchOfficialFloorPricesBySlugs(finalSlugs, false).then((floorMap) => {
+ if (!floorMap || Object.keys(floorMap).length === 0) return;
+ accumulatedCards = applyFloorPricesToCards(accumulatedCards, floorMap);
+ setCards((prev: SorareCard[]) => applyFloorPricesToCards(prev, floorMap));
+ savePersistedCards(accumulatedCards).catch(() => {});
+ });
+ }
  await savePersistedCards(accumulatedCards);
  }
  hasNext = Boolean(data.pageInfo?.hasNextPage) && Boolean(data.pageInfo?.endCursor);

@@ -127,7 +127,7 @@ export async function fetchLiveSorareCards(slug: string): Promise<UserCard[]> {
   `;
 
   try {
-    const res = await fetch('https://api.sorare.com/graphql', {
+    const res = await fetch('/api/graphql', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query, variables: { slug } }),
