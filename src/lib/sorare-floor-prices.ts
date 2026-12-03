@@ -102,7 +102,45 @@ function sleep(ms: number): Promise<void> {
 async function fetchBatchFromBackend(slugs: string[]): Promise<Record<string, number> | null> {
   if (typeof fetch === 'undefined') return null;
   try {
-    
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    const apiKey = getOptionalApiKey();
+    if (apiKey) headers['x-sorare-api-key'] = apiKey;
+    const authToken = getOptionalAuthToken();
+    if (authToken) headers['Authorization'] = authToken;
+    const resp = await fetch(BACKEND_FLOOR_PRICES_ENDPOINT, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ slugs }),
+    });
+    if (resp.status === 429) {
+      await sleep(1500);
+      return null;
+    }
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    if (!data || typeof data.prices !== 'object' || !data.prices) return null;
+    const map: Record<string, number> = {};
+    for (const [k, v] of Object.entries(data.prices)) {
+      const n = typeof v === 'number' ? v : Number(v);
+      if (k && Number.isFinite(n) && n > 0) map[k] = Number(n.toFixed(2));
+    }
+    return map;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchBatchFromSorare(slugs: string[]): Promise<Record<string, number>> {
+  const result: Record<string, number> = {};
+  if (slugs.length === 0) return result;
+  const batchKey = [...slugs].sort().join('|');
+  if (inFlightBatches[batchKey]) return inFlightBatches[batchKey];
+  const promise = (async () => {
+    try {
+      const viaBackend = await fetchBatchFromBackend(slugs);
+      if (viaBackend && Object.keys(viaBackend).length > 0) {
+        return viaBackend;
+      }
     } catch {} finally {
       delete inFlightBatches[batchKey];
     }
