@@ -12,16 +12,6 @@ interface CachedFloorEntry {
 const memoryCache: Record<string, CachedFloorEntry> = {};
 const inFlightBatches: Record<string, any> = {};
 
-const FLOOR_PRICES_QUERY = [
-  'query FetchOfficialFloorPrices($slugs: [String!]!) {',
-  '  anyCards(slugs: $slugs) {',
-  '    slug',
-  '    publicMinPrices { eurCents }',
-  '    privateMinPrices { eurCents }',
-  '  }',
-  '}'
-].join('\n');
-
 function loadPersistedCache(): Record<string, CachedFloorEntry> {
   if (typeof window === 'undefined' || !window.localStorage) return {};
   try {
@@ -52,19 +42,6 @@ function centsToEur(cents: unknown): number | null {
   const num = typeof cents === 'number' ? cents : Number(cents);
   if (!Number.isFinite(num) || num <= 0) return null;
   return Number((num / 100).toFixed(2));
-}
-
-function extractOfficialFloorEur(node: any): number | null {
-  if (!node || typeof node !== 'object') return null;
-  const candidates = [
-    node?.publicMinPrices?.eurCents,
-    node?.privateMinPrices?.eurCents,
-  ];
-  for (const rawCents of candidates) {
-    const eur = centsToEur(rawCents);
-    if (eur !== null) return eur;
-  }
-  return null;
 }
 
 function getOptionalApiKey(): string | undefined {
