@@ -38,12 +38,6 @@ function savePersistedCache(cacheObj: Record<string, CachedFloorEntry>): void {
   } catch {}
 }
 
-function centsToEur(cents: unknown): number | null {
-  const num = typeof cents === 'number' ? cents : Number(cents);
-  if (!Number.isFinite(num) || num <= 0) return null;
-  return Number((num / 100).toFixed(2));
-}
-
 function getOptionalApiKey(): string | undefined {
   if (typeof window === 'undefined') return undefined;
   try {
