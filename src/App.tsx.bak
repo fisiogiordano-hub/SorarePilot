@@ -22,6 +22,45 @@ const openSorareCardsDb = (): Promise<IDBDatabase | null> => {
  });
 };
 
+const isFootballOnlyCard = (card: any): boolean => {
+  const nonFootball = /\b(nba|basketball|basket|wnba|mlb|baseball|nfl|american[\s_-]*football|nhl|hockey|point\s*guard|shooting\s*guard|small\s*forward|power\s*forward|center)\b|\/nba\/|nba-card|basketball-card/i;
+  const nbaPos = new Set(['pg', 'sg', 'sf', 'pf', 'c', 'point guard', 'shooting guard', 'small forward', 'power forward', 'center']);
+  const pos = String(card?.position || card?.player?.position || '').trim().toLowerCase();
+  const sportField = String(card?.sport || card?.player?.sport || card?.league?.sport || '').trim().toLowerCase();
+  const text = [sportField, card?.competition, card?.league, card?.so5League?.displayName, card?.team, card?.club, card?.player?.club?.name, card?.player?.activeClub?.name, card?.slug, card?.pictureUrl, card?.imageUrl].filter(Boolean).join(' ').toLowerCase();
+  if (nonFootball.test(text) || nonFootball.test(pos) || nbaPos.has(pos)) return false;
+  if (sportField && !/football|soccer|calcio/.test(sportField)) return false;
+  return true;
+};
+const isBasketballOrOtherSportCard = (c: any): boolean => {
+  if (!c) return true;
+  const pos = String(c?.position || c?.player?.position || '').trim().toLowerCase();
+  const nbaPos = new Set(['pg', 'sg', 'sf', 'pf', 'c', 'point guard', 'shooting guard', 'small forward', 'power forward', 'center']);
+  if (nbaPos.has(pos)) return true;
+  const sportVal = String(c?.sport || c?.player?.sport || c?.league?.sport || '').trim().toLowerCase();
+  if (sportVal && !/football|soccer|calcio/.test(sportVal)) return true;
+  const blob = [
+    sportVal,
+    c?.competition,
+    c?.league,
+    c?.so5League?.displayName,
+    c?.team,
+    c?.club,
+    c?.player?.club?.name,
+    c?.player?.activeClub?.name,
+    c?.slug,
+    c?.pictureUrl,
+    c?.imageUrl
+  ].filter(Boolean).join(' ').toLowerCase();
+  if (/\b(nba|basketball|basket|wnba|mlb|baseball|nfl|american[\s_-]*football|nhl|hockey|point\s*guard|shooting\s*guard|small\s*forward|power\s*forward|center)\b|\/nba\/|nba-card|basketball-card/i.test(blob)) return true;
+  return false;
+};
+
+const enforceFootballOnlyCards = <T = any>(items: T[] | null | undefined): T[] => {
+  if (!Array.isArray(items)) return [];
+  return items.filter((item) => !isBasketballOrOtherSportCard(item));
+};
+
 const loadPersistedCards = async (): Promise<SorareCard[]> => {
  try {
  const db = await openSorareCardsDb();
@@ -31,7 +70,7 @@ const loadPersistedCards = async (): Promise<SorareCard[]> => {
  const tx = db.transaction(SORARE_STORE_NAME, 'readonly');
  const store = tx.objectStore(SORARE_STORE_NAME);
  const getReq = store.get(SORARE_CARDS_KEY);
- getReq.onsuccess = () => resolve(Array.isArray(getReq.result) ? getReq.result : null);
+  getReq.onsuccess = () => resolve(Array.isArray(getReq.result) ? getReq.result.filter(isFootballOnlyCard) : null);
  getReq.onerror = () => resolve(null);
  } catch {
  resolve(null);
@@ -54,7 +93,8 @@ const loadPersistedCards = async (): Promise<SorareCard[]> => {
 
 let saveQueue: Promise<void> = Promise.resolve();
 
-const savePersistedCards = (nextCards: SorareCard[]): Promise<void> => {
+const savePersistedCards = (rawNextCards: SorareCard[]): Promise<void> => {
+  const nextCards = enforceFootballOnlyCards(rawNextCards);
  saveQueue = saveQueue.then(async () => {
  let resolvedCards = nextCards;
  try {
@@ -69,7 +109,7 @@ const savePersistedCards = (nextCards: SorareCard[]): Promise<void> => {
  existingReq.onsuccess = () => {
  const prevArr = Array.isArray(existingReq.result) ? existingReq.result : [];
  const isSyncActive = (() => { try { return localStorage.getItem('sorare_sync_in_progress') === '1'; } catch { return false; } })();
- candidate = (isSyncActive || nextCards.length === 0 || nextCards.length >= prevArr.length) ? nextCards : prevArr;
+  candidate = nextCards;
  store.put(candidate, SORARE_CARDS_KEY);
  };
  existingReq.onerror = () => {
@@ -128,7 +168,7 @@ import {
  ChevronDown,
  Hourglass
 } from 'lucide-react';
-import { getLocalGameWeeks, getCurrentGameWeek, saveLocalGameWeeks } from './lib/gameweek-service';
+import { getLocalGameWeeks, getCurrentGameWeek, saveLocalGameWeeks, fetchOfficialGameWeeksFromGraphQL, fetchFixtureGamesFromGraphQL } from './lib/gameweek-service';
 
 import LineupBuilder from './LineupBuilder';
 import ExtensionBar from './ExtensionBar';
@@ -1785,79 +1825,257 @@ const SetModule: React.FC<{
  const [positionFilter, setPositionFilter] = useState<string>('ALL');
  const [searchQuery, setSearchQuery] = useState<string>('');
 
- const setPoolCards = useMemo(() => {
- const proRarities = new Set(['LIMITED', 'RARE', 'SUPER_RARE', 'UNIQUE']);
- const getCardBlob = (card: any) => [
- card?.sport, card?.player?.sport, card?.league?.sport, card?.competition,
- card?.league, card?.so5League?.displayName, card?.team, card?.club,
- card?.player?.club?.name, card?.slug, card?.name
- ].filter(Boolean).join(' ').toLowerCase();
- const isFootballCard = (card: any) => {
- const text = getCardBlob(card);
- const pos = String(card?.position || card?.player?.position || '').toLowerCase();
- return /football|soccer|calcio/.test(text) || ['goalkeeper', 'defender', 'midfielder', 'forward', 'gk', 'def', 'mid', 'fwd'].includes(pos);
- };
- const filtered = (cards || []).filter((card: any) => {
- const r = String(card?.rarity || card?.scarcity || card?.edition || '').trim().toUpperCase();
- if (proRarities.has(r)) return false;
- return true;
- });
- return [...filtered].sort((a: any, b: any) => Number(isFootballCard(b)) - Number(isFootballCard(a)));
- }, [cards]);
+  const [setSubTab, setSetSubTab] = useState<'GALLERIA' | 'RICICLA'>('GALLERIA');
+  const [sortMenuOpen, setSortMenuOpen] = useState<boolean>(false);
+  const [setSortBy, setSetSortBy] = useState<'NOVITA' | 'LEVEL_HIGH' | 'LEVEL_LOW' | 'SPECIAL_EDITIONS' | 'L10_DESC' | 'PLAYER_NAME'>('NOVITA');
+  const setPoolCards = useMemo(() => {
+    const proRarities = new Set(['LIMITED', 'RARE', 'SUPER_RARE', 'UNIQUE']);
+    const nbaPositions = new Set(['pg', 'sg', 'sf', 'pf', 'c', 'point guard', 'shooting guard', 'small forward', 'power forward', 'center']);
+    const footballPositions = new Set(['goalkeeper', 'defender', 'midfielder', 'forward', 'gk', 'def', 'mid', 'fwd']);
+    const isNbaOrOtherSport = (card: any) => {
+      const sportText = [
+        card?.sport,
+        card?.player?.sport,
+        card?.league?.sport,
+        card?.competition,
+        card?.league,
+        card?.so5League?.displayName,
+        card?.team,
+        card?.club,
+        card?.player?.club?.name,
+        card?.player?.activeClub?.name,
+        card?.slug,
+        card?.pictureUrl,
+        card?.imageUrl
+      ].filter(Boolean).join(' ').toLowerCase();
+      const rawPos = String(card?.position || card?.player?.position || '').trim().toLowerCase();
+      if (/\b(nba|basketball|basket|wnba|mlb|baseball|nfl|american[\s_-]*football|nhl|hockey|point\s*guard|shooting\s*guard|small\s*forward|power\s*forward|center)\b/.test(sportText) || /\/nba\/|nba-card|basketball-card/.test(sportText)) return true;
+      if (nbaPositions.has(rawPos)) return true;
+      return false;
+    };
+    const isStrictFootballCard = (card: any) => {
+      if (isNbaOrOtherSport(card)) return false;
+      const sportText = [
+        card?.sport,
+        card?.player?.sport,
+        card?.league?.sport,
+        card?.competition,
+        card?.league,
+        card?.so5League?.displayName,
+        card?.team,
+        card?.club,
+        card?.player?.club?.name,
+        card?.player?.activeClub?.name,
+        card?.slug,
+        card?.pictureUrl,
+        card?.imageUrl
+      ].filter(Boolean).join(' ').toLowerCase();
+      const pos = String(card?.position || card?.player?.position || '').trim().toLowerCase();
+      if (/football|soccer|calcio/.test(sportText)) return true;
+      return footballPositions.has(pos) && sportText.trim().length > 0;
+    };
+    return (cards || []).filter((card: any) => {
+      const r = String(card?.rarity || card?.rarityTyped || card?.scarcity || card?.edition || '').trim().toUpperCase();
+      if (proRarities.has(r)) return false;
+      return isStrictFootballCard(card);
+    });
+  }, [cards]);
 
  const filteredSetCards = useMemo(() => {
- const q = searchQuery.trim().toLowerCase();
- return setPoolCards.filter((card) => {
- if (positionFilter !== 'ALL' && String(card.position || '') !== positionFilter) return false;
- if (q) {
- const hay = `${card.name || ''} ${card.team || ''} ${card.position || ''} ${card.serialNumber ?? ''}`.toLowerCase();
- if (!hay.includes(q)) return false;
- }
- return true;
- });
- }, [setPoolCards, positionFilter, searchQuery]);
+  const q = searchQuery.trim().toLowerCase();
+  const list = setPoolCards.filter((card) => {
+    if (positionFilter !== 'ALL' && String(card.position || '') !== positionFilter) return false;
+    if (q) {
+      const hay = `${card.name || ''} ${card.team || ''} ${card.position || ''} ${card.serialNumber ?? ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const getAvg = (c: any) => {
+    const val = Number(c?.l10Average ?? c?.averageScore ?? c?.l5Average ?? 0);
+    return Number.isFinite(val) ? val : 0;
+  };
+  const getName = (c: any) => String(c?.name || c?.player?.displayName || '').trim();
+  const isSpecial = (c: any) => {
+    if (Boolean(c?.specialEdition || c?.isSpecialEdition)) return true;
+    const standardTokens = /^(common|classic|in-season|in season|standard|limited|rare|super_rare|super rare|unique)$/i;
+    const candidateStrings = [
+      c?.cardSubtitle,
+      c?.edition,
+      c?.scarcity,
+      c?.rarityTyped,
+      c?.rarity,
+      c?.name,
+      c?.slug,
+      c?.season?.name
+    ].map((v) => String(v || '').trim()).filter(Boolean);
+
+    if (candidateStrings.some((val) => !standardTokens.test(val) && /(special|edition|\bed\b|celebration|most[\s_-]*wanted|divination|wntr|winter|all[\s_-]*star|legend|rookie|promo|event|set[\s_-]*card|exclusive)/i.test(val))) {
+      return true;
+    }
+    const sub = String(c?.cardSubtitle || '').trim();
+    if (sub && !standardTokens.test(sub)) return true;
+    const ed = String(c?.edition || c?.scarcity || '').trim().toLowerCase();
+    return Boolean(ed && !['common', 'limited', 'rare', 'super_rare', 'super rare', 'unique', 'classic', 'in-season', 'in season', 'set'].includes(ed));
+  };
+
+  if (setSortBy === 'SPECIAL_EDITIONS') {
+    return [...list].sort((a, b) => {
+      const diff = Number(isSpecial(b)) - Number(isSpecial(a));
+      return diff !== 0 ? diff : getName(a).localeCompare(getName(b), 'it', { sensitivity: 'base' });
+    });
+  }
+  if (setSortBy === 'L10_DESC') {
+    return [...list].sort((a, b) => {
+      const diff = getAvg(b) - getAvg(a);
+      return diff !== 0 ? diff : getName(a).localeCompare(getName(b), 'it', { sensitivity: 'base' });
+    });
+  }
+  if (setSortBy === 'PLAYER_NAME') {
+    return [...list].sort((a, b) => getName(a).localeCompare(getName(b), 'it', { sensitivity: 'base' }));
+  }
+  return list;
+}, [setPoolCards, positionFilter, searchQuery, setSortBy]);
 
  return (
  <div className="space-y-6 w-full">
- <div className="bg-[#16161a] border border-[#2a2a32] p-6 sm:p-8 rounded-2xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 text-white shadow-md">
- <div className="flex items-center space-x-4">
- <div className="w-14 h-14 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-xl shrink-0">
- <span className="text-xs bg-white text-black px-2 py-0.5 rounded font-black leading-tight">SET</span>
- </div>
- <div>
- <h2 className="text-2xl font-bold">Set</h2>
- <p className="text-xs text-zinc-400 mt-0.5">
- {`Carte Set dell'account: ${filteredSetCards.length} mostrate su ${setPoolCards.length} (${cards.length} carte totali in galleria).`}
- </p>
- </div>
- </div>
+ <div className="bg-[#16161a] border border-[#2a2a32] px-6 py-5 rounded-2xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 text-white shadow-md">
+  <div>
+    <h2 className="text-2xl font-black tracking-tight text-white">Set - Carte Collezione</h2>
+    <p className="text-xs text-zinc-400 mt-1">
+      {setSubTab === 'GALLERIA'
+        ? `Collezione completa delle carte Set (${filteredSetCards.length} mostrate su ${setPoolCards.length} · ${cards.length} totali).`
+        : `Modalità Ricicla · Tutte le carte del set disponibili (${filteredSetCards.length} su ${setPoolCards.length}).`}
+    </p>
+  </div>
 
- <div className="px-4 py-2 rounded-xl bg-[#0e0e12] border border-[#282834] text-xs font-black uppercase tracking-wider text-zinc-200 self-start sm:self-auto">
- Set ({setPoolCards.length})
- </div>
- </div>
+  <div className="px-4 py-2 rounded-xl bg-[#202026] border border-amber-500/40 text-xs font-extrabold text-amber-400 self-start sm:self-auto whitespace-nowrap">
+    Totale Carte Set: {filteredSetCards.length} / {setPoolCards.length}
+  </div>
+</div>
 
+<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+  <div className="flex flex-wrap items-center gap-2.5">
+    <button
+      type="button"
+      onClick={() => { if (audioActive) sounds.playClick(); setSetSubTab('GALLERIA'); }}
+      className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+        setSubTab === 'GALLERIA'
+          ? 'bg-[#f59e0b] text-zinc-950 shadow-sm'
+          : 'bg-[#16161a] text-zinc-300 border border-[#2a2a32] hover:border-zinc-500 hover:text-white'
+      }`}
+    >
+      GALLERIA
+    </button>
+    <button
+      type="button"
+      onClick={() => { if (audioActive) sounds.playClick(); setSetSubTab('RICICLA'); }}
+      className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+        setSubTab === 'RICICLA'
+          ? 'bg-[#f59e0b] text-zinc-950 shadow-sm'
+          : 'bg-[#16161a] text-zinc-300 border border-[#2a2a32] hover:border-zinc-500 hover:text-white'
+      }`}
+    >
+      RICICLA
+    </button>
+  </div>
 
- <div className="bg-[#16161a] border border-[#2a2a32] p-4 rounded-2xl flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
- <input
- type="text"
- value={searchQuery}
- onChange={(e) => setSearchQuery(e.target.value)}
- placeholder="Cerca giocatore, club o seriale nel set..."
- className="flex-1 bg-[#0e0e12] border border-[#282834] focus:border-indigo-500 rounded-xl px-4 py-2.5 text-xs text-white placeholder-zinc-500 outline-none"
- />
- <select
- value={positionFilter}
- onChange={(e) => { if (audioActive) sounds.playClick(); setPositionFilter(e.target.value); }}
- className="bg-[#0e0e12] border border-[#282834] focus:border-indigo-500 rounded-xl px-3.5 py-2.5 text-xs font-bold text-zinc-200 outline-none cursor-pointer"
- >
- <option value="ALL">Tutte le posizioni</option>
- <option value="Goalkeeper">Goalkeeper</option>
- <option value="Defender">Defender</option>
- <option value="Midfielder">Midfielder</option>
- <option value="Forward">Forward</option>
- </select>
- </div>
+  <div className="relative self-start sm:self-auto">
+  <button
+    type="button"
+    onClick={() => { if (audioActive) sounds.playClick(); setSortMenuOpen((prev) => !prev); }}
+    className="inline-flex items-center gap-2.5 bg-[#1b1c24] hover:bg-[#23242f] border border-[#2f303d] text-white text-xs font-bold px-4 py-2 rounded-lg shadow-sm cursor-pointer transition-colors"
+  >
+    <span>
+      {setSortBy === 'NOVITA' && 'Novità'}
+      {setSortBy === 'LEVEL_HIGH' && 'Livello più alto'}
+      {setSortBy === 'LEVEL_LOW' && 'Livello più basso'}
+      {setSortBy === 'SPECIAL_EDITIONS' && 'Edizioni Speciali'}
+      {setSortBy === 'L10_DESC' && 'Punteggio medio massimo'}
+      {setSortBy === 'PLAYER_NAME' && 'Nome del giocatore'}
+    </span>
+    <span className="text-[10px] text-zinc-300 leading-none">{sortMenuOpen ? '∧' : '∨'}</span>
+  </button>
+
+  {sortMenuOpen && (
+    <div className="absolute right-0 mt-2 w-64 rounded-xl bg-[#181922] border border-[#2c2d3a] shadow-2xl py-2 z-40">
+      {[
+        { id: 'NOVITA', label: 'Novità' },
+        { id: 'LEVEL_HIGH', label: 'Livello più alto' },
+        { id: 'LEVEL_LOW', label: 'Livello più basso' },
+        { id: 'SPECIAL_EDITIONS', label: 'Edizioni Speciali' },
+        { id: 'L10_DESC', label: 'Punteggio medio massimo' },
+        { id: 'PLAYER_NAME', label: 'Nome del giocatore' },
+      ].map((opt) => {
+        const selected = setSortBy === opt.id;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => {
+              if (audioActive) sounds.playClick();
+              setSetSortBy(opt.id as any);
+              setSortMenuOpen(false);
+            }}
+            className={`w-full px-4 py-2.5 flex items-center justify-between text-left text-xs transition-colors cursor-pointer ${
+              selected
+                ? 'bg-[#2a2744] text-white font-semibold'
+                : 'text-zinc-200 hover:bg-[#22232f]'
+            }`}
+          >
+            <span>{opt.label}</span>
+            <span
+              className={`w-4 h-4 rounded-full flex items-center justify-center border ${
+                selected ? 'border-indigo-400' : 'border-zinc-500'
+              }`}
+            >
+              {selected && <span className="w-2 h-2 rounded-full bg-indigo-400" />}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  )}
+</div>
+</div>
+
+<div className="bg-[#16161a] border border-[#2a2a32] p-4 rounded-2xl space-y-3">
+  <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+    <input
+      type="text"
+      value={searchQuery}
+      onChange={(e) => setSearchQuery(e.target.value)}
+      placeholder="Filtra per giocatore o squadra..."
+      className="flex-1 bg-[#0e0e12] border border-[#282834] focus:border-zinc-500 rounded-xl px-4 py-2.5 text-xs text-white placeholder-zinc-500 outline-none"
+    />
+    <div className="flex flex-wrap items-center gap-2">
+      <select
+        value={positionFilter}
+        onChange={(e) => { if (audioActive) sounds.playClick(); setPositionFilter(e.target.value); }}
+        className="bg-[#0e0e12] border border-[#282834] focus:border-zinc-500 rounded-xl px-3.5 py-2.5 text-xs font-black uppercase tracking-wider text-zinc-200 outline-none cursor-pointer"
+      >
+        <option value="ALL">TUTTE LE POSIZIONI</option>
+        <option value="Goalkeeper">PORTIERE</option>
+        <option value="Defender">DIFENSORE</option>
+        <option value="Midfielder">CENTROCAMPISTA</option>
+        <option value="Forward">ATTACCANTE</option>
+      </select>
+      <button
+        type="button"
+        onClick={() => {
+          if (audioActive) sounds.playClick();
+          setSearchQuery('');
+          setPositionFilter('ALL');
+          setSetSortBy('NOVITA');
+        }}
+        className="px-4 py-2.5 rounded-xl bg-[#0e0e12] hover:bg-[#1c1c24] border border-[#282834] text-[11px] font-black uppercase tracking-wider text-zinc-300 cursor-pointer"
+      >
+        RESET PARAMETRI
+      </button>
+    </div>
+  </div>
+</div>
 
  {filteredSetCards.length === 0 ? (
  <div className="bg-[#16161a] border border-[#2a2a32] p-14 rounded-2xl flex flex-col items-center justify-center text-center shadow-md space-y-2.5">
@@ -1932,9 +2150,6 @@ const SetModule: React.FC<{
  <span className="text-[10px] text-zinc-500 truncate">{card.position}</span>
  )}
  </div>
- <p className="text-[10px] text-zinc-400 truncate px-0.5">
- {card.cardSubtitle || (card.inSeason ? 'In-Season' : 'Galleria')}
- </p>
  </div>
  </div>
  );
@@ -2463,7 +2678,10 @@ const LineupsModule: React.FC<{
  onClearNotifications: () => void;
  currentLang?: 'IT' | 'EN' | 'FR' | 'ES';
  setActiveTab: (tab: PilotTab) => void;
-}> = ({ cards, audioActive, notifications, onClearNotifications, currentLang = 'IT', setActiveTab }) => {
+
+  activeLineups?: any[];
+  officialGameWeeks?: any[];
+}> = ({ cards, audioActive, notifications, onClearNotifications, currentLang = 'IT', setActiveTab }, activeLineups = [], officialGameWeeks = []) => {
  void audioActive; void notifications; void onClearNotifications;
  const t = (key: string) => translations[currentLang]?.[key] || translations['IT']?.[key] || key;
  const [lineupSubTab, setLineupSubTab] = useState<'IN_SEASON' | 'CLASSIC' | 'ROOMS' | 'HOTSTREAKS'>('ROOMS');
@@ -2586,7 +2804,7 @@ const LineupsModule: React.FC<{
  {/* Contenuto Scheda 3: Arene Rooms */}
  {lineupSubTab === 'ROOMS' && (
  <div className="space-y-4">
- <LineupBuilder cards={cards} currentLang={currentLang} />
+ <LineupBuilder cards={cards} currentLang={currentLang} activeLineups={activeLineups} officialGameWeeks={officialGameWeeks} />
  </div>
  )}
 
@@ -2927,9 +3145,11 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  const [copiedQueue, setCopiedQueue] = useState<boolean>(false);
 
  const getBaseCardPrice = (c: any): number => {
- const rawPrice = Number(c?.lastPriceEur ?? c?.askingPrice ?? c?.priceEur ?? 0);
- return Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice : 0;
- };
+  const rawPrice = Number(
+    c?.askingPrice ?? c?.floorPriceEur ?? c?.marketValueEur ?? c?.priceEur ?? c?.lastPriceEur ?? 0
+  );
+  return Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice : 0;
+  };
 
  const computePreparedPrice = (c: any): number => {
  if (bulkPriceMode === 'FIXED') {
@@ -3233,11 +3453,13 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  <img src={card.pictureUrl} alt={card.name} className="w-full h-full object-contain" />
  </div>
  <div className="overflow-hidden flex-1">
+ {String(card.rarity || '').trim().toUpperCase() !== 'LIMITED' && (
  <div className="flex items-center space-x-2">
  <span className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded border ${getRarityBadge(card.rarity)}`}>
  {card.rarity}
  </span>
  </div>
+ )}
  <h4 className="font-bold text-white text-sm truncate mt-1">{card.name}</h4>
  <p className="text-xs text-zinc-400 truncate">{card.team}</p>
  <div className="flex items-center justify-between text-xs mt-1.5 pt-1 border-t border-[#2a2a32]">
@@ -3700,6 +3922,7 @@ const GlobalTopRightBar: React.FC<{
       return Number.isFinite(n) && n > 0 ? n : null;
     } catch { return null; }
   };
+
   const [isSyncOverdue, setIsSyncOverdue] = useState<boolean>(() => {
     const last = getLastSyncClick();
     return last !== null && (Date.now() - last) >= 43200000;
@@ -3844,11 +4067,35 @@ const GlobalTopRightBar: React.FC<{
  );
 };
 
-export default function App() {
+
+
+const isOfficialSorareU23 = (c: any): boolean => {
+  if (typeof c?.u23Eligible === 'boolean') return c.u23Eligible;
+  if (typeof c?.player?.u23Eligible === 'boolean') return c.player.u23Eligible;
+  const rawBirth = c?.birthDate || c?.playerBirthDate || c?.player?.birthDate || c?.player?.dateOfBirth;
+  const now = new Date();
+  const cutoffYear = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
+  const seasonCutoff = new Date(cutoffYear, 6, 1);
+  if (rawBirth) {
+    const dob = new Date(rawBirth);
+    if (!Number.isNaN(dob.getTime())) {
+      let seasonAge = seasonCutoff.getFullYear() - dob.getFullYear();
+      const m = seasonCutoff.getMonth() - dob.getMonth();
+      if (m < 0 || (m === 0 && seasonCutoff.getDate() < dob.getDate())) seasonAge--;
+      return seasonAge <= 23;
+    }
+  }
+  const directAge = [c?.age, c?.playerAge, c?.player?.age].find((v) => typeof v === 'number' && Number.isFinite(v));
+  return typeof directAge === 'number' ? directAge <= 23 : false;
+};
+
+function App() {
  const [calGameWeeks, setCalGameWeeks] = useState<any[]>(() => {
- try { return getLocalGameWeeks(); } catch { return []; }
+ try { return getLocalGameWeeks();
+} catch { return []; }
  });
- const [selectedCalGw, setSelectedCalGw] = useState<any>(() => {
+  const [syncedActiveLineups, setSyncedActiveLineups] = useState<any[]>([]);
+  const [selectedCalGw, setSelectedCalGw] = useState<any>(() => {
  try { return getCurrentGameWeek(); } catch { return null; }
  });
  const [activeTab, setActiveTab] = useState<PilotTab>(() => {
@@ -3868,7 +4115,8 @@ export default function App() {
  }
  });
  const [trainingSubTab, setTrainingSubTab] = useState<'NEAR_LEVEL_UP' | 'QUALITY_XP_RATIO'>('NEAR_LEVEL_UP');
- const [vaultSubTab, setVaultSubTab] = useState<'BEST_RATIO' | 'RECOVERABLE_POINTS'>('BEST_RATIO');
+ const [vaultSubTab, setVaultSubTab] = useState<'BEST_RATIO' | 'RECOVERABLE_POINTS' | 'BEST_TO_SEAL' | 'BEST_TO_UNSEAL' | null>(null);
+  const [vaultLockFilter, setVaultLockFilter] = useState<'FREE' | 'ALL' | 'SEALED'>('ALL');
  const [clubSortBy, setClubSortBy] = useState<string>('novita');
  /* GALLERY_FILTERS_STATE */
  const [galleryOpenGroups, setGalleryOpenGroups] = useState<Record<string, boolean>>({
@@ -3927,6 +4175,8 @@ export default function App() {
  setHideListedCards(false);
  setOnlyNotInLineup(false);
  setClubOnlyWithX(false);
+    setGalleryUnder23(false);
+    setGalleryOver30(false);
  setClubOnlyDuplicates(false);
  };
  
@@ -3943,7 +4193,10 @@ export default function App() {
  const [inSeasonOnly, setInSeasonOnly] = useState<boolean>(false);
  const [hideListedCards, setHideListedCards] = useState<boolean>(false);
  const [onlyNotInLineup, setOnlyNotInLineup] = useState<boolean>(false);
+
  const [clubOnlyWithX, setClubOnlyWithX] = useState<boolean>(false);
+  const [galleryUnder23, setGalleryUnder23] = useState<boolean>(false);
+  const [galleryOver30, setGalleryOver30] = useState<boolean>(false);
  const [clubOnlyDuplicates, setClubOnlyDuplicates] = useState<boolean>(false);
  
  const [token, setToken] = useState<string>(() => localStorage.getItem('sorare_token') || '');
@@ -4083,7 +4336,7 @@ export default function App() {
 
  const [cards, setCards] = useState<SorareCard[]>(() => {
  const saved = localStorage.getItem('sorare_cards');
- return saved ? JSON.parse(saved) : [];
+  return saved ? JSON.parse(saved).filter(isFootballOnlyCard) : [];
  });
 
  const [missions, setMissions] = useState<DailyMission[]>([
@@ -4153,7 +4406,7 @@ export default function App() {
  setCards(persisted);
   const persistedSlugs = persisted.map((c: any) => (typeof c?.slug === 'string' && c.slug.trim()) ? c.slug.trim() : (typeof c?.player?.slug === 'string' ? c.player.slug.trim() : '')).filter((s: string) => s.length > 0);
   if (persistedSlugs.length > 0) {
-    fetchOfficialFloorPricesBySlugs(persistedSlugs).then((floorMap) => {
+    fetchOfficialFloorPricesBySlugs(persistedSlugs, false).then((floorMap) => {
       if (!floorMap || Object.keys(floorMap).length === 0) return;
       setCards((prev: SorareCard[]) => applyFloorPricesToCards(prev, floorMap));
     });
@@ -4297,360 +4550,91 @@ export default function App() {
  };
 
  const [fixtureWeatherMap, setFixtureWeatherMap] = useState<Record<string, { condition: string; temp: string; wind: string; rain: string }>>({});
+  void fixtureWeatherMap;
+  void setFixtureWeatherMap;
 
  useEffect(() => {
     if (activeTab !== 'CALENDAR') return;
-    const allGwFixtures = (Array.isArray(calGameWeeks) ? calGameWeeks : []).flatMap((g: any) => Array.isArray(g?.fixtures) ? g.fixtures : []);
-    const selFixtures = Array.isArray(selectedCalGw?.fixtures) ? selectedCalGw.fixtures : [];
-    const fixtures = sortFixturesByDate([...selFixtures, ...allGwFixtures]);
-    if (fixtures.length === 0) return;
+    let active = true;
 
-    const CACHE_KEY = 'sorarepilot_fixture_weather_v3';
-    let persistentCache: Record<string, { condition: string; temp: string; wind: string; rain: string }> = {};
-    try {
-      const rawCache = localStorage.getItem(CACHE_KEY);
-      if (rawCache) persistentCache = JSON.parse(rawCache);
-    } catch {}
+    const pickLiveGw = (list: any[]) => {
+      if (!Array.isArray(list) || list.length === 0) return null;
+      const byAasm = list.find((g: any) => ['started', 'opened'].includes(String(g?.aasmState || '').toLowerCase()));
+      if (byAasm) return byAasm;
 
-    let cancelled = false;
-    const mapWeatherCode = (code: number): string => {
-      if (code === 0) return 'Sereno';
-      if (code === 1 || code === 2) return 'Poco nuvoloso';
-      if (code === 3 || code === 45 || code === 48) return 'Nuvoloso';
-      if ((code >= 51 && code <= 57) || (code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return 'Pioggia leggera';
-      if (code >= 95) return 'Temporale';
-      return 'Nuvoloso';
-    };
-
-    const clubCityMap: Record<string, { city: string; countryCode?: string }> = {
-      // Asia / AFC / Oceania
-      'kashiwa reysol': { city: 'Kashiwa', countryCode: 'JP' },
-      'pohang steelers': { city: 'Pohang', countryCode: 'KR' },
-      'vissel kobe': { city: 'Kobe', countryCode: 'JP' },
-      'buriram united': { city: 'Buriram', countryCode: 'TH' },
-      'johor darul': { city: 'Johor Bahru', countryCode: 'MY' },
-      'shanghai sipg': { city: 'Shanghai', countryCode: 'CN' },
-      'shanghai port': { city: 'Shanghai', countryCode: 'CN' },
-      'shanghai shenhua': { city: 'Shanghai', countryCode: 'CN' },
-      'shenhua': { city: 'Shanghai', countryCode: 'CN' },
-      'newcastle jets': { city: 'Newcastle', countryCode: 'AU' },
-      'kyoto sanga': { city: 'Kyoto', countryCode: 'JP' },
-      'daejeon citizen': { city: 'Daejeon', countryCode: 'KR' },
-      'cong an nhan dan': { city: 'Hanoi', countryCode: 'VN' },
-      'công an nhân dân': { city: 'Hanoi', countryCode: 'VN' },
-      'ulsan': { city: 'Ulsan', countryCode: 'KR' },
-      'gwangju': { city: 'Gwangju', countryCode: 'KR' },
-      'kawasaki': { city: 'Kawasaki', countryCode: 'JP' },
-      'yokohama': { city: 'Yokohama', countryCode: 'JP' },
-      'shandong': { city: 'Jinan', countryCode: 'CN' },
-      'central coast': { city: 'Gosford', countryCode: 'AU' },
-      'al hilal': { city: 'Riyadh', countryCode: 'SA' },
-      'al nassr': { city: 'Riyadh', countryCode: 'SA' },
-      'al ahli': { city: 'Jeddah', countryCode: 'SA' },
-      'al ittihad': { city: 'Jeddah', countryCode: 'SA' },
-      'al sadd': { city: 'Doha', countryCode: 'QA' },
-      'al rayyan': { city: 'Al Rayyan', countryCode: 'QA' },
-      'persepolis': { city: 'Tehran', countryCode: 'IR' },
-      'esteghlal': { city: 'Tehran', countryCode: 'IR' },
-      'pakhtakor': { city: 'Tashkent', countryCode: 'UZ' },
-
-      // Inghilterra / UK
-      'aston villa': { city: 'Birmingham', countryCode: 'GB' },
-      'everton': { city: 'Liverpool', countryCode: 'GB' },
-      'liverpool': { city: 'Liverpool', countryCode: 'GB' },
-      'arsenal': { city: 'London', countryCode: 'GB' },
-      'chelsea': { city: 'London', countryCode: 'GB' },
-      'tottenham': { city: 'London', countryCode: 'GB' },
-      'west ham': { city: 'London', countryCode: 'GB' },
-      'fulham': { city: 'London', countryCode: 'GB' },
-      'crystal palace': { city: 'London', countryCode: 'GB' },
-      'brentford': { city: 'London', countryCode: 'GB' },
-      'manchester city': { city: 'Manchester', countryCode: 'GB' },
-      'manchester united': { city: 'Manchester', countryCode: 'GB' },
-      'newcastle united': { city: 'Newcastle upon Tyne', countryCode: 'GB' },
-      'brighton': { city: 'Brighton', countryCode: 'GB' },
-      'wolverhampton': { city: 'Wolverhampton', countryCode: 'GB' },
-      'wolves': { city: 'Wolverhampton', countryCode: 'GB' },
-      'nottingham forest': { city: 'Nottingham', countryCode: 'GB' },
-      'leicester city': { city: 'Leicester', countryCode: 'GB' },
-      'leeds united': { city: 'Leeds', countryCode: 'GB' },
-      'sheffield united': { city: 'Sheffield', countryCode: 'GB' },
-      'coventry city': { city: 'Coventry', countryCode: 'GB' },
-      'ipswich town': { city: 'Ipswich', countryCode: 'GB' },
-      'sunderland': { city: 'Sunderland', countryCode: 'GB' },
-      'norwich city': { city: 'Norwich', countryCode: 'GB' },
-      'bristol city': { city: 'Bristol', countryCode: 'GB' },
-      'stoke city': { city: 'Stoke-on-Trent', countryCode: 'GB' },
-      'hull city': { city: 'Kingston upon Hull', countryCode: 'GB' },
-      'middlesbrough': { city: 'Middlesbrough', countryCode: 'GB' },
-      'west bromwich': { city: 'West Bromwich', countryCode: 'GB' },
-      'burnley': { city: 'Burnley', countryCode: 'GB' },
-      'blackburn': { city: 'Blackburn', countryCode: 'GB' },
-      'swansea': { city: 'Swansea', countryCode: 'GB' },
-      'cardiff': { city: 'Cardiff', countryCode: 'GB' },
-      'celtic': { city: 'Glasgow', countryCode: 'GB' },
-      'rangers': { city: 'Glasgow', countryCode: 'GB' },
-
-      // Spagna
-      'fc barcelona': { city: 'Barcelona', countryCode: 'ES' },
-      'barcelona': { city: 'Barcelona', countryCode: 'ES' },
-      'real madrid': { city: 'Madrid', countryCode: 'ES' },
-      'atletico madrid': { city: 'Madrid', countryCode: 'ES' },
-      'atlético de madrid': { city: 'Madrid', countryCode: 'ES' },
-      'sevilla': { city: 'Seville', countryCode: 'ES' },
-      'real betis': { city: 'Seville', countryCode: 'ES' },
-      'valencia': { city: 'Valencia', countryCode: 'ES' },
-      'villarreal': { city: 'Villarreal', countryCode: 'ES' },
-      'athletic club': { city: 'Bilbao', countryCode: 'ES' },
-      'real sociedad': { city: 'San Sebastian', countryCode: 'ES' },
-      'celta vigo': { city: 'Vigo', countryCode: 'ES' },
-      'getafe': { city: 'Getafe', countryCode: 'ES' },
-      'osasuna': { city: 'Pamplona', countryCode: 'ES' },
-      'mallorca': { city: 'Palma', countryCode: 'ES' },
-      'girona': { city: 'Girona', countryCode: 'ES' },
-      'espanyol': { city: 'Barcelona', countryCode: 'ES' },
-      'alaves': { city: 'Vitoria-Gasteiz', countryCode: 'ES' },
-      'granada': { city: 'Granada', countryCode: 'ES' },
-
-      // Italia
-      'inter': { city: 'Milan', countryCode: 'IT' },
-      'ac milan': { city: 'Milan', countryCode: 'IT' },
-      'milan': { city: 'Milan', countryCode: 'IT' },
-      'juventus': { city: 'Turin', countryCode: 'IT' },
-      'torino': { city: 'Turin', countryCode: 'IT' },
-      'napoli': { city: 'Naples', countryCode: 'IT' },
-      'roma': { city: 'Rome', countryCode: 'IT' },
-      'lazio': { city: 'Rome', countryCode: 'IT' },
-      'atalanta': { city: 'Bergamo', countryCode: 'IT' },
-      'fiorentina': { city: 'Florence', countryCode: 'IT' },
-      'bologna': { city: 'Bologna', countryCode: 'IT' },
-      'genoa': { city: 'Genoa', countryCode: 'IT' },
-      'sampdoria': { city: 'Genoa', countryCode: 'IT' },
-      'udinese': { city: 'Udine', countryCode: 'IT' },
-      'verona': { city: 'Verona', countryCode: 'IT' },
-      'cagliari': { city: 'Cagliari', countryCode: 'IT' },
-      'empoli': { city: 'Empoli', countryCode: 'IT' },
-      'lecce': { city: 'Lecce', countryCode: 'IT' },
-      'monza': { city: 'Monza', countryCode: 'IT' },
-      'parma': { city: 'Parma', countryCode: 'IT' },
-      'como': { city: 'Como', countryCode: 'IT' },
-
-      // Germania & Francia & Olanda & Belgio & Portogallo
-      'bayern munich': { city: 'Munich', countryCode: 'DE' },
-      'bayern münchen': { city: 'Munich', countryCode: 'DE' },
-      'borussia dortmund': { city: 'Dortmund', countryCode: 'DE' },
-      'rb leipzig': { city: 'Leipzig', countryCode: 'DE' },
-      'bayer leverkusen': { city: 'Leverkusen', countryCode: 'DE' },
-      'eintracht frankfurt': { city: 'Frankfurt', countryCode: 'DE' },
-      'stuttgart': { city: 'Stuttgart', countryCode: 'DE' },
-      'freiburg': { city: 'Freiburg', countryCode: 'DE' },
-      'wolfsburg': { city: 'Wolfsburg', countryCode: 'DE' },
-      'hoffenheim': { city: 'Sinsheim', countryCode: 'DE' },
-      'werder bremen': { city: 'Bremen', countryCode: 'DE' },
-      'union berlin': { city: 'Berlin', countryCode: 'DE' },
-      'paris saint-germain': { city: 'Paris', countryCode: 'FR' },
-      'psg': { city: 'Paris', countryCode: 'FR' },
-      'marseille': { city: 'Marseille', countryCode: 'FR' },
-      'lyon': { city: 'Lyon', countryCode: 'FR' },
-      'monaco': { city: 'Monaco', countryCode: 'MC' },
-      'lille': { city: 'Lille', countryCode: 'FR' },
-      'rennes': { city: 'Rennes', countryCode: 'FR' },
-      'nice': { city: 'Nice', countryCode: 'FR' },
-      'lens': { city: 'Lens', countryCode: 'FR' },
-      'ajax': { city: 'Amsterdam', countryCode: 'NL' },
-      'psv': { city: 'Eindhoven', countryCode: 'NL' },
-      'feyenoord': { city: 'Rotterdam', countryCode: 'NL' },
-      'az alkmaar': { city: 'Alkmaar', countryCode: 'NL' },
-      'club brugge': { city: 'Bruges', countryCode: 'BE' },
-      'anderlecht': { city: 'Brussels', countryCode: 'BE' },
-      'benfica': { city: 'Lisbon', countryCode: 'PT' },
-      'sporting cp': { city: 'Lisbon', countryCode: 'PT' },
-      'porto': { city: 'Porto', countryCode: 'PT' },
-
-      // Americhe: MLS, Colombia, Brasile, Argentina, Messico
-      'new england revolution': { city: 'Foxborough', countryCode: 'US' },
-      'philadelphia union': { city: 'Chester', countryCode: 'US' },
-      'inter miami': { city: 'Fort Lauderdale', countryCode: 'US' },
-      'la galaxy': { city: 'Carson', countryCode: 'US' },
-      'lafc': { city: 'Los Angeles', countryCode: 'US' },
-      'new york city': { city: 'New York', countryCode: 'US' },
-      'new york red bulls': { city: 'Harrison', countryCode: 'US' },
-      'seattle sounders': { city: 'Seattle', countryCode: 'US' },
-      'atlanta united': { city: 'Atlanta', countryCode: 'US' },
-      'columbus crew': { city: 'Columbus', countryCode: 'US' },
-      'once caldas': { city: 'Manizales', countryCode: 'CO' },
-      'deportivo independiente medellin': { city: 'Medellin', countryCode: 'CO' },
-      'atletico nacional': { city: 'Medellin', countryCode: 'CO' },
-      'millonarios': { city: 'Bogota', countryCode: 'CO' },
-      'america de cali': { city: 'Cali', countryCode: 'CO' },
-      'junior': { city: 'Barranquilla', countryCode: 'CO' },
-      'flamengo': { city: 'Rio de Janeiro', countryCode: 'BR' },
-      'fluminense': { city: 'Rio de Janeiro', countryCode: 'BR' },
-      'botafogo': { city: 'Rio de Janeiro', countryCode: 'BR' },
-      'palmeiras': { city: 'Sao Paulo', countryCode: 'BR' },
-      'corinthians': { city: 'Sao Paulo', countryCode: 'BR' },
-      'sao paulo': { city: 'Sao Paulo', countryCode: 'BR' },
-      'gremio': { city: 'Porto Alegre', countryCode: 'BR' },
-      'internacional': { city: 'Porto Alegre', countryCode: 'BR' },
-      'atletico mineiro': { city: 'Belo Horizonte', countryCode: 'BR' },
-      'cruzeiro': { city: 'Belo Horizonte', countryCode: 'BR' },
-      'boca juniors': { city: 'Buenos Aires', countryCode: 'AR' },
-      'river plate': { city: 'Buenos Aires', countryCode: 'AR' },
-      'club america': { city: 'Mexico City', countryCode: 'MX' },
-      'guadalajara': { city: 'Guadalajara', countryCode: 'MX' },
-      'monterrey': { city: 'Monterrey', countryCode: 'MX' },
-      'tigres': { city: 'San Nicolas de los Garza', countryCode: 'MX' }
-    };
-
-    const normalizeKey = (str: string): string =>
-      str
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/[^a-z0-9\s-]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-
-    const resolveLocation = (fx: any): { city: string; countryCode?: string } | null => {
-      const homeNorm = normalizeKey(String(fx?.homeTeam || ''));
-      if (homeNorm) {
-        if (clubCityMap[homeNorm]) return clubCityMap[homeNorm];
-        for (const [k, loc] of Object.entries(clubCityMap)) {
-          if (homeNorm.includes(k)) return loc;
-        }
-      }
-      const awayNorm = normalizeKey(String(fx?.awayTeam || ''));
-      if (awayNorm) {
-        for (const [k, loc] of Object.entries(clubCityMap)) {
-          if (awayNorm.includes(k)) return loc;
-        }
-      }
-      if (homeNorm) {
-        console.warn('[Meteo Calendario] Squadra non mappata:', fx?.homeTeam, '| Competizione:', fx?.competition);
-      }
-      return null;
-    };
-
-    const getFxKey = (fx: any, fallbackIdx: number): string => {
-      if (fx?.id !== undefined && fx?.id !== null && String(fx.id).trim() !== '') {
-        return String(fx.id);
-      }
-      return `${String(fx?.homeTeam || '')}__${String(fx?.awayTeam || '')}__${String(fx?.date || '')}__${fallbackIdx}`;
-    };
-
-    const loadAllFixturesWeather = async () => {
-      const updates: Record<string, { condition: string; temp: string; wind: string; rain: string }> = {};
-      const slotCache: Record<string, { condition: string; temp: string; wind: string; rain: string }> = { ...persistentCache };
-      const geoCache: Record<string, { latitude: number; longitude: number } | null> = {};
-
-      const tasks = fixtures.map((fx: any, idx: number) => async () => {
-        const fxKey = getFxKey(fx, idx);
-        if (persistentCache[fxKey]) {
-          updates[fxKey] = persistentCache[fxKey];
-          return;
-        }
-
-        const loc = resolveLocation(fx);
-        if (!loc) return;
-
-        const matchDate = fx?.date ? new Date(fx.date) : new Date();
-        const safeDate = Number.isNaN(matchDate.getTime()) ? new Date() : matchDate;
-        const isoDate = safeDate.toISOString().slice(0, 10);
-        const geoKey = `${loc.city.toLowerCase()}__${loc.countryCode || ''}`;
-        const slotKey = `${geoKey}__${isoDate}__${safeDate.getUTCHours()}`;
-
-        if (slotCache[slotKey]) {
-          updates[fxKey] = slotCache[slotKey];
-          return;
-        }
-
-        try {
-          let coords = geoCache[geoKey];
-          if (coords === undefined) {
-            const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(loc.city)}&count=10&language=en&format=json`);
-            const geoJson: any = await geoRes.json();
-            const results: any[] = Array.isArray(geoJson?.results) ? geoJson.results : [];
-            const matchedPlace = loc.countryCode
-              ? results.find((r) => String(r?.country_code || '').toUpperCase() === loc.countryCode) || results[0]
-              : results[0];
-
-            coords = (matchedPlace && typeof matchedPlace.latitude === 'number' && typeof matchedPlace.longitude === 'number')
-              ? { latitude: matchedPlace.latitude, longitude: matchedPlace.longitude }
-              : null;
-            geoCache[geoKey] = coords;
-          }
-          if (!coords) return;
-
-          const todayIso = new Date().toISOString().slice(0, 10);
-          const baseEndpoint = isoDate < todayIso
-            ? 'https://archive-api.open-meteo.com/v1/archive'
-            : 'https://api.open-meteo.com/v1/forecast';
-          const forecastUrl = `${baseEndpoint}?latitude=${coords.latitude}&longitude=${coords.longitude}&hourly=temperature_2m,precipitation_probability,precipitation,wind_speed_10m,weather_code&timezone=UTC&start_date=${isoDate}&end_date=${isoDate}`;
-          const wRes = await fetch(forecastUrl);
-          if (!wRes.ok) return;
-          const wJson: any = await wRes.json();
-          const times: string[] = Array.isArray(wJson?.hourly?.time) ? wJson.hourly.time : [];
-          if (times.length === 0) return;
-
-          const targetMs = safeDate.getTime();
-          let bestIdx = 0;
-          let minDiff = Infinity;
-          times.forEach((tStr, i) => {
-            const isoUtcStr = /Z|[+-]\d{2}:?\d{2}$/.test(tStr) ? tStr : `${tStr}:00Z`.replace(/:00Z:00Z$/, 'Z');
-            const tMs = new Date(isoUtcStr).getTime();
-            if (!Number.isNaN(tMs)) {
-              const diff = Math.abs(tMs - targetMs);
-              if (diff < minDiff) {
-                minDiff = diff;
-                bestIdx = i;
-              }
-            }
-          });
-
-          const tempVal = wJson.hourly.temperature_2m?.[bestIdx];
-          const windVal = wJson.hourly.wind_speed_10m?.[bestIdx];
-          const rainProb = wJson.hourly.precipitation_probability?.[bestIdx];
-          const rainMm = wJson.hourly.precipitation?.[bestIdx];
-          const wCode = Number(wJson.hourly.weather_code?.[bestIdx] ?? 0);
-
-          const rainDisplay = typeof rainProb === 'number'
-            ? `${Math.round(rainProb)}%`
-            : (typeof rainMm === 'number' ? `${rainMm} mm` : '0%');
-
-          const weatherObj = {
-            condition: mapWeatherCode(wCode),
-            temp: typeof tempVal === 'number' ? `${Math.round(tempVal)}°C` : '--°C',
-            wind: typeof windVal === 'number' ? `${Math.round(windVal)} km/h` : '-- km/h',
-            rain: rainDisplay
-          };
-
-          slotCache[slotKey] = weatherObj;
-          updates[fxKey] = weatherObj;
-        } catch {}
+      const now = Date.now();
+      const scored = list.map((g: any) => {
+        const fxList = Array.isArray(g?.fixtures) ? g.fixtures : [];
+        const dates = fxList
+          .map((f: any) => Date.parse(f?.date || f?.startDate || f?.gameWeek?.startDate || ''))
+          .filter((t: number) => !Number.isNaN(t));
+        const minDate = dates.length > 0 ? Math.min(...dates) : Infinity;
+        const maxDate = dates.length > 0 ? Math.max(...dates) : -Infinity;
+        const isSpanningNow = minDate <= now + 86400000 && maxDate >= now - 86400000;
+        return {
+          gw: g,
+          isSpanningNow: isSpanningNow ? 1 : 0,
+          fxCount: fxList.length,
+          num: Number(g?.number) || 0
+        };
       });
 
-      const concurrency = 6;
-      let cursor = 0;
-      const workers = Array.from({ length: Math.min(concurrency, tasks.length) }, async () => {
-        while (cursor < tasks.length && !cancelled) {
-          const current = tasks[cursor++];
-          await current();
-        }
+      scored.sort((a, b) => {
+        if (b.isSpanningNow !== a.isSpanningNow) return b.isSpanningNow - a.isSpanningNow;
+        if (b.fxCount !== a.fxCount) return b.fxCount - a.fxCount;
+        return b.num - a.num;
       });
-      await Promise.all(workers);
 
-      if (!cancelled && Object.keys(updates).length > 0) {
-        const merged = { ...persistentCache, ...updates };
-        try {
-          localStorage.setItem(CACHE_KEY, JSON.stringify(merged));
-        } catch {}
-        setFixtureWeatherMap((prev) => ({ ...prev, ...merged }));
-      }
+      if (scored[0] && scored[0].fxCount > 0) return scored[0].gw;
+      return list.find((g: any) => g?.status === 'OPEN') || getCurrentGameWeek() || list[0] || null;
     };
 
-    void loadAllFixturesWeather();
-    return () => { cancelled = true; };
-  }, [activeTab, selectedCalGw, calGameWeeks]);
+    const ensureFixtures = async (gw: any, list: any[]) => {
+      if (!gw?.slug || (Array.isArray(gw.fixtures) && gw.fixtures.length > 0)) return;
+      const games = await fetchFixtureGamesFromGraphQL(gw.slug);
+      if (!active || !Array.isArray(games) || games.length === 0) return;
+      const nextList = list.map((g: any) => (g.id === gw.id ? { ...g, fixtures: games } : g));
+      setCalGameWeeks(nextList);
+      saveLocalGameWeeks(nextList);
+      setSelectedCalGw((prev: any) =>
+        prev?.id === 'ALL_GWS' ? prev : { ...gw, fixtures: games }
+      );
+    };
+
+    const run = async () => {
+      let currentList = Array.isArray(calGameWeeks) ? calGameWeeks : [];
+      const initialLive = pickLiveGw(currentList);
+      if (initialLive && selectedCalGw?.id !== 'ALL_GWS' && selectedCalGw?.id !== initialLive.id) {
+        setSelectedCalGw(initialLive);
+      }
+
+      const fresh = await fetchOfficialGameWeeksFromGraphQL();
+      if (!active) return;
+
+      if (Array.isArray(fresh) && fresh.length > 0) {
+        currentList = fresh;
+        setCalGameWeeks(fresh);
+      }
+
+      const liveGw = pickLiveGw(currentList);
+      if (!liveGw) return;
+
+      if (selectedCalGw?.id !== 'ALL_GWS') {
+        setSelectedCalGw(liveGw);
+      }
+
+      await ensureFixtures(liveGw, currentList);
+    };
+
+    void run();
+    return () => {
+      active = false;
+    };
+  }, [activeTab]);
+
+
+
+
 
  const syncAllCardsInBackground = async (accessToken: string, silent = false) => {
  if (!silent) {
@@ -4722,14 +4706,17 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  const response = await fetch(`${API_BASE_URL}/api/user-cards`, {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
- body: JSON.stringify({ token: accessToken, after: cursor, first: 100 })
+ body: JSON.stringify({ token: accessToken, after: cursor, first: 100, refresh: !silent })
  });
 
  const data: any = await response.json();
  if (!response.ok) {
  throw new Error(data.error || 'Errore nel recupero delle carte');
  }
- if (Array.isArray(data?.officialGameWeeks) && data.officialGameWeeks.length > 0) {
+ if (Array.isArray(data?.activeLineups)) {
+          setSyncedActiveLineups(data.activeLineups);
+        }
+        if (Array.isArray(data?.officialGameWeeks) && data.officialGameWeeks.length > 0) {
  accumulatedGameWeeks = mergeGameWeeks(accumulatedGameWeeks, data.officialGameWeeks);
  saveLocalGameWeeks(accumulatedGameWeeks);
  setCalGameWeeks(accumulatedGameWeeks);
@@ -4745,10 +4732,44 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  const updatedMatch = accumulatedGameWeeks.find((g: any) => g?.id === prevSel.id);
  if (updatedMatch) return updatedMatch;
  }
- return accumulatedGameWeeks.find((g: any) => g?.status === 'OPEN') || accumulatedGameWeeks[0] || prevSel;
+ const bestGw = [...accumulatedGameWeeks].sort((a: any, b: any) => {
+        const fxA = Array.isArray(a?.fixtures) ? a.fixtures.length : 0;
+        const fxB = Array.isArray(b?.fixtures) ? b.fixtures.length : 0;
+        if (fxB !== fxA) return fxB - fxA;
+        return (Number(b?.number) || 0) - (Number(a?.number) || 0);
+      })[0];
+      return bestGw || accumulatedGameWeeks.find((g: any) => g?.status === 'OPEN') || accumulatedGameWeeks[0] || prevSel;
  });
  }
- const newCards: SorareCard[] = (data.cards || []).map((c: any) => ({
+   const nonFootballSportPattern = /\b(nba|basketball|basket|wnba|mlb|baseball|nfl|american[\s_-]*football|nhl|hockey|point\s*guard|shooting\s*guard|small\s*forward|power\s*forward|center)\b|\/nba\/|nba-card|basketball-card/i;
+   const nbaPosSet = new Set(['pg', 'sg', 'sf', 'pf', 'c', 'point guard', 'shooting guard', 'small forward', 'power forward', 'center']);
+   const footballPosSet = new Set(['goalkeeper', 'defender', 'midfielder', 'forward', 'gk', 'def', 'mid', 'fwd']);
+   const isAllowedFootballRawCard = (raw: any) => {
+     const rawPlayerPos = String(raw?.player?.position || '').trim().toLowerCase();
+     const rawPos = String(raw?.position || '').trim().toLowerCase();
+     const sportField = String(raw?.sport || raw?.player?.sport || raw?.league?.sport || '').trim().toLowerCase();
+     const combinedText = [
+       sportField,
+       raw?.competition,
+       raw?.league,
+       raw?.so5League?.displayName,
+       raw?.team,
+       raw?.club,
+       raw?.player?.club?.name,
+       raw?.player?.activeClub?.name,
+       raw?.player?.activeClub?.domesticLeague?.slug,
+       raw?.player?.activeClub?.domesticLeague?.name,
+       raw?.slug,
+       raw?.pictureUrl,
+       raw?.imageUrl
+     ].filter(Boolean).join(' ').toLowerCase();
+     if (nonFootballSportPattern.test(combinedText) || nonFootballSportPattern.test(rawPlayerPos) || nonFootballSportPattern.test(rawPos) || nbaPosSet.has(rawPlayerPos) || nbaPosSet.has(rawPos)) return false;
+     if (sportField && !/football|soccer|calcio/.test(sportField)) return false;
+     if (/football|soccer|calcio/.test(combinedText)) return true;
+     if (footballPosSet.has(rawPlayerPos) && combinedText.trim().length > 0) return true;
+     return false;
+   };
+ const newCards: SorareCard[] = (data.cards || []).filter(isAllowedFootballRawCard).map((c: any) => ({
  id: c.id,
  name: c.name || c.player?.displayName || c.slug || 'Giocatore',
  position: c.position || 'Forward',
@@ -4778,7 +4799,8 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  hasX: typeof c.hasX === 'boolean' ? c.hasX : Boolean(c.xBadgeType || c.player?.xBadgeType || String(c.player?.playingStatus || '').toUpperCase() === 'RETIRED' || !(c.player?.activeClub?.slug || c.player?.activeClub?.name)),
  player: c.player || undefined,
  age: typeof c.age === 'number' ? c.age : (typeof c.player?.age === 'number' ? c.player.age : undefined),
- dateOfBirth: c.dateOfBirth || c.player?.dateOfBirth || c.player?.birthDate || undefined
+ dateOfBirth: c.dateOfBirth || c.player?.dateOfBirth || c.player?.birthDate || undefined,
+ u23Eligible: typeof c.u23Eligible === 'boolean' ? c.u23Eligible : (typeof c.player?.u23Eligible === 'boolean' ? c.player.u23Eligible : undefined)
  }));
  const byId = new Map<string, SorareCard>();
  for (const c of accumulatedCards) {
@@ -4789,16 +4811,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  }
  accumulatedCards = Array.from(byId.values());
  setCards([...accumulatedCards]);
-  const slugsToEnrich = accumulatedCards
-    .map((c: any) => (typeof c?.slug === 'string' ? c.slug.trim() : ''))
-    .filter((s: string) => s.length > 0);
-  if (slugsToEnrich.length > 0) {
-    fetchOfficialFloorPricesBySlugs(slugsToEnrich).then((floorMap) => {
-      if (!floorMap || Object.keys(floorMap).length === 0) return;
-      accumulatedCards = applyFloorPricesToCards(accumulatedCards, floorMap);
-      setCards((prev: SorareCard[]) => applyFloorPricesToCards(prev, floorMap));
-    });
-  }
+
 
  if (releaseOverlayTimer) {
  clearTimeout(releaseOverlayTimer);
@@ -4808,6 +4821,18 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
 
  console.log('[SorarePilot Sync] pagina ricevuta:', newCards.length, 'totale accumulato:', accumulatedCards.length, 'hasNextPage:', data.pageInfo?.hasNextPage, 'endCursor:', data.pageInfo?.endCursor);
  if (accumulatedCards.length > 0) {
+ const finalSlugs = accumulatedCards
+ .filter((c: any) => !(typeof c?.floorPriceEur === 'number' && c.floorPriceEur > 0) && !(typeof c?.priceEur === 'number' && c.priceEur > 0))
+ .map((c: any) => (typeof c?.slug === 'string' && c.slug.trim()) ? c.slug.trim() : (typeof c?.player?.slug === 'string' ? c.player.slug.trim() : ''))
+ .filter((s: string) => s.length > 0);
+ if (finalSlugs.length > 0) {
+ fetchOfficialFloorPricesBySlugs(finalSlugs, false).then((floorMap) => {
+ if (!floorMap || Object.keys(floorMap).length === 0) return;
+ accumulatedCards = applyFloorPricesToCards(accumulatedCards, floorMap);
+ setCards((prev: SorareCard[]) => applyFloorPricesToCards(prev, floorMap));
+ savePersistedCards(accumulatedCards).catch(() => {});
+ });
+ }
  await savePersistedCards(accumulatedCards);
  }
  hasNext = Boolean(data.pageInfo?.hasNextPage) && Boolean(data.pageInfo?.endCursor);
@@ -5162,6 +5187,14 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  if (hideListedCards && !isCardOnSale(card)) return false;
  if (onlyNotInLineup && isCardInActiveLineup(card)) return false;
  if (clubOnlyWithX && !hasClubXBadge(card)) return false;
+    if (galleryUnder23) {
+      if (typeof isOfficialSorareU23 === 'function' && !isOfficialSorareU23(card)) return false;
+    }
+    if (galleryOver30) {
+      const rawAge = (card as any)?.age ?? (card as any)?.playerAge ?? (card as any)?.player?.age ?? null;
+      const ageVal = rawAge !== null && rawAge !== undefined && rawAge !== '' ? Number(rawAge) : NaN;
+      if (Number.isNaN(ageVal) || ageVal <= 30) return false;
+    }
  if (clubOnlyDuplicates) {
  const key = normalizePlayerKey(card);
  if (!key || !clubDuplicateKeys.has(key)) return false;
@@ -5301,7 +5334,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  : 'bg-[#16161a] text-zinc-400 border border-[#2a2a32] hover:text-white'
  }`}
  >
- {translations[currentLang]?.galleryTab || 'Galleria'}
+ {translations[currentLang]?.galleryTab || 'Classic'}
  </button>
  <button
  onClick={() => setMyClubSubTab('ALLENAMENTO')}
@@ -5481,7 +5514,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  : 'bg-[#0e0e12] text-zinc-300 border-[#282834] hover:border-zinc-500'
  }`}
  >
- {inSeasonOnly ? 'solo in-season' : 'tutte le stagioni'}
+ IN-SEASON
  </button>
  
 
@@ -5494,7 +5527,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  : 'bg-[#0e0e12] text-zinc-300 border-[#282834] hover:border-zinc-500'
  }`}
  >
- {hideListedCards ? 'solo in vendita' : 'mostra in vendita'}
+ IN VENDITA
  </button>
 
  <button
@@ -5506,7 +5539,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  : 'bg-[#0e0e12] text-zinc-300 border-[#282834] hover:border-zinc-500'
  }`}
  >
- {onlyNotInLineup ? 'solo non schierate' : translations[currentLang]?.allFormationsFilter || 'Tutte (Formazioni)'}
+ NON SCHIERATE
  </button>
  <button
  type="button"
@@ -5517,7 +5550,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  : 'bg-[#0e0e12] text-zinc-300 border-[#282834] hover:border-zinc-500'
  }`}
  >
- {clubOnlyDuplicates ? 'solo doppione' : 'mostra doppione'}
+ DOPPIONE
  </button>
 
   <button
@@ -5529,11 +5562,39 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  : 'bg-[#0e0e12] text-zinc-300 border-[#282834] hover:border-zinc-500'
  }`}
  >
-                {clubOnlyWithX ? 'solo non coperte' : 'mostra non coperte'}
+                NON COPERTE
  </button>
- <button type="button" onClick={resetGalleryFilters} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#18181f] border-4 border-red-600 text-zinc-300 hover:text-white cursor-pointer ml-auto whitespace-nowrap shrink-0">
- Reset parametri
+
+ <button
+ type="button"
+ onClick={() => setGalleryUnder23(!galleryUnder23)}
+ className={`px-3.5 py-2 rounded-lg text-xs font-bold uppercase transition-all cursor-pointer border ${
+ galleryUnder23
+ ? 'bg-green-600 text-white border-green-500 shadow'
+ : 'bg-[#0e0e12] text-zinc-300 border-[#282834] hover:border-zinc-500'
+ }`}
+ >
+ UNDER23
  </button>
+
+ <button
+ type="button"
+ onClick={() => setGalleryOver30(!galleryOver30)}
+ className={`px-3.5 py-2 rounded-lg text-xs font-bold uppercase transition-all cursor-pointer border ${
+ galleryOver30
+ ? 'bg-violet-600 text-white border-violet-500 shadow'
+ : 'bg-[#0e0e12] text-zinc-300 border-[#282834] hover:border-zinc-500'
+ }`}
+ >
+ OVER30
+ </button>
+ <button
+ type="button"
+ onClick={resetGalleryFilters}
+ className={`px-3.5 py-2 rounded-lg text-xs font-bold uppercase transition-all cursor-pointer ml-auto whitespace-nowrap shrink-0 ${(inSeasonOnly || hideListedCards || onlyNotInLineup || clubOnlyDuplicates || clubOnlyWithX || galleryUnder23 || galleryOver30) ? 'bg-[#18181f] border-2 border-red-600 text-white shadow' : 'bg-[#0e0e12] text-zinc-300 border border-[#282834] hover:border-zinc-500'}`}
+>
+ RESET PARAMETRI
+</button>
  </div>
  </div>
  )}
@@ -5599,9 +5660,22 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  </span>
  )}
  </div>
- <p className="text-[10px] text-zinc-400 truncate px-0.5">
- {card.cardSubtitle || (card.inSeason ? 'In-Season' : 'Galleria')}
- </p>
+ {(() => {
+  const rawLabel = String(card.cardSubtitle || (card.inSeason ? 'In-Season' : 'Classic'));
+  const label = /^galleria$/i.test(rawLabel.trim()) ? 'Classic' : rawLabel;
+  const isSeason = /in-season|in season/i.test(label);
+  return (
+    <span
+      className={`inline-flex items-center mt-0.5 px-2 py-0.5 rounded text-xs font-semibold tracking-wide leading-tight ${
+        isSeason
+          ? 'bg-blue-600 text-white border border-blue-500 shadow-sm'
+          : 'bg-yellow-400 text-zinc-950 border border-yellow-300 shadow-sm'
+      }`}
+    >
+      {label}
+    </span>
+  );
+})()}
  </div>
  </div>
  ))}
@@ -5696,52 +5770,49 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  Nessuna carta Pro disponibile per l'analisi allenamento.
  </div>
  ) : (
- <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
- {activeList.map(({ card, level, xpRemaining, progressPct, qualityScore, qualityPer100Xp }, idx) => {
- const imgSrc = card.imageUrl || card.pictureUrl || '';
- return (
- <div key={card.id || idx} className="bg-[#16161a] border border-[#2a2a32] hover:border-amber-500/40 rounded-2xl p-4 flex gap-3.5 items-center transition-all shadow-md">
- <div className="w-14 h-20 rounded-xl bg-[#0e0e12] border border-[#282834] overflow-hidden shrink-0 flex items-center justify-center">
- {imgSrc ? (
- <img src={imgSrc} alt={card.name} className="w-full h-full object-cover" loading="lazy" />
- ) : (
- <span className="text-[10px] font-black text-zinc-500 uppercase">{card.rarity || 'PRO'}</span>
- )}
- </div>
- <div className="min-w-0 flex-1 space-y-2">
- <div className="flex items-start justify-between gap-2">
- <div className="min-w-0">
- <div className="text-sm font-bold text-white truncate">{card.name}</div>
- <div className="text-[11px] text-zinc-400 truncate">{card.team} · {card.position} · {card.rarity}</div>
- </div>
- <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/30 text-[10px] font-black text-amber-300 shrink-0">
- Lv.{level}
- </span>
- </div>
- <div className="space-y-1">
- <div className="flex justify-between text-[11px]">
- <span className="text-zinc-400">Mancano: <strong className="text-white">{xpRemaining} XP</strong></span>
- <span className="text-emerald-300 font-bold">Indice {qualityPer100Xp}</span>
- </div>
- <div className="w-full h-1.5 rounded-full bg-[#0e0e12] overflow-hidden">
- <div className="h-full bg-gradient-to-r from-amber-500 to-emerald-400" style={{ width: `${progressPct}%` }} />
- </div>
- </div>
- <div className="flex items-center justify-between text-[10px] text-zinc-400 pt-0.5">
- <span>L10: <strong className="text-zinc-200">{Number(card.l10Average || 0).toFixed(1)}</strong></span>
- <span>Qualit · : <strong className="text-zinc-200">{qualityScore}</strong></span>
- <span>Avanzamento: <strong className="text-amber-300">{progressPct}%</strong></span>
- </div>
- </div>
- </div>
- );
- })}
- </div>
- )}
- </div>
- );
- })()}
-
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+            {activeList.map(({ card, level, xpRemaining, progressPct, qualityScore, qualityPer100Xp }, idx) => {
+              const imgSrc = card.pictureUrl || card.imageUrl || '';
+              return (
+                <div key={card.id || idx} className="bg-[#16161a] border border-[#2a2a32] hover:border-amber-500/40 p-3 rounded-2xl overflow-visible flex flex-col items-center justify-between space-y-2 shadow-lg transition-all">
+                  <div className="w-full max-w-[180px] aspect-[5/8] overflow-visible p-1 flex items-center justify-center relative">
+                    {imgSrc ? (
+                      <img src={imgSrc} alt={card.name} className="w-full h-full object-contain" loading="lazy" />
+                    ) : (
+                      <span className="text-[10px] font-black text-zinc-500 uppercase">{card.rarity || 'PRO'}</span>
+                    )}
+                  </div>
+                  <div className="w-full space-y-1.5 pt-1.5 text-left border-t border-[#262630]">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <p className="text-xs font-black text-white truncate">{card.name}</p>
+                      <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/30 text-[10px] font-black text-amber-300 shrink-0">
+                        Lv.{level}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-zinc-400 truncate">
+                      {card.team} · {card.position} · {card.rarity}
+                    </p>
+                    <div className="flex items-center justify-between text-[11px] pt-0.5">
+                      <span className="text-zinc-400">Mancano: <strong className="text-white">{xpRemaining} XP</strong></span>
+                      <span className="text-emerald-300 font-bold text-[10px]">Indice {qualityPer100Xp}</span>
+                    </div>
+                    <div className="w-full h-1.5 rounded-full bg-[#0e0e12] overflow-hidden">
+                      <div className="h-full bg-gradient-to-r from-amber-500 to-emerald-400" style={{ width: `${progressPct}%` }} />
+                    </div>
+                    <div className="flex items-center justify-between text-[10px] text-zinc-400 pt-0.5">
+                      <span>L10: <strong className="text-zinc-200">{Number(card.l10Average || 0).toFixed(1)}</strong></span>
+                      <span>Qualità: <strong className="text-zinc-200">{qualityScore}</strong></span>
+                      <span><strong className="text-amber-300">{progressPct}%</strong></span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+      )}
+    </div>
+  );
+})()}
  {myClubSubTab === 'CASSAFORTE' && (() => {
  const raritySealingBase: Record<string, number> = {
  LIMITED: 100,
@@ -5751,22 +5822,8 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  SET: 40,
  COMMON: 10
  };
- const byPlayerName = new Map<string, any[]>();
- const byTeamPos = new Map<string, any[]>();
- proCards.forEach((card: any) => {
- const pKey = String(card?.name || '').trim().toLowerCase();
- if (pKey) {
- const arr = byPlayerName.get(pKey) || [];
- arr.push(card);
- byPlayerName.set(pKey, arr);
- }
- const tpKey = `${String(card?.team || '').trim().toLowerCase()}__${String(card?.position || '').trim().toLowerCase()}`;
- if (tpKey !== '__') {
- const arr = byTeamPos.get(tpKey) || [];
- arr.push(card);
- byTeamPos.set(tpKey, arr);
- }
- });
+ const nowMs = Date.now();
+ const fourteenDaysMs = 14 * 24 * 60 * 60 * 1000;
  const enrichedVault = proCards.map((c: any) => {
  const rarityKey = String(c?.rarity || 'LIMITED').toUpperCase();
  const basePts = raritySealingBase[rarityKey] || 100;
@@ -5780,43 +5837,70 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  const rawPrice = Number(c?.priceEur ?? c?.floorPriceEur ?? c?.askingPrice ?? 0);
  const effectiveEur = rawPrice > 0 ? rawPrice : Math.max(2, Number((basePts / 35).toFixed(2)));
  const ptsPerEur = Number((sealingPoints / effectiveEur).toFixed(2));
- const pKey = String(c?.name || '').trim().toLowerCase();
- const samePlayerCards = (pKey ? byPlayerName.get(pKey) : null) || [];
- const tpKey = `${String(c?.team || '').trim().toLowerCase()}__${String(c?.position || '').trim().toLowerCase()}`;
- const sameRoleCards = (tpKey !== '__' ? byTeamPos.get(tpKey) : null) || [];
- const duplicateCount = Math.max(0, samePlayerCards.length - 1);
- const roleBackupCount = Math.max(0, sameRoleCards.length - 1);
- const recoverablePoints = c?.sealed
- ? sealingPoints
- : duplicateCount > 0
- ? sealingPoints
- : roleBackupCount > 0
- ? Math.round(sealingPoints * 0.75)
- : 0;
- const recoveryReason = c?.sealed
- ? 'Gi · sigillata in Cassaforte'
- : duplicateCount > 0
- ? `Doppione in rosa (${samePlayerCards.length} copie)`
- : roleBackupCount > 0
- ? `Copertura stesso club/ruolo (${sameRoleCards.length} carte)`
- : 'Unica copia titolare in rosa';
+ const isSealed = Boolean(c?.sealed);
+ const isToBuy = c?.isOwned === false || c?.owned === false || String(c?.source || '').toUpperCase().includes('BUY') || String(c?.source || '').toUpperCase().includes('MARKET');
+ const prevSealing = Number(c?.initialSealingPoints ?? c?.sealedPoints ?? Math.round(sealingPoints * 0.75));
+ const recoverablePoints = isSealed ? Math.max(0, sealingPoints - prevSealing) : 0;
+ const isUnder23 = isOfficialSorareU23(c);
+ const isOlderPlayer = !isUnder23;
+ const scoresArr = Array.isArray(c?.officialScores) ? c.officialScores : [];
+ const playedScores = scoresArr.filter((sc: any) => sc && sc.score !== null && sc.score !== undefined && String(sc.scoreStatus || '').toUpperCase() !== 'DNP');
+ const recentPlaysCount = playedScores.length > 0 ? playedScores.length : (l5 > 0 ? 3 : (l10 > 0 ? 2 : 0));
+ const lowOrNoPlay = recentPlaysCount <= 1 && l5 < 35 && l10 < 35;
+ const somePlayLowScore = recentPlaysCount >= 2 && l5 < 48 && l10 < 48;
+ const qualifiesToSeal = !isSealed && isUnder23 && ((lowOrNoPlay && sealingPoints >= 5) || (somePlayLowScore && sealingPoints >= 20));
+ const rawLockDate = c?.sealedAt ?? c?.vaultedAt ?? c?.lockedAt ?? null;
+ const lockDateMs = rawLockDate ? new Date(rawLockDate).getTime() : NaN;
+ const lockedOver14Days = !Number.isNaN(lockDateMs) ? (nowMs - lockDateMs) >= fourteenDaysMs : isSealed;
+ const playsContinuously = recentPlaysCount >= 3 || (l5 >= 45 && l10 >= 45);
+ const goodOrHighScores = l5 >= 55 || l10 >= 55 || (perfAvg >= 52);
+ const isPlaying = recentPlaysCount >= 1 || l5 > 0 || l10 > 0;
+ const isGoalkeeper = String(c?.position || '').toLowerCase() === 'goalkeeper' || String(c?.position || '').toUpperCase() === 'GK';
+ const qualifiesToUnseal = isSealed && lockedOver14Days && ((isOlderPlayer && playsContinuously && goodOrHighScores) || (Boolean(c?.inSeason) && isPlaying) || (isGoalkeeper && isPlaying));
+ const statusNote = qualifiesToUnseal
+ ? (isGoalkeeper ? 'Portiere attivo · Sblocco >14gg' : c?.inSeason ? 'In-Season attivo · Sblocco >14gg' : 'Profilo maturo/alto · Sblocco >14gg')
+ : qualifiesToSeal
+ ? (lowOrNoPlay ? `Under 23 poco attivo · ${sealingPoints} pt` : `Under 23 punteggi bassi · ${sealingPoints} pt`)
+ : recoverablePoints > 0
+ ? `Recuperabili +${recoverablePoints} pt (era ${prevSealing} pt)`
+ : `${String(c?.team || '')} · ${String(c?.position || '')} · ${String(c?.rarity || '')}`;
  return {
  card: c,
  sealingPoints,
  effectiveEur,
  hasRealPrice: rawPrice > 0,
  ptsPerEur,
+ isToBuy,
+ isSealed,
  recoverablePoints,
- recoveryReason
+ qualifiesToSeal,
+ qualifiesToUnseal,
+ statusNote
  };
  });
  const bestRatioList = [...enrichedVault]
- .filter((item) => !item.card?.sealed)
+ .filter((item) => item.isToBuy)
  .sort((a, b) => b.ptsPerEur - a.ptsPerEur);
  const recoverableList = [...enrichedVault]
- .filter((item) => item.recoverablePoints > 0)
+ .filter((item) => item.isSealed && item.recoverablePoints > 0)
  .sort((a, b) => b.recoverablePoints - a.recoverablePoints);
- const activeVaultList = vaultSubTab === 'BEST_RATIO' ? bestRatioList : recoverableList;
+ const bestToSealList = [...enrichedVault]
+ .filter((item) => item.qualifiesToSeal)
+ .sort((a, b) => b.sealingPoints - a.sealingPoints);
+ const bestToUnsealList = [...enrichedVault]
+ .filter((item) => item.qualifiesToUnseal)
+ .sort((a, b) => b.card.l10Average - a.card.l10Average);
+ const baseVaultList =
+ vaultSubTab === 'BEST_RATIO' ? bestRatioList :
+ vaultSubTab === 'RECOVERABLE_POINTS' ? recoverableList :
+ vaultSubTab === 'BEST_TO_SEAL' ? bestToSealList :
+ vaultSubTab === 'BEST_TO_UNSEAL' ? bestToUnsealList :
+ enrichedVault;
+ const activeVaultList = baseVaultList.filter((item: any) => {
+ if (vaultLockFilter === 'FREE') return !item.isSealed;
+ if (vaultLockFilter === 'SEALED') return Boolean(item.isSealed);
+ return true;
+ });
  const totalRecoverable = recoverableList.reduce((acc, item) => acc + item.recoverablePoints, 0);
  return (
  <div className="space-y-5">
@@ -5825,70 +5909,108 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  <h3 className="text-lg font-black text-white uppercase tracking-wider">{translations[currentLang]?.safeTitle || 'CASSAFORTE'}</h3>
  <p className="text-xs text-zinc-400 mt-1">
  {vaultSubTab === 'BEST_RATIO'
- ? 'Carte con il miglior rendimento in punti sealing per ogni euro di valore.'
- : `Punti sealing recuperabili da carte giÃ · sigillate o doppioni/coperture in rosa (Totale: ${totalRecoverable} pt).`}
+ ? 'Carte da acquistare con il miglior rapporto punti sealing per euro di floor.'
+ : vaultSubTab === 'RECOVERABLE_POINTS'
+ ? `Carte bloccate che ora valgono piu punti sealing rispetto al blocco (Recupero totale: +${totalRecoverable} pt).`
+ : vaultSubTab === 'BEST_TO_SEAL'
+ ? 'Carte Under 23 in galleria da bloccare: poco impiego (>=5 pt) o punteggi bassi con piu impiego (>=20 pt).'
+ : vaultSubTab === 'BEST_TO_UNSEAL'
+ ? 'Carte bloccate da almeno 14 giorni da sbloccare: profilo maturo con punteggi alti, In-Season attivi o portieri attivi.'
+ : 'Tutte le carte della galleria valutate per blocco e sblocco in Cassaforte.'}
  </p>
  </div>
- <div className="flex flex-wrap gap-2">
+ <div className="flex flex-wrap items-center gap-2.5">
+ <div className="inline-flex items-center bg-[#0e0e12] border border-[#282834] rounded-xl p-1 gap-1" role="group" aria-label="Filtro stato cassaforte">
  <button
  type="button"
- onClick={() => { if (audioActive) sounds.playClick(); setVaultSubTab('BEST_RATIO'); }}
+ onClick={() => { if (audioActive) sounds.playClick(); setVaultLockFilter('FREE'); }}
+ className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${vaultLockFilter === 'FREE' ? 'bg-sky-500/25 text-sky-300 border border-sky-400/50' : 'text-zinc-400 hover:text-white border border-transparent'}`}
+ >
+ Libere
+ </button>
+ <button
+ type="button"
+ onClick={() => { if (audioActive) sounds.playClick(); setVaultLockFilter('ALL'); }}
+ className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${vaultLockFilter === 'ALL' ? 'bg-zinc-700/60 text-white border border-zinc-500/50' : 'text-zinc-400 hover:text-white border border-transparent'}`}
+ >
+ OFF
+ </button>
+ <button
+ type="button"
+ onClick={() => { if (audioActive) sounds.playClick(); setVaultLockFilter('SEALED'); }}
+ className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${vaultLockFilter === 'SEALED' ? 'bg-amber-500/25 text-amber-300 border border-amber-400/50' : 'text-zinc-400 hover:text-white border border-transparent'}`}
+ >
+ Bloccate
+ </button>
+ </div>
+ <button
+ type="button"
+ onClick={() => { if (audioActive) sounds.playClick(); setVaultSubTab((prev) => (prev === 'BEST_RATIO' ? null : 'BEST_RATIO')); }}
  className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${vaultSubTab === 'BEST_RATIO' ? 'bg-amber-500/20 text-amber-300 border-amber-400/50' : 'bg-[#0e0e12] text-zinc-400 border-[#282834] hover:text-white'}`}
  >
  Miglior rapporto punti sealing/euro
  </button>
  <button
  type="button"
- onClick={() => { if (audioActive) sounds.playClick(); setVaultSubTab('RECOVERABLE_POINTS'); }}
+ onClick={() => { if (audioActive) sounds.playClick(); setVaultSubTab((prev) => (prev === 'RECOVERABLE_POINTS' ? null : 'RECOVERABLE_POINTS')); }}
  className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${vaultSubTab === 'RECOVERABLE_POINTS' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50' : 'bg-[#0e0e12] text-zinc-400 border-[#282834] hover:text-white'}`}
  >
  Punti sealing recuperabili con la stessa carta
+ </button>
+ <button
+ type="button"
+ onClick={() => { if (audioActive) sounds.playClick(); setVaultSubTab((prev) => (prev === 'BEST_TO_SEAL' ? null : 'BEST_TO_SEAL')); }}
+ className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${vaultSubTab === 'BEST_TO_SEAL' ? 'bg-sky-500/20 text-sky-300 border-sky-400/50' : 'bg-[#0e0e12] text-zinc-400 border-[#282834] hover:text-white'}`}
+ >
+ Conviene bloccare in cassaforte
+ </button>
+ <button
+ type="button"
+ onClick={() => { if (audioActive) sounds.playClick(); setVaultSubTab((prev) => (prev === 'BEST_TO_UNSEAL' ? null : 'BEST_TO_UNSEAL')); }}
+ className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${vaultSubTab === 'BEST_TO_UNSEAL' ? 'bg-rose-500/20 text-rose-300 border-rose-400/50' : 'bg-[#0e0e12] text-zinc-400 border-[#282834] hover:text-white'}`}
+ >
+ Conviene sbloccare dopo 14 giorni
  </button>
  </div>
  </div>
  {activeVaultList.length === 0 ? (
  <div className="bg-[#16161a] border border-[#2a2a32] p-12 rounded-2xl text-center text-xs text-zinc-400">
- {vaultSubTab === 'BEST_RATIO'
- ? 'Nessuna carta Pro disponibile per il calcolo punti sealing/euro.'
- : 'Nessun punto sealing recuperabile rilevato su doppioni o carte giÃ · sigillate.'}
+ Nessuna carta corrisponde ai criteri selezionati per questa modalita.
  </div>
  ) : (
- <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
- {activeVaultList.map(({ card, sealingPoints, effectiveEur, hasRealPrice, ptsPerEur, recoverablePoints, recoveryReason }, idx) => {
- const imgSrc = card.imageUrl || card.pictureUrl || '';
- return (
- <div key={card.id || idx} className="bg-[#16161a] border border-[#2a2a32] hover:border-amber-500/40 rounded-2xl p-4 flex gap-3.5 items-center transition-all shadow-md">
- <div className="w-14 h-20 rounded-xl bg-[#0e0e12] border border-[#282834] overflow-hidden shrink-0 flex items-center justify-center">
- {imgSrc ? (
- <img src={imgSrc} alt={card.name} className="w-full h-full object-cover" loading="lazy" />
- ) : (
- <span className="text-[10px] font-black text-zinc-500 uppercase">{card.rarity || 'PRO'}</span>
- )}
+ <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">
+ {activeVaultList.map(({ card, sealingPoints, effectiveEur, hasRealPrice, ptsPerEur, recoverablePoints, statusNote }, idx) => {
+ const imgSrc = card.pictureUrl || card.imageUrl || "https://images.sorare.com/cards/default.png";
+  return (
+ <div key={card.id || idx} className="bg-[#16161a] border border-[#2a2a32] hover:border-amber-500/40 p-3 rounded-2xl overflow-visible flex flex-col items-center space-y-1.5 shadow-lg transition-all">
+ <div className="w-full max-w-[180px] aspect-[5/8] overflow-visible p-1 flex items-center justify-center relative">
+ <img
+ src={imgSrc}
+ alt={card.name}
+ loading="lazy"
+ className="w-full h-full object-contain"
+ onError={(e) => { e.currentTarget.src = "https://images.sorare.com/cards/default.png"; }}
+ />
  </div>
- <div className="min-w-0 flex-1 space-y-2">
- <div className="flex items-start justify-between gap-2">
- <div className="min-w-0">
- <div className="text-sm font-bold text-white truncate">{card.name}</div>
- <div className="text-[11px] text-zinc-400 truncate">{card.team} · {card.position} · {card.rarity}</div>
- </div>
- <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/30 text-[10px] font-black text-amber-300 shrink-0">
+ <div className="w-full space-y-1.5 pt-1 text-left">
+ <p className="text-xs font-black text-white truncate text-center">{card.name}</p>
+ <div className="flex items-center justify-between gap-1 px-0.5">
+ <span className="px-1.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/30 text-[10px] font-black text-amber-300">
  {sealingPoints} pt
  </span>
- </div>
- <div className="flex items-center justify-between text-[11px] bg-[#0e0e12] border border-[#252530] rounded-lg px-2.5 py-1.5">
- <span className="text-zinc-400">
- {vaultSubTab === 'BEST_RATIO' ? 'Rapporto:' : 'Recuperabili:'}
+ <span className="text-[10px] font-bold text-emerald-300 truncate">
+ {vaultSubTab === 'BEST_RATIO' ? (String(ptsPerEur) + " pt/€") : vaultSubTab === 'RECOVERABLE_POINTS' ? ("+" + String(recoverablePoints) + " pt") : ("L10 " + String(Number(card.l10Average || 0).toFixed(1)))}
  </span>
- <strong className="text-emerald-300">
- {vaultSubTab === 'BEST_RATIO' ? `${ptsPerEur} pt/ · ` : `+${recoverablePoints} pt`}
+ </div>
+ <div className="flex items-center justify-between text-[10px] text-zinc-300 px-0.5">
+ <span>Floor</span>
+ <strong className="text-white">
+ €{effectiveEur.toFixed(2)}{hasRealPrice ? "" : " (stima)"}
  </strong>
  </div>
- <div className="flex items-center justify-between text-[10px] text-zinc-400 pt-0.5">
- <span>
- Valore: <strong className="text-zinc-200"> · {effectiveEur.toFixed(2)}{hasRealPrice ? '' : ' (stima)'}</strong>
- </span>
- <span className="truncate max-w-[165px] text-right text-zinc-300">{recoveryReason}</span>
- </div>
+ <p className="text-[10px] text-zinc-400 truncate px-0.5">
+ {statusNote}
+ </p>
  </div>
  </div>
  );
@@ -5929,16 +6051,49 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  onClearNotifications={handleClearNotifications}
  currentLang={currentLang}
  setActiveTab={navigateToTab}
- />
- )}
+ 
+  activeLineups={syncedActiveLineups}
+  officialGameWeeks={calGameWeeks}
+/>
+      )}
  {activeTab === 'CALENDAR' && (
  <div className="space-y-6 max-w-7xl mx-auto w-full">
  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-[#16161a] border border-[#2a2a32] p-6 rounded-2xl shadow-md">
  <div>
  <h2 className="text-2xl font-bold text-white">{translations[currentLang]?.calendarTitle || 'Calendario Partite'}</h2>
+              <div className="mt-2 p-2 rounded-lg bg-amber-950/60 border border-amber-500/40 text-[11px] font-mono text-amber-200 break-all">
+              </div>
  <p className="text-xs text-zinc-400 mt-1"><>Pianificazione delle Game Week, match-up<br />e condizioni meteo.</></p>
  </div>
  <div className="flex items-center gap-2.5 overflow-x-auto pb-1 -ml-1">
+ <button
+ type="button"
+ onClick={async () => {
+ const gws = await fetchOfficialGameWeeksFromGraphQL();
+ if (Array.isArray(gws) && gws.length > 0) {
+ setCalGameWeeks(gws);
+ const activeGw = [...gws].sort((a: any, b: any) => {
+                  const fxA = Array.isArray(a?.fixtures) ? a.fixtures.length : 0;
+                  const fxB = Array.isArray(b?.fixtures) ? b.fixtures.length : 0;
+                  if (fxB !== fxA) return fxB - fxA;
+                  return (Number(b?.number) || 0) - (Number(a?.number) || 0);
+                })[0] || getCurrentGameWeek() || gws[0];
+ setSelectedCalGw(activeGw);
+ if (activeGw?.slug) {
+ const games = await fetchFixtureGamesFromGraphQL(activeGw.slug);
+ if (games.length > 0) {
+ const updated = gws.map((item: any) => item.id === activeGw.id ? { ...item, fixtures: games } : item);
+ setCalGameWeeks(updated);
+ saveLocalGameWeeks(updated);
+ setSelectedCalGw({ ...activeGw, fixtures: games });
+ }
+ }
+ }
+ }}
+ className="px-3.5 py-2.5 rounded-xl border border-[#2a2a32] bg-[#0e0e12] text-xs font-mono font-semibold text-zinc-200 hover:text-white hover:border-zinc-500 whitespace-nowrap transition-all"
+ >
+ Sync GW
+ </button>
               <button
  type="button"
  onClick={() => setSelectedCalGw({ id: 'ALL_GWS', name: 'Tutte le Game Week', fixtures: sortFixturesByDate(calGameWeeks.flatMap((g: any) => g.fixtures || [])) })}
@@ -5957,7 +6112,18 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  <button
  key={gw.id}
  type="button"
- onClick={() => setSelectedCalGw(gw)}
+ onClick={async () => {
+ setSelectedCalGw(gw);
+ if (gw?.slug && (!Array.isArray(gw.fixtures) || gw.fixtures.length === 0)) {
+ const games = await fetchFixtureGamesFromGraphQL(gw.slug);
+ if (games.length > 0) {
+ const updated = calGameWeeks.map((item: any) => item.id === gw.id ? { ...item, fixtures: games } : item);
+ setCalGameWeeks(updated);
+ saveLocalGameWeeks(updated);
+ setSelectedCalGw({ ...gw, fixtures: games });
+ }
+ }
+ }}
  className={`px-4 py-2.5 rounded-xl border text-sm leading-snug font-semibold whitespace-nowrap transition-all ${
                   isSelected
  ? 'bg-emerald-500/15 border-emerald-400 text-emerald-300'
@@ -6132,14 +6298,4 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  );
 }
 
-
-
-
-
-
-
-
-
-
-
-
+export default App;

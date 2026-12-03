@@ -22,6 +22,45 @@ const openSorareCardsDb = (): Promise<IDBDatabase | null> => {
  });
 };
 
+const isFootballOnlyCard = (card: any): boolean => {
+  const nonFootball = /\b(nba|basketball|basket|wnba|mlb|baseball|nfl|american[\s_-]*football|nhl|hockey|point\s*guard|shooting\s*guard|small\s*forward|power\s*forward|center)\b|\/nba\/|nba-card|basketball-card/i;
+  const nbaPos = new Set(['pg', 'sg', 'sf', 'pf', 'c', 'point guard', 'shooting guard', 'small forward', 'power forward', 'center']);
+  const pos = String(card?.position || card?.player?.position || '').trim().toLowerCase();
+  const sportField = String(card?.sport || card?.player?.sport || card?.league?.sport || '').trim().toLowerCase();
+  const text = [sportField, card?.competition, card?.league, card?.so5League?.displayName, card?.team, card?.club, card?.player?.club?.name, card?.player?.activeClub?.name, card?.slug, card?.pictureUrl, card?.imageUrl].filter(Boolean).join(' ').toLowerCase();
+  if (nonFootball.test(text) || nonFootball.test(pos) || nbaPos.has(pos)) return false;
+  if (sportField && !/football|soccer|calcio/.test(sportField)) return false;
+  return true;
+};
+const isBasketballOrOtherSportCard = (c: any): boolean => {
+  if (!c) return true;
+  const pos = String(c?.position || c?.player?.position || '').trim().toLowerCase();
+  const nbaPos = new Set(['pg', 'sg', 'sf', 'pf', 'c', 'point guard', 'shooting guard', 'small forward', 'power forward', 'center']);
+  if (nbaPos.has(pos)) return true;
+  const sportVal = String(c?.sport || c?.player?.sport || c?.league?.sport || '').trim().toLowerCase();
+  if (sportVal && !/football|soccer|calcio/.test(sportVal)) return true;
+  const blob = [
+    sportVal,
+    c?.competition,
+    c?.league,
+    c?.so5League?.displayName,
+    c?.team,
+    c?.club,
+    c?.player?.club?.name,
+    c?.player?.activeClub?.name,
+    c?.slug,
+    c?.pictureUrl,
+    c?.imageUrl
+  ].filter(Boolean).join(' ').toLowerCase();
+  if (/\b(nba|basketball|basket|wnba|mlb|baseball|nfl|american[\s_-]*football|nhl|hockey|point\s*guard|shooting\s*guard|small\s*forward|power\s*forward|center)\b|\/nba\/|nba-card|basketball-card/i.test(blob)) return true;
+  return false;
+};
+
+const enforceFootballOnlyCards = <T = any>(items: T[] | null | undefined): T[] => {
+  if (!Array.isArray(items)) return [];
+  return items.filter((item) => !isBasketballOrOtherSportCard(item));
+};
+
 const loadPersistedCards = async (): Promise<SorareCard[]> => {
  try {
  const db = await openSorareCardsDb();
@@ -31,7 +70,7 @@ const loadPersistedCards = async (): Promise<SorareCard[]> => {
  const tx = db.transaction(SORARE_STORE_NAME, 'readonly');
  const store = tx.objectStore(SORARE_STORE_NAME);
  const getReq = store.get(SORARE_CARDS_KEY);
- getReq.onsuccess = () => resolve(Array.isArray(getReq.result) ? getReq.result : null);
+  getReq.onsuccess = () => resolve(Array.isArray(getReq.result) ? getReq.result.filter(isFootballOnlyCard) : null);
  getReq.onerror = () => resolve(null);
  } catch {
  resolve(null);
@@ -54,7 +93,8 @@ const loadPersistedCards = async (): Promise<SorareCard[]> => {
 
 let saveQueue: Promise<void> = Promise.resolve();
 
-const savePersistedCards = (nextCards: SorareCard[]): Promise<void> => {
+const savePersistedCards = (rawNextCards: SorareCard[]): Promise<void> => {
+  const nextCards = enforceFootballOnlyCards(rawNextCards);
  saveQueue = saveQueue.then(async () => {
  let resolvedCards = nextCards;
  try {
@@ -67,9 +107,7 @@ const savePersistedCards = (nextCards: SorareCard[]): Promise<void> => {
  const existingReq = store.get(SORARE_CARDS_KEY);
  let candidate = nextCards;
  existingReq.onsuccess = () => {
- const prevArr = Array.isArray(existingReq.result) ? existingReq.result : [];
- const isSyncActive = (() => { try { return localStorage.getItem('sorare_sync_in_progress') === '1'; } catch { return false; } })();
- candidate = (isSyncActive || nextCards.length === 0 || nextCards.length >= prevArr.length) ? nextCards : prevArr;
+  candidate = nextCards;
  store.put(candidate, SORARE_CARDS_KEY);
  };
  existingReq.onerror = () => {
@@ -1785,94 +1823,257 @@ const SetModule: React.FC<{
  const [positionFilter, setPositionFilter] = useState<string>('ALL');
  const [searchQuery, setSearchQuery] = useState<string>('');
 
- const setPoolCards = useMemo(() => {
- const proRarities = new Set(['LIMITED', 'RARE', 'SUPER_RARE', 'UNIQUE']);
- const getCardBlob = (card: any) => {
- let playerDump = '';
- try { if (card?.player) playerDump = JSON.stringify(card.player); } catch { playerDump = ''; }
- return [
- card?.sport, card?.player?.sport, card?.league?.sport, card?.competition,
- card?.league, card?.so5League?.displayName, card?.team, card?.club,
- card?.player?.club?.name, card?.cardSubtitle, card?.opponent, card?.slug,
- card?.pictureUrl, card?.imageUrl, card?.name, playerDump
- ].filter(Boolean).join(' ').toLowerCase();
- };
- const isFootballCard = (card: any) => {
- const text = getCardBlob(card);
- const pos = String(card?.position || card?.player?.position || '').toLowerCase();
- return /football|soccer|calcio/.test(text) || ['goalkeeper', 'defender', 'midfielder', 'gk', 'def', 'mid'].includes(pos);
- };
- const isNbaCard = (card: any) => {
- const text = getCardBlob(card);
- const rawPos = String(card?.position || card?.player?.position || '').trim().toLowerCase();
- if (/\b(nba|basketball|basket|wnba)\b/.test(text)) return true;
- if (/\/nba\/|nba-card|basketball-card/.test(text)) return true;
- if (['pg', 'sg', 'sf', 'pf', 'point guard', 'shooting guard', 'small forward', 'power forward'].includes(rawPos)) return true;
- if (rawPos === 'forward' && !/football|soccer|calcio/.test(text)) return true;
- return false;
- };
- const filtered = (cards || []).filter((card: any) => {
- const r = String(card?.rarity || card?.scarcity || card?.edition || '').trim().toUpperCase();
- if (proRarities.has(r)) return false;
- if (isNbaCard(card)) return false;
- return true;
- });
- return [...filtered].sort((a: any, b: any) => Number(isFootballCard(b)) - Number(isFootballCard(a)));
- }, [cards]);
+  const [setSubTab, setSetSubTab] = useState<'GALLERIA' | 'RICICLA'>('GALLERIA');
+  const [sortMenuOpen, setSortMenuOpen] = useState<boolean>(false);
+  const [setSortBy, setSetSortBy] = useState<'NOVITA' | 'LEVEL_HIGH' | 'LEVEL_LOW' | 'SPECIAL_EDITIONS' | 'L10_DESC' | 'PLAYER_NAME'>('NOVITA');
+  const setPoolCards = useMemo(() => {
+    const proRarities = new Set(['LIMITED', 'RARE', 'SUPER_RARE', 'UNIQUE']);
+    const nbaPositions = new Set(['pg', 'sg', 'sf', 'pf', 'c', 'point guard', 'shooting guard', 'small forward', 'power forward', 'center']);
+    const footballPositions = new Set(['goalkeeper', 'defender', 'midfielder', 'forward', 'gk', 'def', 'mid', 'fwd']);
+    const isNbaOrOtherSport = (card: any) => {
+      const sportText = [
+        card?.sport,
+        card?.player?.sport,
+        card?.league?.sport,
+        card?.competition,
+        card?.league,
+        card?.so5League?.displayName,
+        card?.team,
+        card?.club,
+        card?.player?.club?.name,
+        card?.player?.activeClub?.name,
+        card?.slug,
+        card?.pictureUrl,
+        card?.imageUrl
+      ].filter(Boolean).join(' ').toLowerCase();
+      const rawPos = String(card?.position || card?.player?.position || '').trim().toLowerCase();
+      if (/\b(nba|basketball|basket|wnba|mlb|baseball|nfl|american[\s_-]*football|nhl|hockey|point\s*guard|shooting\s*guard|small\s*forward|power\s*forward|center)\b/.test(sportText) || /\/nba\/|nba-card|basketball-card/.test(sportText)) return true;
+      if (nbaPositions.has(rawPos)) return true;
+      return false;
+    };
+    const isStrictFootballCard = (card: any) => {
+      if (isNbaOrOtherSport(card)) return false;
+      const sportText = [
+        card?.sport,
+        card?.player?.sport,
+        card?.league?.sport,
+        card?.competition,
+        card?.league,
+        card?.so5League?.displayName,
+        card?.team,
+        card?.club,
+        card?.player?.club?.name,
+        card?.player?.activeClub?.name,
+        card?.slug,
+        card?.pictureUrl,
+        card?.imageUrl
+      ].filter(Boolean).join(' ').toLowerCase();
+      const pos = String(card?.position || card?.player?.position || '').trim().toLowerCase();
+      if (/football|soccer|calcio/.test(sportText)) return true;
+      return footballPositions.has(pos) && sportText.trim().length > 0;
+    };
+    return (cards || []).filter((card: any) => {
+      const r = String(card?.rarity || card?.rarityTyped || card?.scarcity || card?.edition || '').trim().toUpperCase();
+      if (proRarities.has(r)) return false;
+      return isStrictFootballCard(card);
+    });
+  }, [cards]);
 
  const filteredSetCards = useMemo(() => {
- const q = searchQuery.trim().toLowerCase();
- return setPoolCards.filter((card) => {
- if (positionFilter !== 'ALL' && String(card.position || '') !== positionFilter) return false;
- if (q) {
- const hay = `${card.name || ''} ${card.team || ''} ${card.position || ''} ${card.serialNumber ?? ''}`.toLowerCase();
- if (!hay.includes(q)) return false;
- }
- return true;
- });
- }, [setPoolCards, positionFilter, searchQuery]);
+  const q = searchQuery.trim().toLowerCase();
+  const list = setPoolCards.filter((card) => {
+    if (positionFilter !== 'ALL' && String(card.position || '') !== positionFilter) return false;
+    if (q) {
+      const hay = `${card.name || ''} ${card.team || ''} ${card.position || ''} ${card.serialNumber ?? ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const getAvg = (c: any) => {
+    const val = Number(c?.l10Average ?? c?.averageScore ?? c?.l5Average ?? 0);
+    return Number.isFinite(val) ? val : 0;
+  };
+  const getName = (c: any) => String(c?.name || c?.player?.displayName || '').trim();
+  const isSpecial = (c: any) => {
+    if (Boolean(c?.specialEdition || c?.isSpecialEdition)) return true;
+    const standardTokens = /^(common|classic|in-season|in season|standard|limited|rare|super_rare|super rare|unique)$/i;
+    const candidateStrings = [
+      c?.cardSubtitle,
+      c?.edition,
+      c?.scarcity,
+      c?.rarityTyped,
+      c?.rarity,
+      c?.name,
+      c?.slug,
+      c?.season?.name
+    ].map((v) => String(v || '').trim()).filter(Boolean);
+
+    if (candidateStrings.some((val) => !standardTokens.test(val) && /(special|edition|\bed\b|celebration|most[\s_-]*wanted|divination|wntr|winter|all[\s_-]*star|legend|rookie|promo|event|set[\s_-]*card|exclusive)/i.test(val))) {
+      return true;
+    }
+    const sub = String(c?.cardSubtitle || '').trim();
+    if (sub && !standardTokens.test(sub)) return true;
+    const ed = String(c?.edition || c?.scarcity || '').trim().toLowerCase();
+    return Boolean(ed && !['common', 'limited', 'rare', 'super_rare', 'super rare', 'unique', 'classic', 'in-season', 'in season', 'set'].includes(ed));
+  };
+
+  if (setSortBy === 'SPECIAL_EDITIONS') {
+    return [...list].sort((a, b) => {
+      const diff = Number(isSpecial(b)) - Number(isSpecial(a));
+      return diff !== 0 ? diff : getName(a).localeCompare(getName(b), 'it', { sensitivity: 'base' });
+    });
+  }
+  if (setSortBy === 'L10_DESC') {
+    return [...list].sort((a, b) => {
+      const diff = getAvg(b) - getAvg(a);
+      return diff !== 0 ? diff : getName(a).localeCompare(getName(b), 'it', { sensitivity: 'base' });
+    });
+  }
+  if (setSortBy === 'PLAYER_NAME') {
+    return [...list].sort((a, b) => getName(a).localeCompare(getName(b), 'it', { sensitivity: 'base' }));
+  }
+  return list;
+}, [setPoolCards, positionFilter, searchQuery, setSortBy]);
 
  return (
  <div className="space-y-6 w-full">
- <div className="bg-[#16161a] border border-[#2a2a32] p-6 sm:p-8 rounded-2xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 text-white shadow-md">
- <div className="flex items-center space-x-4">
- <div className="w-14 h-14 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-xl shrink-0">
- <span className="text-xs bg-white text-black px-2 py-0.5 rounded font-black leading-tight">SET</span>
- </div>
- <div>
- <h2 className="text-2xl font-bold">Set</h2>
- <p className="text-xs text-zinc-400 mt-0.5">
- {`Carte Set dell'account: ${filteredSetCards.length} mostrate su ${setPoolCards.length} (${cards.length} carte totali in galleria).`}
- </p>
- </div>
- </div>
+ <div className="bg-[#16161a] border border-[#2a2a32] px-6 py-5 rounded-2xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 text-white shadow-md">
+  <div>
+    <h2 className="text-2xl font-black tracking-tight text-white">Set - Carte Collezione</h2>
+    <p className="text-xs text-zinc-400 mt-1">
+      {setSubTab === 'GALLERIA'
+        ? `Collezione completa delle carte Set (${filteredSetCards.length} mostrate su ${setPoolCards.length} · ${cards.length} totali).`
+        : `Modalità Ricicla · Tutte le carte del set disponibili (${filteredSetCards.length} su ${setPoolCards.length}).`}
+    </p>
+  </div>
 
- <div className="px-4 py-2 rounded-xl bg-[#0e0e12] border border-[#282834] text-xs font-black uppercase tracking-wider text-zinc-200 self-start sm:self-auto">
- Set ({setPoolCards.length})
- </div>
- </div>
+  <div className="px-4 py-2 rounded-xl bg-[#202026] border border-amber-500/40 text-xs font-extrabold text-amber-400 self-start sm:self-auto whitespace-nowrap">
+    Totale Carte Set: {filteredSetCards.length} / {setPoolCards.length}
+  </div>
+</div>
 
+<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+  <div className="flex flex-wrap items-center gap-2.5">
+    <button
+      type="button"
+      onClick={() => { if (audioActive) sounds.playClick(); setSetSubTab('GALLERIA'); }}
+      className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+        setSubTab === 'GALLERIA'
+          ? 'bg-[#f59e0b] text-zinc-950 shadow-sm'
+          : 'bg-[#16161a] text-zinc-300 border border-[#2a2a32] hover:border-zinc-500 hover:text-white'
+      }`}
+    >
+      GALLERIA
+    </button>
+    <button
+      type="button"
+      onClick={() => { if (audioActive) sounds.playClick(); setSetSubTab('RICICLA'); }}
+      className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+        setSubTab === 'RICICLA'
+          ? 'bg-[#f59e0b] text-zinc-950 shadow-sm'
+          : 'bg-[#16161a] text-zinc-300 border border-[#2a2a32] hover:border-zinc-500 hover:text-white'
+      }`}
+    >
+      RICICLA
+    </button>
+  </div>
 
- <div className="bg-[#16161a] border border-[#2a2a32] p-4 rounded-2xl flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
- <input
- type="text"
- value={searchQuery}
- onChange={(e) => setSearchQuery(e.target.value)}
- placeholder="Cerca giocatore, club o seriale nel set..."
- className="flex-1 bg-[#0e0e12] border border-[#282834] focus:border-indigo-500 rounded-xl px-4 py-2.5 text-xs text-white placeholder-zinc-500 outline-none"
- />
- <select
- value={positionFilter}
- onChange={(e) => { if (audioActive) sounds.playClick(); setPositionFilter(e.target.value); }}
- className="bg-[#0e0e12] border border-[#282834] focus:border-indigo-500 rounded-xl px-3.5 py-2.5 text-xs font-bold text-zinc-200 outline-none cursor-pointer"
- >
- <option value="ALL">Tutte le posizioni</option>
- <option value="Goalkeeper">Goalkeeper</option>
- <option value="Defender">Defender</option>
- <option value="Midfielder">Midfielder</option>
- <option value="Forward">Forward</option>
- </select>
- </div>
+  <div className="relative self-start sm:self-auto">
+  <button
+    type="button"
+    onClick={() => { if (audioActive) sounds.playClick(); setSortMenuOpen((prev) => !prev); }}
+    className="inline-flex items-center gap-2.5 bg-[#1b1c24] hover:bg-[#23242f] border border-[#2f303d] text-white text-xs font-bold px-4 py-2 rounded-lg shadow-sm cursor-pointer transition-colors"
+  >
+    <span>
+      {setSortBy === 'NOVITA' && 'Novità'}
+      {setSortBy === 'LEVEL_HIGH' && 'Livello più alto'}
+      {setSortBy === 'LEVEL_LOW' && 'Livello più basso'}
+      {setSortBy === 'SPECIAL_EDITIONS' && 'Edizioni Speciali'}
+      {setSortBy === 'L10_DESC' && 'Punteggio medio massimo'}
+      {setSortBy === 'PLAYER_NAME' && 'Nome del giocatore'}
+    </span>
+    <span className="text-[10px] text-zinc-300 leading-none">{sortMenuOpen ? '∧' : '∨'}</span>
+  </button>
+
+  {sortMenuOpen && (
+    <div className="absolute right-0 mt-2 w-64 rounded-xl bg-[#181922] border border-[#2c2d3a] shadow-2xl py-2 z-40">
+      {[
+        { id: 'NOVITA', label: 'Novità' },
+        { id: 'LEVEL_HIGH', label: 'Livello più alto' },
+        { id: 'LEVEL_LOW', label: 'Livello più basso' },
+        { id: 'SPECIAL_EDITIONS', label: 'Edizioni Speciali' },
+        { id: 'L10_DESC', label: 'Punteggio medio massimo' },
+        { id: 'PLAYER_NAME', label: 'Nome del giocatore' },
+      ].map((opt) => {
+        const selected = setSortBy === opt.id;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => {
+              if (audioActive) sounds.playClick();
+              setSetSortBy(opt.id as any);
+              setSortMenuOpen(false);
+            }}
+            className={`w-full px-4 py-2.5 flex items-center justify-between text-left text-xs transition-colors cursor-pointer ${
+              selected
+                ? 'bg-[#2a2744] text-white font-semibold'
+                : 'text-zinc-200 hover:bg-[#22232f]'
+            }`}
+          >
+            <span>{opt.label}</span>
+            <span
+              className={`w-4 h-4 rounded-full flex items-center justify-center border ${
+                selected ? 'border-indigo-400' : 'border-zinc-500'
+              }`}
+            >
+              {selected && <span className="w-2 h-2 rounded-full bg-indigo-400" />}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  )}
+</div>
+</div>
+
+<div className="bg-[#16161a] border border-[#2a2a32] p-4 rounded-2xl space-y-3">
+  <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+    <input
+      type="text"
+      value={searchQuery}
+      onChange={(e) => setSearchQuery(e.target.value)}
+      placeholder="Filtra per giocatore o squadra..."
+      className="flex-1 bg-[#0e0e12] border border-[#282834] focus:border-zinc-500 rounded-xl px-4 py-2.5 text-xs text-white placeholder-zinc-500 outline-none"
+    />
+    <div className="flex flex-wrap items-center gap-2">
+      <select
+        value={positionFilter}
+        onChange={(e) => { if (audioActive) sounds.playClick(); setPositionFilter(e.target.value); }}
+        className="bg-[#0e0e12] border border-[#282834] focus:border-zinc-500 rounded-xl px-3.5 py-2.5 text-xs font-black uppercase tracking-wider text-zinc-200 outline-none cursor-pointer"
+      >
+        <option value="ALL">TUTTE LE POSIZIONI</option>
+        <option value="Goalkeeper">PORTIERE</option>
+        <option value="Defender">DIFENSORE</option>
+        <option value="Midfielder">CENTROCAMPISTA</option>
+        <option value="Forward">ATTACCANTE</option>
+      </select>
+      <button
+        type="button"
+        onClick={() => {
+          if (audioActive) sounds.playClick();
+          setSearchQuery('');
+          setPositionFilter('ALL');
+          setSetSortBy('NOVITA');
+        }}
+        className="px-4 py-2.5 rounded-xl bg-[#0e0e12] hover:bg-[#1c1c24] border border-[#282834] text-[11px] font-black uppercase tracking-wider text-zinc-300 cursor-pointer"
+      >
+        RESET PARAMETRI
+      </button>
+    </div>
+  </div>
+</div>
 
  {filteredSetCards.length === 0 ? (
  <div className="bg-[#16161a] border border-[#2a2a32] p-14 rounded-2xl flex flex-col items-center justify-center text-center shadow-md space-y-2.5">
@@ -1947,9 +2148,6 @@ const SetModule: React.FC<{
  <span className="text-[10px] text-zinc-500 truncate">{card.position}</span>
  )}
  </div>
- <p className="text-[10px] text-zinc-400 truncate px-0.5">
- {card.cardSubtitle || (card.inSeason ? 'In-Season' : 'Galleria')}
- </p>
  </div>
  </div>
  );
@@ -2918,6 +3116,50 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  return indexed.map((item) => item.card);
  })();
 
+ const fetchedSaleFloorSlugsRef = useRef<Set<string>>(new Set());
+ const [saleFloorMap, setSaleFloorMap] = useState<Record<string, number>>({});
+ useEffect(() => {
+ if (!Array.isArray(visibleSaleCards) || visibleSaleCards.length === 0) return;
+ const missingSlugs = Array.from(
+ new Set(
+ visibleSaleCards
+ .filter((c: any) => {
+ const slug = String(c?.slug || c?.cardSlug || c?.player?.slug || '').trim();
+ if (slug && Number(saleFloorMap[slug]) > 0) return false;
+ const hasVal = [
+ c?.floorPriceEur,
+ c?.marketValueEur,
+ c?.currentValueEur,
+ c?.valueEur,
+ c?.priceEur,
+ c?.lastPriceEur,
+ c?.askingPrice,
+ ].some((v) => Number.isFinite(Number(v)) && Number(v) > 0);
+ return !hasVal;
+ })
+ .map((c: any) => String(c?.slug || c?.cardSlug || c?.player?.slug || '').trim())
+ .filter((slug: string) => Boolean(slug) && !fetchedSaleFloorSlugsRef.current.has(slug))
+ )
+ );
+ if (missingSlugs.length === 0) return;
+ missingSlugs.forEach((slug) => fetchedSaleFloorSlugsRef.current.add(slug));
+ fetchOfficialFloorPricesBySlugs(missingSlugs, false)
+ .then((floorMap) => {
+ if (!floorMap || typeof floorMap !== 'object') return;
+ const nextEntries: Record<string, number> = {};
+ for (const [k, v] of Object.entries(floorMap as Record<string, any>)) {
+ const num = Number(typeof v === 'object' && v !== null ? (v.floorPriceEur ?? v.priceEur ?? v.eur ?? v.amount ?? v) : v);
+ if (Number.isFinite(num) && num > 0) nextEntries[String(k).trim()] = num;
+ }
+ if (Object.keys(nextEntries).length > 0) {
+ setSaleFloorMap((prev) => ({ ...prev, ...nextEntries }));
+ }
+ })
+ .catch(() => {
+ missingSlugs.forEach((slug) => fetchedSaleFloorSlugsRef.current.delete(slug));
+ });
+ }, [visibleSaleCards, saleFloorMap]);
+
  const toggleSelectCard = (id: string) => {
  setSelectedCardIds((prev) =>
  prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
@@ -3264,7 +3506,40 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  <p className="text-xs text-zinc-400 truncate">{card.team}</p>
  <div className="flex items-center justify-between text-xs mt-1.5 pt-1 border-t border-[#2a2a32]">
  <span className="text-amber-400 font-bold">L10: {card.l10Average ?? 0}</span>
- <span className="text-emerald-400 font-bold">{t('priceLabel')}: · {card.lastPriceEur || card.askingPrice || card.priceEur || card.floorPriceEur || '--'}</span>
+ {(() => {
+ const rawCurrent =
+ card?.floorPriceEur ??
+ card?.marketValueEur ??
+ card?.currentValueEur ??
+ card?.valueEur ??
+ card?.priceEur ??
+ card?.lastPriceEur ??
+ card?.askingPrice;
+ const rawBought =
+ card?.buyPriceEur ??
+ card?.buyPrice ??
+ card?.purchasePriceEur ??
+ card?.purchasePrice ??
+ card?.boughtPriceEur ??
+ card?.costEur;
+ const currentNum = Number(rawCurrent);
+ const boughtNum = Number(rawBought);
+ const hasCurrent = Number.isFinite(currentNum) && currentNum > 0;
+ const hasBought = Number.isFinite(boughtNum) && boughtNum > 0;
+ const displayVal = hasCurrent ? currentNum : (hasBought ? boughtNum : null);
+ const delta = hasCurrent && hasBought ? currentNum - boughtNum : null;
+ const fmt = (n: number) => `${n.toFixed(2).replace('.', ',')}`;
+ return (
+ <span className="text-emerald-400 font-bold text-right">
+ {t('priceLabel')}: {displayVal !== null ? `${fmt(displayVal)} €` : '--'}
+ {delta !== null && (
+ <span className={`ml-1 text-[11px] font-semibold ${delta >= 0 ? 'text-emerald-300' : 'text-rose-400'}`}>
+ ({delta >= 0 ? '+' : '-'}{fmt(Math.abs(delta))} €)
+ </span>
+ )}
+ </span>
+ );
+ })()}
  </div>
  </div>
  </div>
@@ -4136,7 +4411,7 @@ function App() {
 
  const [cards, setCards] = useState<SorareCard[]>(() => {
  const saved = localStorage.getItem('sorare_cards');
- return saved ? JSON.parse(saved) : [];
+  return saved ? JSON.parse(saved).filter(isFootballOnlyCard) : [];
  });
 
  const [missions, setMissions] = useState<DailyMission[]>([
@@ -4506,7 +4781,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  const response = await fetch(`${API_BASE_URL}/api/user-cards`, {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
- body: JSON.stringify({ token: accessToken, after: cursor, first: 100 })
+ body: JSON.stringify({ token: accessToken, after: cursor, first: 100, refresh: !silent })
  });
 
  const data: any = await response.json();
@@ -4541,7 +4816,35 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
       return bestGw || accumulatedGameWeeks.find((g: any) => g?.status === 'OPEN') || accumulatedGameWeeks[0] || prevSel;
  });
  }
- const newCards: SorareCard[] = (data.cards || []).map((c: any) => ({
+   const nonFootballSportPattern = /\b(nba|basketball|basket|wnba|mlb|baseball|nfl|american[\s_-]*football|nhl|hockey|point\s*guard|shooting\s*guard|small\s*forward|power\s*forward|center)\b|\/nba\/|nba-card|basketball-card/i;
+   const nbaPosSet = new Set(['pg', 'sg', 'sf', 'pf', 'c', 'point guard', 'shooting guard', 'small forward', 'power forward', 'center']);
+   const footballPosSet = new Set(['goalkeeper', 'defender', 'midfielder', 'forward', 'gk', 'def', 'mid', 'fwd']);
+   const isAllowedFootballRawCard = (raw: any) => {
+     const rawPlayerPos = String(raw?.player?.position || '').trim().toLowerCase();
+     const rawPos = String(raw?.position || '').trim().toLowerCase();
+     const sportField = String(raw?.sport || raw?.player?.sport || raw?.league?.sport || '').trim().toLowerCase();
+     const combinedText = [
+       sportField,
+       raw?.competition,
+       raw?.league,
+       raw?.so5League?.displayName,
+       raw?.team,
+       raw?.club,
+       raw?.player?.club?.name,
+       raw?.player?.activeClub?.name,
+       raw?.player?.activeClub?.domesticLeague?.slug,
+       raw?.player?.activeClub?.domesticLeague?.name,
+       raw?.slug,
+       raw?.pictureUrl,
+       raw?.imageUrl
+     ].filter(Boolean).join(' ').toLowerCase();
+     if (nonFootballSportPattern.test(combinedText) || nonFootballSportPattern.test(rawPlayerPos) || nonFootballSportPattern.test(rawPos) || nbaPosSet.has(rawPlayerPos) || nbaPosSet.has(rawPos)) return false;
+     if (sportField && !/football|soccer|calcio/.test(sportField)) return false;
+     if (/football|soccer|calcio/.test(combinedText)) return true;
+     if (footballPosSet.has(rawPlayerPos) && combinedText.trim().length > 0) return true;
+     return false;
+   };
+ const newCards: SorareCard[] = (data.cards || []).filter(isAllowedFootballRawCard).map((c: any) => ({
  id: c.id,
  name: c.name || c.player?.displayName || c.slug || 'Giocatore',
  position: c.position || 'Forward',
@@ -5094,8 +5397,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  {translations[currentLang]?.totalProCards || 'Totale Carte Pro'}: {sortedProCards.length} / {proCards.length}
  </div>
  </div>
-
- <div className="flex flex-col gap-4 border-b border-[#2a2a32] pb-4">
+<div className="flex flex-col gap-4 border-b border-[#2a2a32] pb-4">
  <div className="flex justify-between items-center flex-wrap gap-4">
  <div className="flex space-x-2">
  <button
@@ -5106,7 +5408,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  : 'bg-[#16161a] text-zinc-400 border border-[#2a2a32] hover:text-white'
  }`}
  >
- {translations[currentLang]?.galleryTab || 'Galleria'}
+ {translations[currentLang]?.galleryTab || 'Classic'}
  </button>
  <button
  onClick={() => setMyClubSubTab('ALLENAMENTO')}
@@ -5432,9 +5734,22 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  </span>
  )}
  </div>
- <p className="text-[10px] text-zinc-400 truncate px-0.5">
- {card.cardSubtitle || (card.inSeason ? 'In-Season' : 'Galleria')}
- </p>
+ {(() => {
+  const rawLabel = String(card.cardSubtitle || (card.inSeason ? 'In-Season' : 'Classic'));
+  const label = /^galleria$/i.test(rawLabel.trim()) ? 'Classic' : rawLabel;
+  const isSeason = /in-season|in season/i.test(label);
+  return (
+    <span
+      className={`inline-flex items-center mt-0.5 px-2 py-0.5 rounded text-xs font-semibold tracking-wide leading-tight ${
+        isSeason
+          ? 'bg-blue-600 text-white border border-blue-500 shadow-sm'
+          : 'bg-yellow-400 text-zinc-950 border border-yellow-300 shadow-sm'
+      }`}
+    >
+      {label}
+    </span>
+  );
+})()}
  </div>
  </div>
  ))}
@@ -6058,3 +6373,13 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
 }
 
 export default App;
+
+
+
+
+
+
+
+
+
+

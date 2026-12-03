@@ -668,6 +668,266 @@ app.post('/api/floor-prices', async (req, res) => {
 // CALLBACK OAUTH SORARE (SCAMBIO CODE -> ACCESS TOKEN)
 // -------------------------------------------------------------
 
+// -------------------------------------------------------------
+// STORICO ACQUISIZIONI CARTE (ASTE, ACQUISTI DIRETTI, SCAMBI)
+// -------------------------------------------------------------
+
+const ACQUISITION_BATCH_SIZE = 10;
+const ACQUISITION_CACHE_TTL_MS = 10 * 60 * 1000;
+
+const CARDS_ACQUISITION_QUERY = `
+  query CardsAcquisitionBySlugs($slugs: [String!]!) {
+    anyCards(slugs: $slugs) {
+      slug
+      ... on Card {
+        name
+        ownershipHistory {
+          from
+          transferType
+          amounts {
+            eurCents
+            usdCents
+            gbpCents
+          }
+          user {
+            id
+            slug
+          }
+          deal {
+            __typename
+            ... on TokenAuction {
+              id
+            }
+            ... on TokenPrimaryOffer {
+              id
+            }
+            ... on TokenOffer {
+              id
+              acceptedAt
+              dealStatus
+              senderSide {
+                amounts {
+                  eurCents
+                  usdCents
+                }
+                anyCards {
+                  ... on Card {
+                    slug
+                    name
+                  }
+                }
+              }
+              receiverSide {
+                amounts {
+                  eurCents
+                  usdCents
+                }
+                anyCards {
+                  ... on Card {
+                    slug
+                    name
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
+function centsToEur(v) {
+  const n = typeof v === 'number' ? v : Number(v);
+  return Number.isFinite(n) && n > 0 ? Number((n / 100).toFixed(2)) : null;
+}
+
+function classifyTransferEntry(entry, targetUserSlug = '') {
+  const transferType = String(entry?.transferType || '').toUpperCase();
+  const deal = entry?.deal || null;
+  const dealType = String(deal?.__typename || '');
+  const buyerSlug = String(entry?.user?.slug || '').toLowerCase();
+  const normalizedUserSlug = String(targetUserSlug || '').trim().toLowerCase();
+
+  const directEur = centsToEur(entry?.amounts?.eurCents);
+  const directUsd = centsToEur(entry?.amounts?.usdCents);
+
+  const isTrade =
+    dealType === 'TokenOffer' ||
+    transferType.includes('TRADE') ||
+    transferType.includes('DIRECT_OFFER');
+
+  const isAuction =
+    !isTrade &&
+    (dealType === 'TokenAuction' ||
+      transferType.includes('AUCTION'));
+
+  const isDirectPurchase =
+    !isTrade &&
+    !isAuction &&
+    (dealType === 'TokenPrimaryOffer' ||
+      transferType.includes('INSTANT_BUY') ||
+      transferType.includes('SINGLE_SALE') ||
+      transferType.includes('BUY_OFFER') ||
+      transferType.includes('PURCHASE'));
+
+  let kind = 'other';
+  if (isTrade) kind = 'trade';
+  else if (isAuction) kind = 'auction';
+  else if (isDirectPurchase) kind = 'direct_purchase';
+
+  const senderCards = Array.isArray(deal?.senderSide?.anyCards)
+    ? deal.senderSide.anyCards.map((c) => c?.slug).filter(Boolean)
+    : [];
+  const receiverCards = Array.isArray(deal?.receiverSide?.anyCards)
+    ? deal.receiverSide.anyCards.map((c) => c?.slug).filter(Boolean)
+    : [];
+
+  const senderEur = centsToEur(deal?.senderSide?.amounts?.eurCents);
+  const receiverEur = centsToEur(deal?.receiverSide?.amounts?.eurCents);
+
+  const costEur =
+    directEur ??
+    (kind === 'trade' ? (senderEur ?? receiverEur) : null);
+
+  return {
+    kind,
+    transferType: transferType || 'UNKNOWN',
+    dealType: dealType || null,
+    from: entry?.from || null,
+    toUserSlug: entry?.user?.slug || null,
+    isAcquiredByUser: normalizedUserSlug ? buyerSlug === normalizedUserSlug : null,
+    costEur,
+    costUsd: directUsd,
+    acceptedAt: deal?.acceptedAt || null,
+    dealStatus: deal?.dealStatus || null,
+    trade: isTrade
+      ? {
+          dealId: deal?.id || null,
+          senderCards,
+          receiverCards,
+          senderEur,
+          receiverEur
+        }
+      : null
+  };
+}
+
+async function fetchAcquisitionBatch(slugBatch, token, userSlug) {
+  const sortedKey = [...slugBatch].sort().join(',');
+  const scope = token ? getUserScope(token) : 'public';
+  const cacheKey = `acq:${scope}:${sortedKey}`;
+
+  const cached = responseCache.get(cacheKey);
+  if (cached) return cached;
+
+  if (inFlightRequests.has(cacheKey)) {
+    return inFlightRequests.get(cacheKey);
+  }
+
+  const promise = (async () => {
+    try {
+      const headers = {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      };
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      } else if (process.env.SORARE_AUTHORIZATION) {
+        headers['Authorization'] = String(process.env.SORARE_AUTHORIZATION).trim();
+      }
+      const apiKey = process.env.SORARE_API_KEY || '';
+      if (String(apiKey).trim()) {
+        headers['API-KEY'] = String(apiKey).trim();
+      }
+
+      const resp = await sorareSemaphore.run(() =>
+        fetchWithTimeout('https://api.sorare.com/graphql', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            query: CARDS_ACQUISITION_QUERY,
+            variables: { slugs: slugBatch }
+          })
+        })
+      );
+
+      const json = await resp.json().catch(() => null);
+      const rawCards = Array.isArray(json?.data?.anyCards) ? json.data.anyCards : [];
+
+      const map = {};
+      for (const rawCard of rawCards) {
+        const slug = typeof rawCard?.slug === 'string' ? rawCard.slug.trim() : '';
+        if (!slug) continue;
+
+        const history = Array.isArray(rawCard?.ownershipHistory)
+          ? rawCard.ownershipHistory.map((item) => classifyTransferEntry(item, userSlug))
+          : [];
+
+        const latestAcquisition =
+          [...history]
+            .reverse()
+            .find((h) => h.isAcquiredByUser === true || h.kind !== 'other') ||
+          history[history.length - 1] ||
+          null;
+
+        map[slug] = {
+          slug,
+          name: rawCard?.name || null,
+          latestAcquisition,
+          history
+        };
+      }
+
+      responseCache.set(cacheKey, map, ACQUISITION_CACHE_TTL_MS);
+      return map;
+    } finally {
+      inFlightRequests.delete(cacheKey);
+    }
+  })();
+
+  inFlightRequests.set(cacheKey, promise);
+  return promise;
+}
+
+app.post('/api/cards-acquisition', async (req, res) => {
+  try {
+    const rawSlugs = Array.isArray(req.body?.slugs) ? req.body.slugs : [];
+    const userSlug = typeof req.body?.userSlug === 'string' ? req.body.userSlug.trim() : '';
+    const authHeader = req.headers['authorization'] || '';
+    const bearerFromHeader = String(authHeader).replace(/^Bearer\s+/i, '').trim();
+    const token =
+      (typeof req.body?.token === 'string' && req.body.token.trim()) ||
+      bearerFromHeader ||
+      (process.env.SORARE_TOKEN ? String(process.env.SORARE_TOKEN).trim() : '');
+
+    const cleanSlugs = Array.from(
+      new Set(
+        rawSlugs
+          .map((s) => (typeof s === 'string' ? s.trim() : ''))
+          .filter(Boolean)
+      )
+    );
+
+    if (cleanSlugs.length === 0) {
+      return res.json({ acquisitions: {} });
+    }
+
+    const acquisitions = {};
+    for (let i = 0; i < cleanSlugs.length; i += ACQUISITION_BATCH_SIZE) {
+      const batch = cleanSlugs.slice(i, i + ACQUISITION_BATCH_SIZE);
+      const batchResult = await fetchAcquisitionBatch(batch, token, userSlug);
+      Object.assign(acquisitions, batchResult);
+    }
+
+    return res.json({ acquisitions });
+  } catch (err) {
+    return res.status(502).json({
+      acquisitions: {},
+      error: err?.message || 'cards_acquisition_error'
+    });
+  }
+});
 app.post('/api/auth/sorare/callback', async (req, res) => {
   const { code, redirectUri } = req.body || {};
 
@@ -2128,7 +2388,37 @@ const xSample = mapped
       } catch (e) {
       }
 
-      return mapped;
+      
+      const isNonFootballCard = (item) => {
+        if (!item) return true;
+        const rawPlayerPos = String(item.player?.position || '').trim().toLowerCase();
+        const rawPos = String(item.position || '').trim().toLowerCase();
+        const nbaPositions = new Set(['pg', 'sg', 'sf', 'pf', 'c', 'point guard', 'shooting guard', 'small forward', 'power forward', 'center']);
+        if (nbaPositions.has(rawPlayerPos) || nbaPositions.has(rawPos)) return true;
+        const hasExplicitFootballPos = /\b(goalkeeper|defender|midfielder|forward|gk|def|mid|fwd|attaccante|centrocampista|difensore|portiere)\b/i.test(rawPlayerPos);
+        const text = [
+          item.sport,
+          item.player?.sport,
+          item.competition,
+          item.competitionSlug,
+          item.leagueSlug,
+          item.team,
+          item.club,
+          item.player?.activeClub?.name,
+          item.player?.activeClub?.slug,
+          item.player?.activeClub?.league,
+          item.player?.activeClub?.domesticLeague?.slug,
+          item.player?.activeClub?.domesticLeague?.name,
+          item.slug,
+          item.player?.slug,
+          item.pictureUrl
+        ].filter(Boolean).join(' ').toLowerCase();
+        if (/\b(nba|basketball|basket|wnba|mlb|baseball|nfl|american[\s_-]*football|nhl|hockey|point\s*guard|shooting\s*guard|small\s*forward|power\s*forward|center)\b|\/nba\/|nba-card|basketball-card/i.test(text)) return true;
+        if (!hasExplicitFootballPos && !/\b(football|soccer|calcio|ligue|bundesliga|serie|laliga|premier|eredivisie|primeira|championship)\b/i.test(text)) return true;
+        return false;
+      };
+      const footballOnlyMapped = mapped.filter((item) => !isNonFootballCard(item));
+      return footballOnlyMapped;
     });
 
     return res.json({
@@ -2571,6 +2861,8 @@ function gracefulShutdown(signal) {
 
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+
+
 
 
 
