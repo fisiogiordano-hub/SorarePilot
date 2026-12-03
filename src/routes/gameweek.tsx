@@ -1,14 +1,16 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { useState, useEffect } from 'react';
-type GameWeek = any;
-type Fixture = any;
+﻿import { createFileRoute } from '@tanstack/react-router';
+import { useState, useEffect, useCallback } from 'react';
 import {
   getLocalGameWeeks,
   getCurrentGameWeek,
+  fetchOfficialGameWeeksFromGraphQL,
+  fetchFixtureGamesFromGraphQL,
+  type GameWeek,
+  type Fixture,
 } from '../lib/gameweek-service';
 import { getLocalCards } from '../lib/collection-service';
 import type { UserCard } from '../lib/collection-service';
-import { Trophy, Clock, Users, Swords, CloudSun } from 'lucide-react';
+import { Trophy, Clock, Users, Swords, CloudSun, RefreshCw } from 'lucide-react';
 
 function getFixtureWeather(fx: Fixture, idx: number) {
   const presets = [
@@ -19,7 +21,7 @@ function getFixtureWeather(fx: Fixture, idx: number) {
   ];
   const base = presets[idx % presets.length];
   return {
-    location: fx.venue || fx.city || fx.stadium || `${fx.homeTeam} Stadium`,
+    location: `${fx.homeTeam} Stadium`,
     ...base,
   };
 }
@@ -28,16 +30,70 @@ function GameWeekPage() {
   const [gameWeeks, setGameWeeks] = useState<GameWeek[]>([]);
   const [selectedGw, setSelectedGw] = useState<GameWeek | null>(null);
   const [userCards, setUserCards] = useState<UserCard[]>([]);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [isLoadingGames, setIsLoadingGames] = useState(false);
+
+  const loadGamesForGw = useCallback(async (gw: GameWeek, force = false) => {
+    if (!gw.slug) return;
+    if (!force && Array.isArray(gw.fixtures) && gw.fixtures.length > 0) return;
+
+    setIsLoadingGames(true);
+    try {
+      const games = await fetchFixtureGamesFromGraphQL(gw.slug);
+      if (games.length > 0) {
+        setGameWeeks((prev) =>
+          prev.map((item) => (item.id === gw.id ? { ...item, fixtures: games } : item))
+        );
+        setSelectedGw((prev) =>
+          prev && prev.id === gw.id ? { ...prev, fixtures: games } : prev
+        );
+      }
+    } finally {
+      setIsLoadingGames(false);
+    }
+  }, []);
+
+  const syncGameWeeks = useCallback(async () => {
+    setIsSyncing(true);
+    try {
+      const cached = getLocalGameWeeks();
+      let targetGw: GameWeek | null = null;
+
+      if (cached.length > 0) {
+        setGameWeeks(cached);
+        targetGw = getCurrentGameWeek() ?? cached[0];
+        setSelectedGw((prev) => prev ?? targetGw);
+      }
+
+      const fresh = await fetchOfficialGameWeeksFromGraphQL();
+      if (fresh.length > 0) {
+        setGameWeeks(fresh);
+        setSelectedGw((prev) => {
+          const next = prev
+            ? fresh.find((item) => item.id === prev.id) ?? getCurrentGameWeek() ?? fresh[0]
+            : getCurrentGameWeek() ?? fresh[0];
+          targetGw = next;
+          return next;
+        });
+      }
+
+      if (targetGw?.slug) {
+        await loadGamesForGw(targetGw, true);
+      }
+    } finally {
+      setIsSyncing(false);
+    }
+  }, [loadGamesForGw]);
 
   useEffect(() => {
-    const gws = getLocalGameWeeks();
-    setGameWeeks(gws);
-    const active = getCurrentGameWeek();
-    setSelectedGw(active);
+    setUserCards(getLocalCards());
+    void syncGameWeeks();
+  }, [syncGameWeeks]);
 
-    const cards = getLocalCards();
-    setUserCards(cards);
-  }, []);
+  const handleSelectGw = (gw: GameWeek) => {
+    setSelectedGw(gw);
+    void loadGamesForGw(gw, false);
+  };
 
   const getCardsForTeam = (teamName: string): UserCard[] => {
     return userCards.filter(
@@ -49,7 +105,6 @@ function GameWeekPage() {
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="label-mono">CALENDARIO & FIXTURES</div>
@@ -57,18 +112,28 @@ function GameWeekPage() {
             GameWeek & Programmazione
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Consulta le partite in arrivo, i match-up e le condizioni meteo.
+            Stato ufficiale Sorare (aasmState), finestre temporali e match-up.
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={() => void syncGameWeeks()}
+          disabled={isSyncing || isLoadingGames}
+          className="inline-flex items-center gap-2 self-start rounded-xl border border-border bg-card px-4 py-2.5 text-xs font-mono font-medium text-foreground transition-colors hover:bg-accent disabled:opacity-60 sm:self-auto"
+        >
+          <RefreshCw className={`size-3.5 ${isSyncing || isLoadingGames ? 'animate-spin' : ''}`} />
+          <span>{isSyncing || isLoadingGames ? 'SINCRONIZZAZIONE...' : 'AGGIORNA GAMEWEEK'}</span>
+        </button>
       </div>
 
-      {/* Selector Game Week */}
       <div className="flex gap-2 overflow-x-auto pb-2">
         {gameWeeks.map((gw) => (
           <button
             key={gw.id}
-            onClick={() => setSelectedGw(gw)}
-            className={`flex flex-col rounded-xl border px-4 py-3 text-left transition-all ${
+            type="button"
+            onClick={() => handleSelectGw(gw)}
+            className={`flex shrink-0 flex-col rounded-xl border px-4 py-3 text-left transition-all ${
               selectedGw?.id === gw.id
                 ? 'border-primary bg-primary/10 text-foreground ring-1 ring-primary/25'
                 : 'border-border bg-card/50 text-muted-foreground hover:bg-accent hover:text-foreground'
@@ -76,22 +141,22 @@ function GameWeekPage() {
           >
             <span className="text-xs font-mono font-semibold uppercase">
               {gw.name}
+              {gw.number !== null ? ` (#${gw.number})` : ''}
             </span>
             <span className="mt-1 text-[11px] font-medium">
               {gw.status === 'OPEN'
-                ? '🟢 IN CORSO'
+                ? 'IN CORSO'
                 : gw.status === 'UPCOMING'
-                ? '🟡 PROSSIMA'
-                : '⚪ CONCLUSA'}
+                ? 'PROSSIMA'
+                : 'CONCLUSA'}
+              {gw.aasmState ? ` · ${gw.aasmState.toUpperCase()}` : ''}
             </span>
           </button>
         ))}
       </div>
 
-      {/* Main GW View */}
       {selectedGw && (
         <div className="space-y-8">
-          {/* Status Box */}
           <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
               <div className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">
@@ -100,6 +165,7 @@ function GameWeekPage() {
               <div>
                 <h2 className="font-semibold text-foreground">
                   {selectedGw.name}
+                  {selectedGw.aasmState ? ` (${selectedGw.aasmState})` : ''}
                 </h2>
                 <p className="text-xs text-muted-foreground">
                   {new Date(selectedGw.startDate).toLocaleDateString('it-IT')} -{' '}
@@ -111,12 +177,13 @@ function GameWeekPage() {
               <Clock className="size-4" />
               <span>
                 Fixtures in programma:{' '}
-                <strong className="text-foreground">{fixtures.length}</strong>
+                <strong className="text-foreground">
+                  {isLoadingGames && fixtures.length === 0 ? '...' : fixtures.length}
+                </strong>
               </span>
             </div>
           </div>
 
-          {/* Sezione 1: Match-up */}
           <section className="space-y-4">
             <div className="flex items-center gap-2">
               <Swords className="size-4 text-primary" />
@@ -136,7 +203,6 @@ function GameWeekPage() {
                     key={fx.id}
                     className="flex flex-col justify-between rounded-xl border border-border bg-card p-5 space-y-4"
                   >
-                    {/* Competition Badge & Date */}
                     <div className="flex items-center justify-between text-xs text-muted-foreground">
                       <span className="rounded-full bg-accent px-2.5 py-0.5 font-mono text-[10px] font-medium text-foreground">
                         {fx.competition}
@@ -151,7 +217,6 @@ function GameWeekPage() {
                       </span>
                     </div>
 
-                    {/* Teams Matchup */}
                     <div className="flex items-center justify-between text-center font-bold text-lg text-foreground">
                       <div className="flex-1 text-left">
                         <div>{fx.homeTeam}</div>
@@ -170,7 +235,6 @@ function GameWeekPage() {
                       </div>
                     </div>
 
-                    {/* Cards Involved Footer */}
                     <div className="border-t border-border pt-3">
                       <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-mono">
                         <Users className="size-3.5 text-primary" />
@@ -201,7 +265,6 @@ function GameWeekPage() {
             </div>
           </section>
 
-          {/* Sezione 2: Meteo */}
           <section className="space-y-4">
             <div className="flex items-center gap-2">
               <CloudSun className="size-4 text-primary" />

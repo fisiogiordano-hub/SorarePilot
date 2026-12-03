@@ -1090,12 +1090,33 @@ const CARDS_QUERY_FULL = `
             id
             startDate
             endDate
+            status
+            dealStatus
+            receiverSide {
+              amounts {
+                eurCents
+                usdCents
+                wei
+              }
+            }
+            marketFeeAmounts {
+              eurCents
+              usdCents
+            }
           }
           ... on Card {
             seasonYear
             season {
               startYear
               name
+            }
+            publicMinPrices {
+              eurCents
+              usdCents
+            }
+            privateMinPrices {
+              eurCents
+              usdCents
             }
             cardL5: averageScore(type: LAST_FIVE_SO5_AVERAGE_SCORE)
             cardL10: averageScore(type: LAST_TEN_PLAYED_SO5_AVERAGE_SCORE)
@@ -1211,6 +1232,19 @@ const CARDS_QUERY_WITH_GAMES = `
             id
             startDate
             endDate
+            status
+            dealStatus
+            receiverSide {
+              amounts {
+                eurCents
+                usdCents
+                wei
+              }
+            }
+            marketFeeAmounts {
+              eurCents
+              usdCents
+            }
           }
           ... on Card {
             cardL5: averageScore(type: LAST_FIVE_SO5_AVERAGE_SCORE)
@@ -1280,6 +1314,19 @@ const CARDS_QUERY_FALLBACK = `
             id
             startDate
             endDate
+            status
+            dealStatus
+            receiverSide {
+              amounts {
+                eurCents
+                usdCents
+                wei
+              }
+            }
+            marketFeeAmounts {
+              eurCents
+              usdCents
+            }
           }
           ... on Card {
             cardL5: averageScore(type: LAST_FIVE_SO5_AVERAGE_SCORE)
@@ -1781,7 +1828,54 @@ app.post('/api/user-cards', async (req, res) => {
           l10Average,
           l5Average,
           officialScores,
-          priceEur: lastPriceEur,
+          ...(() => {
+            const toEurFromCents = (cents) => {
+              const n = typeof cents === 'number' ? cents : Number(cents);
+              return Number.isFinite(n) && n > 0 ? Number((n / 100).toFixed(2)) : null;
+            };
+            const offerAmounts = card.liveSingleSaleOffer?.receiverSide?.amounts || null;
+            const liveOfferEur =
+              toEurFromCents(offerAmounts?.eurCents) ??
+              toEurFromCents(offerAmounts?.usdCents);
+            const floorEur =
+              toEurFromCents(card.publicMinPrices?.eurCents) ??
+              toEurFromCents(card.privateMinPrices?.eurCents) ??
+              toEurFromCents(card.publicMinPrices?.usdCents) ??
+              toEurFromCents(card.privateMinPrices?.usdCents);
+            const weiVal = offerAmounts?.wei;
+            let officialEth = 0;
+            if (typeof weiVal === 'string' && weiVal.trim()) {
+              try {
+                const ethNum = Number(BigInt(weiVal.trim())) / 1e18;
+                if (Number.isFinite(ethNum) && ethNum > 0) {
+                  officialEth = Number(ethNum.toFixed(4));
+                }
+              } catch {}
+            }
+            const effectiveLastPriceEur =
+              (typeof liveOfferEur === 'number' && liveOfferEur > 0)
+                ? liveOfferEur
+                : (lastPriceEur > 0 ? lastPriceEur : (typeof floorEur === 'number' && floorEur > 0 ? floorEur : 0));
+            const effectivePriceEur =
+              (typeof floorEur === 'number' && floorEur > 0)
+                ? floorEur
+                : effectiveLastPriceEur;
+            const effectiveAskingPrice =
+              (typeof liveOfferEur === 'number' && liveOfferEur > 0)
+                ? liveOfferEur
+                : effectiveLastPriceEur;
+            return {
+              floorPriceEur: floorEur || 0,
+              marketValueEur: floorEur || effectiveLastPriceEur || 0,
+              lastPriceEur: effectiveLastPriceEur,
+              priceEur: effectivePriceEur,
+              askingPrice: effectiveAskingPrice,
+              priceEth: officialEth,
+              liveOfferStatus: card.liveSingleSaleOffer?.status || null,
+              liveOfferDealStatus: card.liveSingleSaleOffer?.dealStatus || null,
+              liveOfferEndDate: card.liveSingleSaleOffer?.endDate || null
+            };
+          })(),
           xpBonus: (() => {
             const parsePct = (v) => {
               if (v === null || v === undefined) return 0;
@@ -1905,13 +1999,10 @@ app.post('/api/user-cards', async (req, res) => {
           returnedFromSale,
           returnedAt,
           autoRelisted,
-          lastPriceEur,
           sealed: isSealed,
           isInVault,
           lastDurationDays,
-          priceEth: lastPriceEur > 0 ? Number((lastPriceEur / 2800).toFixed(4)) : 0,
           cardSubtitle: isListed ? 'In vendita' : (returnedFromSale && returnedAt ? 'Rientrata il ' + new Date(returnedAt).toLocaleDateString('it-IT', { day: '2-digit', month: 'short' }) : (card.inSeason ? 'In-Season' : 'Galleria')),
-          askingPrice: lastPriceEur,
           player: card.player ? {
             id: card.player.id,
             slug: card.player.slug,
@@ -2102,6 +2193,36 @@ const xSample = mapped
           return baseList;
         }
         return [];
+      })(),
+      activeLineups: (() => {
+        const out = [];
+        const fNodes = Array.isArray(lineupFetchResult?.fixtureNodes) ? lineupFetchResult.fixtureNodes : [];
+        for (const fx of fNodes) {
+          const lineups = Array.isArray(fx?.mySo5Lineups) ? fx.mySo5Lineups : [];
+          for (const lu of lineups) {
+            const apps = Array.isArray(lu?.so5Appearances) ? lu.so5Appearances : [];
+            const cardIds = [];
+            const cardSlugs = [];
+            for (const app of apps) {
+              const cid = app?.anyCard?.id;
+              const cslug = app?.anyCard?.slug;
+              if (typeof cid === 'string' && cid.trim()) cardIds.push(cid.trim());
+              if (typeof cslug === 'string' && cslug.trim()) cardSlugs.push(cslug.trim());
+            }
+            out.push({
+              lineupId: lu?.id || null,
+              draft: Boolean(lu?.draft),
+              fixtureSlug: fx?.slug || null,
+              gameWeek: fx?.gameWeek ?? null,
+              aasmState: fx?.aasmState || null,
+              startDate: fx?.startDate || null,
+              endDate: fx?.endDate || null,
+              cardIds,
+              cardSlugs
+            });
+          }
+        }
+        return out;
       })(),
       cards: formattedCards,
       pageInfo: {

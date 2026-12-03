@@ -1,4 +1,4 @@
-
+﻿
 const SORARE_DB_NAME = 'sorare_pilot_cards_db';
 const SORARE_STORE_NAME = 'cards_store';
 const SORARE_CARDS_KEY = 'synced_cards_v1';
@@ -128,7 +128,7 @@ import {
  ChevronDown,
  Hourglass
 } from 'lucide-react';
-import { getLocalGameWeeks, getCurrentGameWeek, saveLocalGameWeeks } from './lib/gameweek-service';
+import { getLocalGameWeeks, getCurrentGameWeek, saveLocalGameWeeks, fetchOfficialGameWeeksFromGraphQL, fetchFixtureGamesFromGraphQL } from './lib/gameweek-service';
 
 import LineupBuilder from './LineupBuilder';
 import ExtensionBar from './ExtensionBar';
@@ -1787,19 +1787,34 @@ const SetModule: React.FC<{
 
  const setPoolCards = useMemo(() => {
  const proRarities = new Set(['LIMITED', 'RARE', 'SUPER_RARE', 'UNIQUE']);
- const getCardBlob = (card: any) => [
+ const getCardBlob = (card: any) => {
+ let playerDump = '';
+ try { if (card?.player) playerDump = JSON.stringify(card.player); } catch { playerDump = ''; }
+ return [
  card?.sport, card?.player?.sport, card?.league?.sport, card?.competition,
  card?.league, card?.so5League?.displayName, card?.team, card?.club,
- card?.player?.club?.name, card?.slug, card?.name
+ card?.player?.club?.name, card?.cardSubtitle, card?.opponent, card?.slug,
+ card?.pictureUrl, card?.imageUrl, card?.name, playerDump
  ].filter(Boolean).join(' ').toLowerCase();
+ };
  const isFootballCard = (card: any) => {
  const text = getCardBlob(card);
  const pos = String(card?.position || card?.player?.position || '').toLowerCase();
- return /football|soccer|calcio/.test(text) || ['goalkeeper', 'defender', 'midfielder', 'forward', 'gk', 'def', 'mid', 'fwd'].includes(pos);
+ return /football|soccer|calcio/.test(text) || ['goalkeeper', 'defender', 'midfielder', 'gk', 'def', 'mid'].includes(pos);
+ };
+ const isNbaCard = (card: any) => {
+ const text = getCardBlob(card);
+ const rawPos = String(card?.position || card?.player?.position || '').trim().toLowerCase();
+ if (/\b(nba|basketball|basket|wnba)\b/.test(text)) return true;
+ if (/\/nba\/|nba-card|basketball-card/.test(text)) return true;
+ if (['pg', 'sg', 'sf', 'pf', 'point guard', 'shooting guard', 'small forward', 'power forward'].includes(rawPos)) return true;
+ if (rawPos === 'forward' && !/football|soccer|calcio/.test(text)) return true;
+ return false;
  };
  const filtered = (cards || []).filter((card: any) => {
  const r = String(card?.rarity || card?.scarcity || card?.edition || '').trim().toUpperCase();
  if (proRarities.has(r)) return false;
+ if (isNbaCard(card)) return false;
  return true;
  });
  return [...filtered].sort((a: any, b: any) => Number(isFootballCard(b)) - Number(isFootballCard(a)));
@@ -2463,7 +2478,10 @@ const LineupsModule: React.FC<{
  onClearNotifications: () => void;
  currentLang?: 'IT' | 'EN' | 'FR' | 'ES';
  setActiveTab: (tab: PilotTab) => void;
-}> = ({ cards, audioActive, notifications, onClearNotifications, currentLang = 'IT', setActiveTab }) => {
+
+  activeLineups?: any[];
+  officialGameWeeks?: any[];
+}> = ({ cards, audioActive, notifications, onClearNotifications, currentLang = 'IT', setActiveTab }, activeLineups = [], officialGameWeeks = []) => {
  void audioActive; void notifications; void onClearNotifications;
  const t = (key: string) => translations[currentLang]?.[key] || translations['IT']?.[key] || key;
  const [lineupSubTab, setLineupSubTab] = useState<'IN_SEASON' | 'CLASSIC' | 'ROOMS' | 'HOTSTREAKS'>('ROOMS');
@@ -2586,7 +2604,7 @@ const LineupsModule: React.FC<{
  {/* Contenuto Scheda 3: Arene Rooms */}
  {lineupSubTab === 'ROOMS' && (
  <div className="space-y-4">
- <LineupBuilder cards={cards} currentLang={currentLang} />
+ <LineupBuilder cards={cards} currentLang={currentLang} activeLineups={activeLineups} officialGameWeeks={officialGameWeeks} />
  </div>
  )}
 
@@ -2927,9 +2945,11 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  const [copiedQueue, setCopiedQueue] = useState<boolean>(false);
 
  const getBaseCardPrice = (c: any): number => {
- const rawPrice = Number(c?.lastPriceEur ?? c?.askingPrice ?? c?.priceEur ?? 0);
- return Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice : 0;
- };
+  const rawPrice = Number(
+    c?.askingPrice ?? c?.floorPriceEur ?? c?.marketValueEur ?? c?.priceEur ?? c?.lastPriceEur ?? 0
+  );
+  return Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice : 0;
+  };
 
  const computePreparedPrice = (c: any): number => {
  if (bulkPriceMode === 'FIXED') {
@@ -3233,11 +3253,13 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  <img src={card.pictureUrl} alt={card.name} className="w-full h-full object-contain" />
  </div>
  <div className="overflow-hidden flex-1">
+ {String(card.rarity || '').trim().toUpperCase() !== 'LIMITED' && (
  <div className="flex items-center space-x-2">
  <span className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded border ${getRarityBadge(card.rarity)}`}>
  {card.rarity}
  </span>
  </div>
+ )}
  <h4 className="font-bold text-white text-sm truncate mt-1">{card.name}</h4>
  <p className="text-xs text-zinc-400 truncate">{card.team}</p>
  <div className="flex items-center justify-between text-xs mt-1.5 pt-1 border-t border-[#2a2a32]">
@@ -3869,9 +3891,11 @@ const isOfficialSorareU23 = (c: any): boolean => {
 
 function App() {
  const [calGameWeeks, setCalGameWeeks] = useState<any[]>(() => {
- try { return getLocalGameWeeks(); } catch { return []; }
+ try { return getLocalGameWeeks();
+} catch { return []; }
  });
- const [selectedCalGw, setSelectedCalGw] = useState<any>(() => {
+  const [syncedActiveLineups, setSyncedActiveLineups] = useState<any[]>([]);
+  const [selectedCalGw, setSelectedCalGw] = useState<any>(() => {
  try { return getCurrentGameWeek(); } catch { return null; }
  });
  const [activeTab, setActiveTab] = useState<PilotTab>(() => {
@@ -3969,6 +3993,7 @@ function App() {
  const [inSeasonOnly, setInSeasonOnly] = useState<boolean>(false);
  const [hideListedCards, setHideListedCards] = useState<boolean>(false);
  const [onlyNotInLineup, setOnlyNotInLineup] = useState<boolean>(false);
+
  const [clubOnlyWithX, setClubOnlyWithX] = useState<boolean>(false);
   const [galleryUnder23, setGalleryUnder23] = useState<boolean>(false);
   const [galleryOver30, setGalleryOver30] = useState<boolean>(false);
@@ -4325,360 +4350,91 @@ function App() {
  };
 
  const [fixtureWeatherMap, setFixtureWeatherMap] = useState<Record<string, { condition: string; temp: string; wind: string; rain: string }>>({});
+  void fixtureWeatherMap;
+  void setFixtureWeatherMap;
 
  useEffect(() => {
     if (activeTab !== 'CALENDAR') return;
-    const allGwFixtures = (Array.isArray(calGameWeeks) ? calGameWeeks : []).flatMap((g: any) => Array.isArray(g?.fixtures) ? g.fixtures : []);
-    const selFixtures = Array.isArray(selectedCalGw?.fixtures) ? selectedCalGw.fixtures : [];
-    const fixtures = sortFixturesByDate([...selFixtures, ...allGwFixtures]);
-    if (fixtures.length === 0) return;
+    let active = true;
 
-    const CACHE_KEY = 'sorarepilot_fixture_weather_v3';
-    let persistentCache: Record<string, { condition: string; temp: string; wind: string; rain: string }> = {};
-    try {
-      const rawCache = localStorage.getItem(CACHE_KEY);
-      if (rawCache) persistentCache = JSON.parse(rawCache);
-    } catch {}
+    const pickLiveGw = (list: any[]) => {
+      if (!Array.isArray(list) || list.length === 0) return null;
+      const byAasm = list.find((g: any) => ['started', 'opened'].includes(String(g?.aasmState || '').toLowerCase()));
+      if (byAasm) return byAasm;
 
-    let cancelled = false;
-    const mapWeatherCode = (code: number): string => {
-      if (code === 0) return 'Sereno';
-      if (code === 1 || code === 2) return 'Poco nuvoloso';
-      if (code === 3 || code === 45 || code === 48) return 'Nuvoloso';
-      if ((code >= 51 && code <= 57) || (code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return 'Pioggia leggera';
-      if (code >= 95) return 'Temporale';
-      return 'Nuvoloso';
-    };
-
-    const clubCityMap: Record<string, { city: string; countryCode?: string }> = {
-      // Asia / AFC / Oceania
-      'kashiwa reysol': { city: 'Kashiwa', countryCode: 'JP' },
-      'pohang steelers': { city: 'Pohang', countryCode: 'KR' },
-      'vissel kobe': { city: 'Kobe', countryCode: 'JP' },
-      'buriram united': { city: 'Buriram', countryCode: 'TH' },
-      'johor darul': { city: 'Johor Bahru', countryCode: 'MY' },
-      'shanghai sipg': { city: 'Shanghai', countryCode: 'CN' },
-      'shanghai port': { city: 'Shanghai', countryCode: 'CN' },
-      'shanghai shenhua': { city: 'Shanghai', countryCode: 'CN' },
-      'shenhua': { city: 'Shanghai', countryCode: 'CN' },
-      'newcastle jets': { city: 'Newcastle', countryCode: 'AU' },
-      'kyoto sanga': { city: 'Kyoto', countryCode: 'JP' },
-      'daejeon citizen': { city: 'Daejeon', countryCode: 'KR' },
-      'cong an nhan dan': { city: 'Hanoi', countryCode: 'VN' },
-      'công an nhân dân': { city: 'Hanoi', countryCode: 'VN' },
-      'ulsan': { city: 'Ulsan', countryCode: 'KR' },
-      'gwangju': { city: 'Gwangju', countryCode: 'KR' },
-      'kawasaki': { city: 'Kawasaki', countryCode: 'JP' },
-      'yokohama': { city: 'Yokohama', countryCode: 'JP' },
-      'shandong': { city: 'Jinan', countryCode: 'CN' },
-      'central coast': { city: 'Gosford', countryCode: 'AU' },
-      'al hilal': { city: 'Riyadh', countryCode: 'SA' },
-      'al nassr': { city: 'Riyadh', countryCode: 'SA' },
-      'al ahli': { city: 'Jeddah', countryCode: 'SA' },
-      'al ittihad': { city: 'Jeddah', countryCode: 'SA' },
-      'al sadd': { city: 'Doha', countryCode: 'QA' },
-      'al rayyan': { city: 'Al Rayyan', countryCode: 'QA' },
-      'persepolis': { city: 'Tehran', countryCode: 'IR' },
-      'esteghlal': { city: 'Tehran', countryCode: 'IR' },
-      'pakhtakor': { city: 'Tashkent', countryCode: 'UZ' },
-
-      // Inghilterra / UK
-      'aston villa': { city: 'Birmingham', countryCode: 'GB' },
-      'everton': { city: 'Liverpool', countryCode: 'GB' },
-      'liverpool': { city: 'Liverpool', countryCode: 'GB' },
-      'arsenal': { city: 'London', countryCode: 'GB' },
-      'chelsea': { city: 'London', countryCode: 'GB' },
-      'tottenham': { city: 'London', countryCode: 'GB' },
-      'west ham': { city: 'London', countryCode: 'GB' },
-      'fulham': { city: 'London', countryCode: 'GB' },
-      'crystal palace': { city: 'London', countryCode: 'GB' },
-      'brentford': { city: 'London', countryCode: 'GB' },
-      'manchester city': { city: 'Manchester', countryCode: 'GB' },
-      'manchester united': { city: 'Manchester', countryCode: 'GB' },
-      'newcastle united': { city: 'Newcastle upon Tyne', countryCode: 'GB' },
-      'brighton': { city: 'Brighton', countryCode: 'GB' },
-      'wolverhampton': { city: 'Wolverhampton', countryCode: 'GB' },
-      'wolves': { city: 'Wolverhampton', countryCode: 'GB' },
-      'nottingham forest': { city: 'Nottingham', countryCode: 'GB' },
-      'leicester city': { city: 'Leicester', countryCode: 'GB' },
-      'leeds united': { city: 'Leeds', countryCode: 'GB' },
-      'sheffield united': { city: 'Sheffield', countryCode: 'GB' },
-      'coventry city': { city: 'Coventry', countryCode: 'GB' },
-      'ipswich town': { city: 'Ipswich', countryCode: 'GB' },
-      'sunderland': { city: 'Sunderland', countryCode: 'GB' },
-      'norwich city': { city: 'Norwich', countryCode: 'GB' },
-      'bristol city': { city: 'Bristol', countryCode: 'GB' },
-      'stoke city': { city: 'Stoke-on-Trent', countryCode: 'GB' },
-      'hull city': { city: 'Kingston upon Hull', countryCode: 'GB' },
-      'middlesbrough': { city: 'Middlesbrough', countryCode: 'GB' },
-      'west bromwich': { city: 'West Bromwich', countryCode: 'GB' },
-      'burnley': { city: 'Burnley', countryCode: 'GB' },
-      'blackburn': { city: 'Blackburn', countryCode: 'GB' },
-      'swansea': { city: 'Swansea', countryCode: 'GB' },
-      'cardiff': { city: 'Cardiff', countryCode: 'GB' },
-      'celtic': { city: 'Glasgow', countryCode: 'GB' },
-      'rangers': { city: 'Glasgow', countryCode: 'GB' },
-
-      // Spagna
-      'fc barcelona': { city: 'Barcelona', countryCode: 'ES' },
-      'barcelona': { city: 'Barcelona', countryCode: 'ES' },
-      'real madrid': { city: 'Madrid', countryCode: 'ES' },
-      'atletico madrid': { city: 'Madrid', countryCode: 'ES' },
-      'atlético de madrid': { city: 'Madrid', countryCode: 'ES' },
-      'sevilla': { city: 'Seville', countryCode: 'ES' },
-      'real betis': { city: 'Seville', countryCode: 'ES' },
-      'valencia': { city: 'Valencia', countryCode: 'ES' },
-      'villarreal': { city: 'Villarreal', countryCode: 'ES' },
-      'athletic club': { city: 'Bilbao', countryCode: 'ES' },
-      'real sociedad': { city: 'San Sebastian', countryCode: 'ES' },
-      'celta vigo': { city: 'Vigo', countryCode: 'ES' },
-      'getafe': { city: 'Getafe', countryCode: 'ES' },
-      'osasuna': { city: 'Pamplona', countryCode: 'ES' },
-      'mallorca': { city: 'Palma', countryCode: 'ES' },
-      'girona': { city: 'Girona', countryCode: 'ES' },
-      'espanyol': { city: 'Barcelona', countryCode: 'ES' },
-      'alaves': { city: 'Vitoria-Gasteiz', countryCode: 'ES' },
-      'granada': { city: 'Granada', countryCode: 'ES' },
-
-      // Italia
-      'inter': { city: 'Milan', countryCode: 'IT' },
-      'ac milan': { city: 'Milan', countryCode: 'IT' },
-      'milan': { city: 'Milan', countryCode: 'IT' },
-      'juventus': { city: 'Turin', countryCode: 'IT' },
-      'torino': { city: 'Turin', countryCode: 'IT' },
-      'napoli': { city: 'Naples', countryCode: 'IT' },
-      'roma': { city: 'Rome', countryCode: 'IT' },
-      'lazio': { city: 'Rome', countryCode: 'IT' },
-      'atalanta': { city: 'Bergamo', countryCode: 'IT' },
-      'fiorentina': { city: 'Florence', countryCode: 'IT' },
-      'bologna': { city: 'Bologna', countryCode: 'IT' },
-      'genoa': { city: 'Genoa', countryCode: 'IT' },
-      'sampdoria': { city: 'Genoa', countryCode: 'IT' },
-      'udinese': { city: 'Udine', countryCode: 'IT' },
-      'verona': { city: 'Verona', countryCode: 'IT' },
-      'cagliari': { city: 'Cagliari', countryCode: 'IT' },
-      'empoli': { city: 'Empoli', countryCode: 'IT' },
-      'lecce': { city: 'Lecce', countryCode: 'IT' },
-      'monza': { city: 'Monza', countryCode: 'IT' },
-      'parma': { city: 'Parma', countryCode: 'IT' },
-      'como': { city: 'Como', countryCode: 'IT' },
-
-      // Germania & Francia & Olanda & Belgio & Portogallo
-      'bayern munich': { city: 'Munich', countryCode: 'DE' },
-      'bayern münchen': { city: 'Munich', countryCode: 'DE' },
-      'borussia dortmund': { city: 'Dortmund', countryCode: 'DE' },
-      'rb leipzig': { city: 'Leipzig', countryCode: 'DE' },
-      'bayer leverkusen': { city: 'Leverkusen', countryCode: 'DE' },
-      'eintracht frankfurt': { city: 'Frankfurt', countryCode: 'DE' },
-      'stuttgart': { city: 'Stuttgart', countryCode: 'DE' },
-      'freiburg': { city: 'Freiburg', countryCode: 'DE' },
-      'wolfsburg': { city: 'Wolfsburg', countryCode: 'DE' },
-      'hoffenheim': { city: 'Sinsheim', countryCode: 'DE' },
-      'werder bremen': { city: 'Bremen', countryCode: 'DE' },
-      'union berlin': { city: 'Berlin', countryCode: 'DE' },
-      'paris saint-germain': { city: 'Paris', countryCode: 'FR' },
-      'psg': { city: 'Paris', countryCode: 'FR' },
-      'marseille': { city: 'Marseille', countryCode: 'FR' },
-      'lyon': { city: 'Lyon', countryCode: 'FR' },
-      'monaco': { city: 'Monaco', countryCode: 'MC' },
-      'lille': { city: 'Lille', countryCode: 'FR' },
-      'rennes': { city: 'Rennes', countryCode: 'FR' },
-      'nice': { city: 'Nice', countryCode: 'FR' },
-      'lens': { city: 'Lens', countryCode: 'FR' },
-      'ajax': { city: 'Amsterdam', countryCode: 'NL' },
-      'psv': { city: 'Eindhoven', countryCode: 'NL' },
-      'feyenoord': { city: 'Rotterdam', countryCode: 'NL' },
-      'az alkmaar': { city: 'Alkmaar', countryCode: 'NL' },
-      'club brugge': { city: 'Bruges', countryCode: 'BE' },
-      'anderlecht': { city: 'Brussels', countryCode: 'BE' },
-      'benfica': { city: 'Lisbon', countryCode: 'PT' },
-      'sporting cp': { city: 'Lisbon', countryCode: 'PT' },
-      'porto': { city: 'Porto', countryCode: 'PT' },
-
-      // Americhe: MLS, Colombia, Brasile, Argentina, Messico
-      'new england revolution': { city: 'Foxborough', countryCode: 'US' },
-      'philadelphia union': { city: 'Chester', countryCode: 'US' },
-      'inter miami': { city: 'Fort Lauderdale', countryCode: 'US' },
-      'la galaxy': { city: 'Carson', countryCode: 'US' },
-      'lafc': { city: 'Los Angeles', countryCode: 'US' },
-      'new york city': { city: 'New York', countryCode: 'US' },
-      'new york red bulls': { city: 'Harrison', countryCode: 'US' },
-      'seattle sounders': { city: 'Seattle', countryCode: 'US' },
-      'atlanta united': { city: 'Atlanta', countryCode: 'US' },
-      'columbus crew': { city: 'Columbus', countryCode: 'US' },
-      'once caldas': { city: 'Manizales', countryCode: 'CO' },
-      'deportivo independiente medellin': { city: 'Medellin', countryCode: 'CO' },
-      'atletico nacional': { city: 'Medellin', countryCode: 'CO' },
-      'millonarios': { city: 'Bogota', countryCode: 'CO' },
-      'america de cali': { city: 'Cali', countryCode: 'CO' },
-      'junior': { city: 'Barranquilla', countryCode: 'CO' },
-      'flamengo': { city: 'Rio de Janeiro', countryCode: 'BR' },
-      'fluminense': { city: 'Rio de Janeiro', countryCode: 'BR' },
-      'botafogo': { city: 'Rio de Janeiro', countryCode: 'BR' },
-      'palmeiras': { city: 'Sao Paulo', countryCode: 'BR' },
-      'corinthians': { city: 'Sao Paulo', countryCode: 'BR' },
-      'sao paulo': { city: 'Sao Paulo', countryCode: 'BR' },
-      'gremio': { city: 'Porto Alegre', countryCode: 'BR' },
-      'internacional': { city: 'Porto Alegre', countryCode: 'BR' },
-      'atletico mineiro': { city: 'Belo Horizonte', countryCode: 'BR' },
-      'cruzeiro': { city: 'Belo Horizonte', countryCode: 'BR' },
-      'boca juniors': { city: 'Buenos Aires', countryCode: 'AR' },
-      'river plate': { city: 'Buenos Aires', countryCode: 'AR' },
-      'club america': { city: 'Mexico City', countryCode: 'MX' },
-      'guadalajara': { city: 'Guadalajara', countryCode: 'MX' },
-      'monterrey': { city: 'Monterrey', countryCode: 'MX' },
-      'tigres': { city: 'San Nicolas de los Garza', countryCode: 'MX' }
-    };
-
-    const normalizeKey = (str: string): string =>
-      str
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/[^a-z0-9\s-]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-
-    const resolveLocation = (fx: any): { city: string; countryCode?: string } | null => {
-      const homeNorm = normalizeKey(String(fx?.homeTeam || ''));
-      if (homeNorm) {
-        if (clubCityMap[homeNorm]) return clubCityMap[homeNorm];
-        for (const [k, loc] of Object.entries(clubCityMap)) {
-          if (homeNorm.includes(k)) return loc;
-        }
-      }
-      const awayNorm = normalizeKey(String(fx?.awayTeam || ''));
-      if (awayNorm) {
-        for (const [k, loc] of Object.entries(clubCityMap)) {
-          if (awayNorm.includes(k)) return loc;
-        }
-      }
-      if (homeNorm) {
-        console.warn('[Meteo Calendario] Squadra non mappata:', fx?.homeTeam, '| Competizione:', fx?.competition);
-      }
-      return null;
-    };
-
-    const getFxKey = (fx: any, fallbackIdx: number): string => {
-      if (fx?.id !== undefined && fx?.id !== null && String(fx.id).trim() !== '') {
-        return String(fx.id);
-      }
-      return `${String(fx?.homeTeam || '')}__${String(fx?.awayTeam || '')}__${String(fx?.date || '')}__${fallbackIdx}`;
-    };
-
-    const loadAllFixturesWeather = async () => {
-      const updates: Record<string, { condition: string; temp: string; wind: string; rain: string }> = {};
-      const slotCache: Record<string, { condition: string; temp: string; wind: string; rain: string }> = { ...persistentCache };
-      const geoCache: Record<string, { latitude: number; longitude: number } | null> = {};
-
-      const tasks = fixtures.map((fx: any, idx: number) => async () => {
-        const fxKey = getFxKey(fx, idx);
-        if (persistentCache[fxKey]) {
-          updates[fxKey] = persistentCache[fxKey];
-          return;
-        }
-
-        const loc = resolveLocation(fx);
-        if (!loc) return;
-
-        const matchDate = fx?.date ? new Date(fx.date) : new Date();
-        const safeDate = Number.isNaN(matchDate.getTime()) ? new Date() : matchDate;
-        const isoDate = safeDate.toISOString().slice(0, 10);
-        const geoKey = `${loc.city.toLowerCase()}__${loc.countryCode || ''}`;
-        const slotKey = `${geoKey}__${isoDate}__${safeDate.getUTCHours()}`;
-
-        if (slotCache[slotKey]) {
-          updates[fxKey] = slotCache[slotKey];
-          return;
-        }
-
-        try {
-          let coords = geoCache[geoKey];
-          if (coords === undefined) {
-            const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(loc.city)}&count=10&language=en&format=json`);
-            const geoJson: any = await geoRes.json();
-            const results: any[] = Array.isArray(geoJson?.results) ? geoJson.results : [];
-            const matchedPlace = loc.countryCode
-              ? results.find((r) => String(r?.country_code || '').toUpperCase() === loc.countryCode) || results[0]
-              : results[0];
-
-            coords = (matchedPlace && typeof matchedPlace.latitude === 'number' && typeof matchedPlace.longitude === 'number')
-              ? { latitude: matchedPlace.latitude, longitude: matchedPlace.longitude }
-              : null;
-            geoCache[geoKey] = coords;
-          }
-          if (!coords) return;
-
-          const todayIso = new Date().toISOString().slice(0, 10);
-          const baseEndpoint = isoDate < todayIso
-            ? 'https://archive-api.open-meteo.com/v1/archive'
-            : 'https://api.open-meteo.com/v1/forecast';
-          const forecastUrl = `${baseEndpoint}?latitude=${coords.latitude}&longitude=${coords.longitude}&hourly=temperature_2m,precipitation_probability,precipitation,wind_speed_10m,weather_code&timezone=UTC&start_date=${isoDate}&end_date=${isoDate}`;
-          const wRes = await fetch(forecastUrl);
-          if (!wRes.ok) return;
-          const wJson: any = await wRes.json();
-          const times: string[] = Array.isArray(wJson?.hourly?.time) ? wJson.hourly.time : [];
-          if (times.length === 0) return;
-
-          const targetMs = safeDate.getTime();
-          let bestIdx = 0;
-          let minDiff = Infinity;
-          times.forEach((tStr, i) => {
-            const isoUtcStr = /Z|[+-]\d{2}:?\d{2}$/.test(tStr) ? tStr : `${tStr}:00Z`.replace(/:00Z:00Z$/, 'Z');
-            const tMs = new Date(isoUtcStr).getTime();
-            if (!Number.isNaN(tMs)) {
-              const diff = Math.abs(tMs - targetMs);
-              if (diff < minDiff) {
-                minDiff = diff;
-                bestIdx = i;
-              }
-            }
-          });
-
-          const tempVal = wJson.hourly.temperature_2m?.[bestIdx];
-          const windVal = wJson.hourly.wind_speed_10m?.[bestIdx];
-          const rainProb = wJson.hourly.precipitation_probability?.[bestIdx];
-          const rainMm = wJson.hourly.precipitation?.[bestIdx];
-          const wCode = Number(wJson.hourly.weather_code?.[bestIdx] ?? 0);
-
-          const rainDisplay = typeof rainProb === 'number'
-            ? `${Math.round(rainProb)}%`
-            : (typeof rainMm === 'number' ? `${rainMm} mm` : '0%');
-
-          const weatherObj = {
-            condition: mapWeatherCode(wCode),
-            temp: typeof tempVal === 'number' ? `${Math.round(tempVal)}°C` : '--°C',
-            wind: typeof windVal === 'number' ? `${Math.round(windVal)} km/h` : '-- km/h',
-            rain: rainDisplay
-          };
-
-          slotCache[slotKey] = weatherObj;
-          updates[fxKey] = weatherObj;
-        } catch {}
+      const now = Date.now();
+      const scored = list.map((g: any) => {
+        const fxList = Array.isArray(g?.fixtures) ? g.fixtures : [];
+        const dates = fxList
+          .map((f: any) => Date.parse(f?.date || f?.startDate || f?.gameWeek?.startDate || ''))
+          .filter((t: number) => !Number.isNaN(t));
+        const minDate = dates.length > 0 ? Math.min(...dates) : Infinity;
+        const maxDate = dates.length > 0 ? Math.max(...dates) : -Infinity;
+        const isSpanningNow = minDate <= now + 86400000 && maxDate >= now - 86400000;
+        return {
+          gw: g,
+          isSpanningNow: isSpanningNow ? 1 : 0,
+          fxCount: fxList.length,
+          num: Number(g?.number) || 0
+        };
       });
 
-      const concurrency = 6;
-      let cursor = 0;
-      const workers = Array.from({ length: Math.min(concurrency, tasks.length) }, async () => {
-        while (cursor < tasks.length && !cancelled) {
-          const current = tasks[cursor++];
-          await current();
-        }
+      scored.sort((a, b) => {
+        if (b.isSpanningNow !== a.isSpanningNow) return b.isSpanningNow - a.isSpanningNow;
+        if (b.fxCount !== a.fxCount) return b.fxCount - a.fxCount;
+        return b.num - a.num;
       });
-      await Promise.all(workers);
 
-      if (!cancelled && Object.keys(updates).length > 0) {
-        const merged = { ...persistentCache, ...updates };
-        try {
-          localStorage.setItem(CACHE_KEY, JSON.stringify(merged));
-        } catch {}
-        setFixtureWeatherMap((prev) => ({ ...prev, ...merged }));
-      }
+      if (scored[0] && scored[0].fxCount > 0) return scored[0].gw;
+      return list.find((g: any) => g?.status === 'OPEN') || getCurrentGameWeek() || list[0] || null;
     };
 
-    void loadAllFixturesWeather();
-    return () => { cancelled = true; };
-  }, [activeTab, selectedCalGw, calGameWeeks]);
+    const ensureFixtures = async (gw: any, list: any[]) => {
+      if (!gw?.slug || (Array.isArray(gw.fixtures) && gw.fixtures.length > 0)) return;
+      const games = await fetchFixtureGamesFromGraphQL(gw.slug);
+      if (!active || !Array.isArray(games) || games.length === 0) return;
+      const nextList = list.map((g: any) => (g.id === gw.id ? { ...g, fixtures: games } : g));
+      setCalGameWeeks(nextList);
+      saveLocalGameWeeks(nextList);
+      setSelectedCalGw((prev: any) =>
+        prev?.id === 'ALL_GWS' ? prev : { ...gw, fixtures: games }
+      );
+    };
+
+    const run = async () => {
+      let currentList = Array.isArray(calGameWeeks) ? calGameWeeks : [];
+      const initialLive = pickLiveGw(currentList);
+      if (initialLive && selectedCalGw?.id !== 'ALL_GWS' && selectedCalGw?.id !== initialLive.id) {
+        setSelectedCalGw(initialLive);
+      }
+
+      const fresh = await fetchOfficialGameWeeksFromGraphQL();
+      if (!active) return;
+
+      if (Array.isArray(fresh) && fresh.length > 0) {
+        currentList = fresh;
+        setCalGameWeeks(fresh);
+      }
+
+      const liveGw = pickLiveGw(currentList);
+      if (!liveGw) return;
+
+      if (selectedCalGw?.id !== 'ALL_GWS') {
+        setSelectedCalGw(liveGw);
+      }
+
+      await ensureFixtures(liveGw, currentList);
+    };
+
+    void run();
+    return () => {
+      active = false;
+    };
+  }, [activeTab]);
+
+
+
+
 
  const syncAllCardsInBackground = async (accessToken: string, silent = false) => {
  if (!silent) {
@@ -4757,7 +4513,10 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  if (!response.ok) {
  throw new Error(data.error || 'Errore nel recupero delle carte');
  }
- if (Array.isArray(data?.officialGameWeeks) && data.officialGameWeeks.length > 0) {
+ if (Array.isArray(data?.activeLineups)) {
+          setSyncedActiveLineups(data.activeLineups);
+        }
+        if (Array.isArray(data?.officialGameWeeks) && data.officialGameWeeks.length > 0) {
  accumulatedGameWeeks = mergeGameWeeks(accumulatedGameWeeks, data.officialGameWeeks);
  saveLocalGameWeeks(accumulatedGameWeeks);
  setCalGameWeeks(accumulatedGameWeeks);
@@ -4773,7 +4532,13 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  const updatedMatch = accumulatedGameWeeks.find((g: any) => g?.id === prevSel.id);
  if (updatedMatch) return updatedMatch;
  }
- return accumulatedGameWeeks.find((g: any) => g?.status === 'OPEN') || accumulatedGameWeeks[0] || prevSel;
+ const bestGw = [...accumulatedGameWeeks].sort((a: any, b: any) => {
+        const fxA = Array.isArray(a?.fixtures) ? a.fixtures.length : 0;
+        const fxB = Array.isArray(b?.fixtures) ? b.fixtures.length : 0;
+        if (fxB !== fxA) return fxB - fxA;
+        return (Number(b?.number) || 0) - (Number(a?.number) || 0);
+      })[0];
+      return bestGw || accumulatedGameWeeks.find((g: any) => g?.status === 'OPEN') || accumulatedGameWeeks[0] || prevSel;
  });
  }
  const newCards: SorareCard[] = (data.cards || []).map((c: any) => ({
@@ -5975,7 +5740,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">
  {activeVaultList.map(({ card, sealingPoints, effectiveEur, hasRealPrice, ptsPerEur, recoverablePoints, statusNote }, idx) => {
  const imgSrc = card.pictureUrl || card.imageUrl || "https://images.sorare.com/cards/default.png";
- return (
+  return (
  <div key={card.id || idx} className="bg-[#16161a] border border-[#2a2a32] hover:border-amber-500/40 p-3 rounded-2xl overflow-visible flex flex-col items-center space-y-1.5 shadow-lg transition-all">
  <div className="w-full max-w-[180px] aspect-[5/8] overflow-visible p-1 flex items-center justify-center relative">
  <img
@@ -6045,16 +5810,49 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  onClearNotifications={handleClearNotifications}
  currentLang={currentLang}
  setActiveTab={navigateToTab}
- />
- )}
+ 
+  activeLineups={syncedActiveLineups}
+  officialGameWeeks={calGameWeeks}
+/>
+      )}
  {activeTab === 'CALENDAR' && (
  <div className="space-y-6 max-w-7xl mx-auto w-full">
  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-[#16161a] border border-[#2a2a32] p-6 rounded-2xl shadow-md">
  <div>
  <h2 className="text-2xl font-bold text-white">{translations[currentLang]?.calendarTitle || 'Calendario Partite'}</h2>
+              <div className="mt-2 p-2 rounded-lg bg-amber-950/60 border border-amber-500/40 text-[11px] font-mono text-amber-200 break-all">
+              </div>
  <p className="text-xs text-zinc-400 mt-1"><>Pianificazione delle Game Week, match-up<br />e condizioni meteo.</></p>
  </div>
  <div className="flex items-center gap-2.5 overflow-x-auto pb-1 -ml-1">
+ <button
+ type="button"
+ onClick={async () => {
+ const gws = await fetchOfficialGameWeeksFromGraphQL();
+ if (Array.isArray(gws) && gws.length > 0) {
+ setCalGameWeeks(gws);
+ const activeGw = [...gws].sort((a: any, b: any) => {
+                  const fxA = Array.isArray(a?.fixtures) ? a.fixtures.length : 0;
+                  const fxB = Array.isArray(b?.fixtures) ? b.fixtures.length : 0;
+                  if (fxB !== fxA) return fxB - fxA;
+                  return (Number(b?.number) || 0) - (Number(a?.number) || 0);
+                })[0] || getCurrentGameWeek() || gws[0];
+ setSelectedCalGw(activeGw);
+ if (activeGw?.slug) {
+ const games = await fetchFixtureGamesFromGraphQL(activeGw.slug);
+ if (games.length > 0) {
+ const updated = gws.map((item: any) => item.id === activeGw.id ? { ...item, fixtures: games } : item);
+ setCalGameWeeks(updated);
+ saveLocalGameWeeks(updated);
+ setSelectedCalGw({ ...activeGw, fixtures: games });
+ }
+ }
+ }
+ }}
+ className="px-3.5 py-2.5 rounded-xl border border-[#2a2a32] bg-[#0e0e12] text-xs font-mono font-semibold text-zinc-200 hover:text-white hover:border-zinc-500 whitespace-nowrap transition-all"
+ >
+ Sync GW
+ </button>
               <button
  type="button"
  onClick={() => setSelectedCalGw({ id: 'ALL_GWS', name: 'Tutte le Game Week', fixtures: sortFixturesByDate(calGameWeeks.flatMap((g: any) => g.fixtures || [])) })}
@@ -6073,7 +5871,18 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  <button
  key={gw.id}
  type="button"
- onClick={() => setSelectedCalGw(gw)}
+ onClick={async () => {
+ setSelectedCalGw(gw);
+ if (gw?.slug && (!Array.isArray(gw.fixtures) || gw.fixtures.length === 0)) {
+ const games = await fetchFixtureGamesFromGraphQL(gw.slug);
+ if (games.length > 0) {
+ const updated = calGameWeeks.map((item: any) => item.id === gw.id ? { ...item, fixtures: games } : item);
+ setCalGameWeeks(updated);
+ saveLocalGameWeeks(updated);
+ setSelectedCalGw({ ...gw, fixtures: games });
+ }
+ }
+ }}
  className={`px-4 py-2.5 rounded-xl border text-sm leading-snug font-semibold whitespace-nowrap transition-all ${
                   isSelected
  ? 'bg-emerald-500/15 border-emerald-400 text-emerald-300'

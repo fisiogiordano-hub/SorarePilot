@@ -1,4 +1,4 @@
-import type { UserCard } from './collection-service';
+﻿import type { UserCard } from './collection-service';
 
 export interface LineupSlot {
   positionLabel: 'GK' | 'DEF' | 'MID' | 'FWD' | 'EXTRA';
@@ -12,17 +12,26 @@ export interface ProposedLineup {
 }
 
 /**
-  Calcola il punteggio stimato di una carta considerando una media L5 base e il bonus XP %
+ * Calcola il punteggio atteso reale di una carta partendo dalla media SO5 disponibile
+ * (L5 o L10/base) e dal bonus reale della carta, senza basi fittizie.
  */
 export const calculateCardExpectedScore = (card: UserCard): number => {
-  // Simulazione base score L5 per carte mock (es. 50 se non definito)
-  const baseL5 = 50 + (card.last5Average || 50);
-  const bonusMultiplier = 1 + card.bonus / 100;
-  return Math.round(baseL5 * bonusMultiplier * 10) / 10;
+  const anyCard = card as any;
+  const rawBase =
+    typeof card.last5Average === 'number' && Number.isFinite(card.last5Average) && card.last5Average > 0
+      ? card.last5Average
+      : (typeof anyCard?.last10Average === 'number' && Number.isFinite(anyCard.last10Average) && anyCard.last10Average > 0
+        ? anyCard.last10Average
+        : (typeof anyCard?.l10Average === 'number' && Number.isFinite(anyCard.l10Average) && anyCard.l10Average > 0
+          ? anyCard.l10Average
+          : 0));
+  const bonusPct = typeof card.bonus === 'number' && Number.isFinite(card.bonus) ? card.bonus : 0;
+  const bonusMultiplier = 1 + bonusPct / 100;
+  return Math.round(rawBase * bonusMultiplier * 10) / 10;
 };
 
 /**
-  Algoritmo di ottimizzazione automatica: seleziona le migliori carte disponibili per ogni ruolo
+ * Algoritmo di ottimizzazione: seleziona le carte col miglior punteggio reale per ogni ruolo
  */
 export const optimizeLineup = (availableCards: UserCard[]): ProposedLineup => {
   const cardsWithScores = availableCards.map((c) => ({
@@ -54,7 +63,6 @@ export const optimizeLineup = (availableCards: UserCard[]): ProposedLineup => {
   const fwd = getBestForPosition('Forward', usedCardIds);
   if (fwd) usedCardIds.add(fwd.id);
 
-  // Per lo slot EXTRA prende la carta rimasta col punteggio più alto in qualsiasi ruolo
   const remainingCandidates = cardsWithScores
     .filter((item) => !usedCardIds.has(item.card.id))
     .sort((a, b) => b.score - a.score);

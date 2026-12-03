@@ -87,6 +87,18 @@ interface LineupBuilderProps {
   currentLang?: Lang;
   liveGameWeek?: OfficialGameWeekInfo | null;
   upcomingGameWeek?: OfficialGameWeekInfo | null;
+  activeLineups?: Array<{
+    lineupId?: string | null;
+    draft?: boolean;
+    fixtureSlug?: string | null;
+    gameWeek?: number | string | null;
+    aasmState?: string | null;
+    startDate?: string | null;
+    endDate?: string | null;
+    cardIds?: string[];
+    cardSlugs?: string[];
+  }>;
+  officialGameWeeks?: OfficialGameWeekInfo[];
 }
 
 interface ArenaRoom {
@@ -387,11 +399,18 @@ export default function LineupBuilder({
   cards,
   currentLang = 'IT',
   liveGameWeek,
-  upcomingGameWeek
+  upcomingGameWeek,
+  activeLineups = [],
+  officialGameWeeks = []
 }: LineupBuilderProps) {
   const t = (key: string) => translations[currentLang]?.[key] || translations['IT']?.[key] || key;
+  const syncedLineupsCount = Array.isArray(activeLineups) ? activeLineups.length : 0;
+  const syncedGameWeeksCount = Array.isArray(officialGameWeeks) ? officialGameWeeks.length : 0;
+  const lineupSyncSummary = `SO5 Lineups: ${syncedLineupsCount} ? GW: ${syncedGameWeeksCount}`;
 
   const [selectedRoom, setSelectedRoom] = useState<ArenaRoom>(ARENA_ROOMS[0]);
+  void lineupSyncSummary;
+  const hasOfficialSyncData = syncedLineupsCount > 0 || syncedGameWeeksCount > 0;
 
   const [gwState, setGwState] = useState<{
     liveGameWeek: OfficialGameWeekInfo | null;
@@ -678,6 +697,12 @@ export default function LineupBuilder({
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6 text-white">
+      <div className="mb-3 px-3 py-2 rounded-xl border border-zinc-800 bg-zinc-900/70 text-xs text-zinc-300 flex flex-wrap items-center justify-between gap-2">
+        <span>Sincronizzazione ufficiale Sorare: <strong>{lineupSyncSummary}</strong>{(() => { const liveRef = (gwState.liveGameWeek as any)?.slug || (gwState.liveGameWeek as any)?.name || (gwState.liveGameWeek as any)?.id; const nextRef = (gwState.upcomingGameWeek as any)?.slug || (gwState.upcomingGameWeek as any)?.name || (gwState.upcomingGameWeek as any)?.id; if (liveRef) return ` ? Live GW: ${liveRef}`; if (nextRef) return ` ? Next GW: ${nextRef}`; return ""; })()}</span>
+        <span className={hasOfficialSyncData ? 'text-emerald-400' : 'text-zinc-400'}>
+          {hasOfficialSyncData ? 'Dati live collegati' : 'In attesa di sincronizzazione carte'}
+        </span>
+      </div>
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-gray-900 p-6 rounded-xl border border-gray-800">
         <div>
           <h1 className="text-2xl font-bold text-[#ffea00]">Suggeritore Arena Rooms</h1>
