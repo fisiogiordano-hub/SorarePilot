@@ -245,6 +245,32 @@ function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+/* SORARE_GRAPHQL_FILE_DUMP_HELPER */
+const GRAPHQL_DUMP_DIR = path.join(__dirname, 'data', 'graphql');
+function dumpSorareGraphQLData(source, query, variables, payload) {
+  try {
+    if (!payload) return;
+    fs.mkdirSync(GRAPHQL_DUMP_DIR, { recursive: true });
+    const opMatch = typeof query === 'string' ? query.match(/\b(?:query|mutation)\s+([A-Za-z0-9_]+)/) : null;
+    const opName = (opMatch && opMatch[1]) ? opMatch[1] : source || 'graphql';
+    const safeName = String(opName).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
+    const nowIso = new Date().toISOString();
+    const stamp = nowIso.replace(/[:.]/g, '-');
+    const entry = { savedAt: nowIso, source, operationName: opName, variables: variables || {}, payload };
+    console.log('[GraphQL Dump]', { source, opName, dir: GRAPHQL_DUMP_DIR });
+    fs.writeFileSync(path.join(GRAPHQL_DUMP_DIR, `${safeName}.latest.json`), JSON.stringify(entry, null, 2), "utf8");
+    fs.writeFileSync(path.join(GRAPHQL_DUMP_DIR, `${safeName}_${stamp}.json`), JSON.stringify(entry, null, 2), "utf8");
+    const masterPath = path.join(GRAPHQL_DUMP_DIR, 'all-graphql-data.json');
+    let master = {};
+    if (fs.existsSync(masterPath)) {
+      try { master = JSON.parse(fs.readFileSync(masterPath, 'utf8')); } catch (_) { master = {}; }
+    }
+    master[safeName] = entry;
+    fs.writeFileSync(masterPath, JSON.stringify(master, null, 2), "utf8");
+  } catch (err) {
+    console.error('[GraphQL Dump Error]:', err && err.message ? err.message : err);
+  }
+}
 async function sorareGraphQL(query, variables = {}, token = null, options = {}) {
   const { cacheTtlMs = 0, cacheKey = null, retries = 1 } = options;
 
@@ -279,7 +305,8 @@ async function sorareGraphQL(query, variables = {}, token = null, options = {}) 
 
           const result = await response.json();
 
-          if (!response.ok) {
+          dumpSorareGraphQLData('sorareGraphQL', query, variables, result);
+if (!response.ok) {
             const err = new Error(
               result.errors?.[0]?.message ||
               `Errore HTTP Sorare: ${response.status}`
@@ -643,6 +670,7 @@ app.post('/api/floor-prices', async (req, res) => {
     });
     if (!resp.ok) return res.json({ prices: {}, warning: 'upstream_' + resp.status });
     const json = await resp.json();
+    dumpSorareGraphQLData('floorPrices', query, { slugs }, json);
     if (Array.isArray(json?.errors) && json.errors.length > 0) {
       console.warn('[floor-prices] Sorare GraphQL errors:', JSON.stringify(json.errors.slice(0, 3)));
     }
@@ -853,6 +881,7 @@ async function fetchAcquisitionBatch(slugBatch, token, userSlug) {
       );
 
       const json = await resp.json().catch(() => null);
+      if (json) dumpSorareGraphQLData('cardsAcquisition', CARDS_ACQUISITION_QUERY, { slugs: slugBatch }, json);
       const rawCards = Array.isArray(json?.data?.anyCards) ? json.data.anyCards : [];
 
       const map = {};
@@ -2839,6 +2868,32 @@ maintenanceTimer.unref();
 // -------------------------------------------------------------
 
 console.log('[LISTEN_CHECK] avvio listen su porta:', PORT);
+app.get('/api/graphql/saved-data', (req, res) => {
+  try {
+    const dumpDir = typeof GRAPHQL_DUMP_DIR !== 'undefined' ? GRAPHQL_DUMP_DIR : path.join(__dirname, 'data', 'graphql');
+    if (!fs.existsSync(dumpDir)) {
+      return res.json({ ok: true, count: 0, operations: {}, files: [] });
+    }
+    const files = fs.readdirSync(dumpDir).filter((f) => f.endsWith('.json'));
+    const masterPath = path.join(dumpDir, 'all-graphql-data.json');
+    let operations = {};
+    if (fs.existsSync(masterPath)) {
+      try { operations = JSON.parse(fs.readFileSync(masterPath, 'utf8')); } catch (_) { operations = {}; }
+    }
+    const snapshots = files
+      .filter((f) => f !== 'all-graphql-data.json')
+      .map((f) => {
+        try {
+          return { file: f, content: JSON.parse(fs.readFileSync(path.join(dumpDir, f), 'utf8')) };
+        } catch (_) {
+          return { file: f, content: null };
+        }
+      });
+    return res.json({ ok: true, count: Object.keys(operations).length, operations, snapshots });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err && err.message ? err.message : String(err) });
+  }
+});
 const server = app.listen(PORT, () => {
   console.log('======================================');
   console.log('ðŸš€ SERVER SORAREPILOT ATTIVO');
