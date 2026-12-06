@@ -2,7 +2,7 @@
 const CACHE_STORAGE_KEY = 'sorare_pilot_floor_prices_v1';
 const CACHE_TTL_MS = 15 * 60 * 1000;
 const BATCH_SIZE = 30;
-const BATCH_DELAY_MS = 350;
+const BATCH_DELAY_MS = 950;
 
 interface CachedFloorEntry {
   floorPriceEur: number | null;
@@ -84,8 +84,22 @@ async function fetchBatchFromBackend(slugs: string[]): Promise<Record<string, nu
       body: JSON.stringify({ slugs }),
     });
     if (resp.status === 429) {
-      await sleep(1500);
-      return null;
+      const retryAfter = Number(resp.headers.get('retry-after')) || 0;
+      await sleep(Math.max(retryAfter * 1000, 2500));
+      const retryResp = await fetch(BACKEND_FLOOR_PRICES_ENDPOINT, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ slugs }),
+      });
+      if (!retryResp.ok) return null;
+      const retryData = await retryResp.json();
+      if (!retryData || typeof retryData.prices !== 'object' || !retryData.prices) return null;
+      const retryMap: Record<string, number> = {};
+      for (const [k, v] of Object.entries(retryData.prices)) {
+        const n = typeof v === 'number' ? v : Number(v);
+        if (k && Number.isFinite(n) && n > 0) retryMap[k] = Number(n.toFixed(2));
+      }
+      return retryMap;
     }
     if (!resp.ok) return null;
     const data = await resp.json();

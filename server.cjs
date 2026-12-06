@@ -9,7 +9,6 @@ const path = require('path');
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
-const MISSIONS_FILE = path.join(__dirname, 'missioni-oggi.json');
 const SALES_TRACKER_FILE = path.join(__dirname, 'sales-tracker.json');
 const DIST_DIR = path.join(__dirname, 'dist');
 const SORARE_API = process.env.SORARE_API_URL || 'https://api.sorare.com/graphql';
@@ -655,268 +654,293 @@ app.get('/api/health', (req, res) => {
 app.post('/api/floor-prices', async (req, res) => {
   try {
     const rawSlugs = Array.isArray(req.body?.slugs) ? req.body.slugs : [];
-    const slugs = Array.from(new Set(rawSlugs.map((s) => (typeof s === 'string' ? s.trim() : '')).filter(Boolean))).slice(0, 50);
+    const slugs = Array.from(
+      new Set(rawSlugs.map((s) => (typeof s === 'string' ? s.trim() : '')).filter(Boolean))
+    ).slice(0, 40);
     if (slugs.length === 0) return res.json({ prices: {} });
-    const query = `query FloorPricesBySlugs($slugs: [String!]!) { anyCards(slugs: $slugs) { slug publicMinPrices { eurCents } privateMinPrices { eurCents } } }`;
-    const headers = { 'Content-Type': 'application/json' };
+
+    const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
     const apiKey = process.env.SORARE_API_KEY || req.headers['x-sorare-api-key'] || '';
     if (String(apiKey).trim()) headers['API-KEY'] = String(apiKey).trim();
     const authHeader = req.headers['authorization'] || process.env.SORARE_AUTHORIZATION || '';
     if (String(authHeader).trim()) headers['Authorization'] = String(authHeader).trim();
-    const resp = await fetch('https://api.sorare.com/graphql', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ query, variables: { slugs } })
-    });
-    if (!resp.ok) return res.json({ prices: {}, warning: 'upstream_' + resp.status });
-    const json = await resp.json();
-    dumpSorareGraphQLData('floorPrices', query, { slugs }, json);
-    if (Array.isArray(json?.errors) && json.errors.length > 0) {
-      console.warn('[floor-prices] Sorare GraphQL errors:', JSON.stringify(json.errors.slice(0, 3)));
-    }
-    const cards = Array.isArray(json?.data?.anyCards) ? json.data.anyCards : [];
+
     const toEur = (v) => {
       const n = typeof v === 'number' ? v : Number(v);
       return Number.isFinite(n) && n > 0 ? Number((n / 100).toFixed(2)) : null;
     };
+
     const prices = {};
-    for (const card of cards) {
-      const s = typeof card?.slug === 'string' ? card.slug.trim() : '';
-      if (!s) continue;
-      const val = toEur(card?.publicMinPrices?.eurCents) ?? toEur(card?.privateMinPrices?.eurCents);
-      if (val !== null && val > 0) prices[s] = val;
+    const dumpBundle = { marketCards: [], fallbackAcquisitions: {} };
+
+    const marketQuery = `
+      query FloorPricesBySlugs($slugs: [String!]) {
+        anyCards(slugs: $slugs) {
+          slug
+          rarityTyped
+          liveSingleSaleOffer {
+            receiverSide {
+              amounts {
+                eurCents
+                usdCents
+              }
+            }
+          }
+          publicMinPrices {
+            eurCents
+            usdCents
+          }
+          privateMinPrices {
+            eurCents
+            usdCents
+          }
+        }
+      }
+    `;
+
+    const chunkSize = 20;
+    for (let i = 0; i < slugs.length; i += chunkSize) {
+      const batch = slugs.slice(i, i + chunkSize);
+      try {
+        const resp = await fetch('https://api.sorare.com/graphql', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ query: marketQuery, variables: { slugs: batch } })
+        });
+        if (!resp.ok) continue;
+        const json = await resp.json().catch(() => null);
+        const cards = json?.data?.anyCards;
+        if (Array.isArray(cards)) {
+          dumpBundle.marketCards.push(...cards);
+          for (const c of cards) {
+            const slug = c?.slug;
+            if (!slug) continue;
+            const liveEur =
+              toEur(c?.liveSingleSaleOffer?.receiverSide?.amounts?.eurCents) ??
+              toEur(c?.liveSingleSaleOffer?.receiverSide?.amounts?.usdCents);
+            const minEur =
+              toEur(c?.publicMinPrices?.eurCents) ??
+              toEur(c?.privateMinPrices?.eurCents) ??
+              toEur(c?.publicMinPrices?.usdCents) ??
+              toEur(c?.privateMinPrices?.usdCents);
+            const chosen = liveEur ?? minEur;
+            if (chosen !== null && chosen > 0) {
+              prices[slug] = chosen;
+            }
+          }
+        }
+      } catch {}
     }
+
+    const missingSlugs = slugs.filter((s) => !(typeof prices[s] === 'number' && prices[s] > 0));
+    if (missingSlugs.length > 0) {
+      const acqQuery = `
+        query FloorFallbackAcquisitions($slugs: [String!]) {
+          anyCards(slugs: $slugs) {
+            slug
+            ownershipHistory {
+              from
+              transferType
+              amounts {
+                eurCents
+                usdCents
+              }
+            }
+          }
+        }
+      `;
+
+      for (let i = 0; i < missingSlugs.length; i += 10) {
+        const batch = missingSlugs.slice(i, i + 10);
+        try {
+          const resp = await fetch('https://api.sorare.com/graphql', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ query: acqQuery, variables: { slugs: batch } })
+          });
+          if (!resp.ok) continue;
+          const json = await resp.json().catch(() => null);
+          const cards = json?.data?.anyCards;
+          if (!Array.isArray(cards)) continue;
+          for (const c of cards) {
+            const slug = c?.slug;
+            if (!slug) continue;
+            const hist = Array.isArray(c?.ownershipHistory) ? c.ownershipHistory : [];
+            let bestHistEur = null;
+            for (const h of hist) {
+              const cand =
+                toEur(h?.amounts?.eurCents) ??
+                toEur(h?.amounts?.usdCents) ??
+                toEur(h?.deal?.senderSide?.amounts?.eurCents) ??
+                toEur(h?.deal?.senderSide?.amounts?.usdCents) ??
+                toEur(h?.deal?.receiverSide?.amounts?.eurCents) ??
+                toEur(h?.deal?.receiverSide?.amounts?.usdCents);
+              if (cand !== null && cand > 0) {
+                bestHistEur = cand;
+              }
+            }
+            dumpBundle.fallbackAcquisitions[slug] = bestHistEur;
+            if (bestHistEur !== null && bestHistEur > 0) {
+              prices[slug] = bestHistEur;
+            }
+          }
+        } catch {}
+      }
+    }
+
+    dumpSorareGraphQLData('floorPrices', 'FloorPricesBySlugs', { slugs }, dumpBundle);
     return res.json({ prices });
   } catch (err) {
     return res.json({ prices: {}, warning: err?.message || 'floor_error' });
   }
 });
 
-// -------------------------------------------------------------
-// CALLBACK OAUTH SORARE (SCAMBIO CODE -> ACCESS TOKEN)
-// -------------------------------------------------------------
+const ACQUISITION_BATCH_SIZE = 15;
 
-// -------------------------------------------------------------
-// STORICO ACQUISIZIONI CARTE (ASTE, ACQUISTI DIRETTI, SCAMBI)
-// -------------------------------------------------------------
+function toEurFromAmountObj(amounts, usdRate = Number(process.env.USD_TO_EUR) || 0.92) {
+  if (!amounts || typeof amounts !== 'object') return null;
+  const eurCents = Number(amounts.eurCents);
+  if (Number.isFinite(eurCents) && eurCents > 0) {
+    return Number((eurCents / 100).toFixed(2));
+  }
+  const usdCents = Number(amounts.usdCents);
+  if (Number.isFinite(usdCents) && usdCents > 0) {
+    return Number(((usdCents / 100) * usdRate).toFixed(2));
+  }
+  return null;
+}
 
-const ACQUISITION_BATCH_SIZE = 10;
-const ACQUISITION_CACHE_TTL_MS = 10 * 60 * 1000;
+function classifyAcquisitionKind(transferType, dealType, trade) {
+  const t = String(transferType || '').toLowerCase();
+  const d = String(dealType || '').toLowerCase();
+  if (trade || t.includes('trade') || d.includes('trade')) return 'trade';
+  if (t.includes('auction') || d.includes('auction')) return 'auction';
+  if (t.includes('direct') || t.includes('purchase') || t.includes('sale') || d.includes('single_sale')) {
+    return 'direct_purchase';
+  }
+  return 'other';
+}
 
-const CARDS_ACQUISITION_QUERY = `
-  query CardsAcquisitionBySlugs($slugs: [String!]!) {
-    anyCards(slugs: $slugs) {
-      slug
-      ... on Card {
+async function fetchAcquisitionBatch(slugs, token, userSlug) {
+  const result = {};
+  for (const slug of slugs) {
+    result[slug] = {
+      slug,
+      name: null,
+      latestAcquisition: null,
+      history: []
+    };
+  }
+  if (!Array.isArray(slugs) || slugs.length === 0) return result;
+
+  const query = `
+    query CardsAcquisitionBySlugs($slugs: [String!]) {
+      anyCards(slugs: $slugs) {
+        slug
         name
         ownershipHistory {
           from
-          transferType
           amounts {
             eurCents
             usdCents
-            gbpCents
-          }
-          user {
-            id
-            slug
-          }
-          deal {
-            __typename
-            ... on TokenAuction {
-              id
-            }
-            ... on TokenPrimaryOffer {
-              id
-            }
-            ... on TokenOffer {
-              id
-              acceptedAt
-              dealStatus
-              senderSide {
-                amounts {
-                  eurCents
-                  usdCents
-                }
-                anyCards {
-                  ... on Card {
-                    slug
-                    name
-                  }
-                }
-              }
-              receiverSide {
-                amounts {
-                  eurCents
-                  usdCents
-                }
-                anyCards {
-                  ... on Card {
-                    slug
-                    name
-                  }
-                }
-              }
-            }
           }
         }
       }
     }
-  }
-`;
+  `;
 
-function centsToEur(v) {
-  const n = typeof v === 'number' ? v : Number(v);
-  return Number.isFinite(n) && n > 0 ? Number((n / 100).toFixed(2)) : null;
-}
+  try {
+    const data = await sorareGraphQL(query, { slugs }, token || undefined, {
+      cacheKey: `acq:${String(userSlug || 'anon')}:${slugs.join(',')}`,
+      cacheTtlMs: 60000
+    });
 
-function classifyTransferEntry(entry, targetUserSlug = '') {
-  const transferType = String(entry?.transferType || '').toUpperCase();
-  const deal = entry?.deal || null;
-  const dealType = String(deal?.__typename || '');
-  const buyerSlug = String(entry?.user?.slug || '').toLowerCase();
-  const normalizedUserSlug = String(targetUserSlug || '').trim().toLowerCase();
+    const cards = Array.isArray(data?.anyCards) ? data.anyCards : [];
+    const targetUser = String(userSlug || '').trim().toLowerCase();
 
-  const directEur = centsToEur(entry?.amounts?.eurCents);
-  const directUsd = centsToEur(entry?.amounts?.usdCents);
+    for (const card of cards) {
+      const slug = String(card?.slug || '').trim();
+      if (!slug || !result[slug]) continue;
+      result[slug].name = card?.name || null;
 
-  const isTrade =
-    dealType === 'TokenOffer' ||
-    transferType.includes('TRADE') ||
-    transferType.includes('DIRECT_OFFER');
+      const rawHist = card?.ownershipHistory;
 
-  const isAuction =
-    !isTrade &&
-    (dealType === 'TokenAuction' ||
-      transferType.includes('AUCTION'));
+      const nodes = Array.isArray(rawHist) ? rawHist : (Array.isArray(rawHist?.nodes) ? rawHist.nodes : []);
+      const history = [];
 
-  const isDirectPurchase =
-    !isTrade &&
-    !isAuction &&
-    (dealType === 'TokenPrimaryOffer' ||
-      transferType.includes('INSTANT_BUY') ||
-      transferType.includes('SINGLE_SALE') ||
-      transferType.includes('BUY_OFFER') ||
-      transferType.includes('PURCHASE'));
+      for (const node of nodes) {
+        const toSlug = String(node?.to?.slug || '').trim().toLowerCase();
+        const isAcquiredByUser = targetUser ? toSlug === targetUser : null;
 
-  let kind = 'other';
-  if (isTrade) kind = 'trade';
-  else if (isAuction) kind = 'auction';
-  else if (isDirectPurchase) kind = 'direct_purchase';
-
-  const senderCards = Array.isArray(deal?.senderSide?.anyCards)
-    ? deal.senderSide.anyCards.map((c) => c?.slug).filter(Boolean)
-    : [];
-  const receiverCards = Array.isArray(deal?.receiverSide?.anyCards)
-    ? deal.receiverSide.anyCards.map((c) => c?.slug).filter(Boolean)
-    : [];
-
-  const senderEur = centsToEur(deal?.senderSide?.amounts?.eurCents);
-  const receiverEur = centsToEur(deal?.receiverSide?.amounts?.eurCents);
-
-  const costEur =
-    directEur ??
-    (kind === 'trade' ? (senderEur ?? receiverEur) : null);
-
-  return {
-    kind,
-    transferType: transferType || 'UNKNOWN',
-    dealType: dealType || null,
-    from: entry?.from || null,
-    toUserSlug: entry?.user?.slug || null,
-    isAcquiredByUser: normalizedUserSlug ? buyerSlug === normalizedUserSlug : null,
-    costEur,
-    costUsd: directUsd,
-    acceptedAt: deal?.acceptedAt || null,
-    dealStatus: deal?.dealStatus || null,
-    trade: isTrade
-      ? {
-          dealId: deal?.id || null,
-          senderCards,
-          receiverCards,
-          senderEur,
-          receiverEur
-        }
-      : null
-  };
-}
-
-async function fetchAcquisitionBatch(slugBatch, token, userSlug) {
-  const sortedKey = [...slugBatch].sort().join(',');
-  const scope = token ? getUserScope(token) : 'public';
-  const cacheKey = `acq:${scope}:${sortedKey}`;
-
-  const cached = responseCache.get(cacheKey);
-  if (cached) return cached;
-
-  if (inFlightRequests.has(cacheKey)) {
-    return inFlightRequests.get(cacheKey);
-  }
-
-  const promise = (async () => {
-    try {
-      const headers = {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json'
-      };
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      } else if (process.env.SORARE_AUTHORIZATION) {
-        headers['Authorization'] = String(process.env.SORARE_AUTHORIZATION).trim();
-      }
-      const apiKey = process.env.SORARE_API_KEY || '';
-      if (String(apiKey).trim()) {
-        headers['API-KEY'] = String(apiKey).trim();
-      }
-
-      const resp = await sorareSemaphore.run(() =>
-        fetchWithTimeout('https://api.sorare.com/graphql', {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            query: CARDS_ACQUISITION_QUERY,
-            variables: { slugs: slugBatch }
-          })
-        })
-      );
-
-      const json = await resp.json().catch(() => null);
-      if (json) dumpSorareGraphQLData('cardsAcquisition', CARDS_ACQUISITION_QUERY, { slugs: slugBatch }, json);
-      const rawCards = Array.isArray(json?.data?.anyCards) ? json.data.anyCards : [];
-
-      const map = {};
-      for (const rawCard of rawCards) {
-        const slug = typeof rawCard?.slug === 'string' ? rawCard.slug.trim() : '';
-        if (!slug) continue;
-
-        const history = Array.isArray(rawCard?.ownershipHistory)
-          ? rawCard.ownershipHistory.map((item) => classifyTransferEntry(item, userSlug))
+        const senderDeal = node?.deal?.senderSide || null;
+        const receiverDeal = node?.deal?.receiverSide || null;
+        const senderCards = Array.isArray(senderDeal?.cards)
+          ? senderDeal.cards.map((c) => String(c?.slug || '').trim()).filter(Boolean)
+          : [];
+        const receiverCards = Array.isArray(receiverDeal?.cards)
+          ? receiverDeal.cards.map((c) => String(c?.slug || '').trim()).filter(Boolean)
           : [];
 
-        const latestAcquisition =
-          [...history]
-            .reverse()
-            .find((h) => h.isAcquiredByUser === true || h.kind !== 'other') ||
-          history[history.length - 1] ||
-          null;
+        const hasTradeDetails = Boolean(senderDeal || receiverDeal);
+        const kind = classifyAcquisitionKind(null, null, hasTradeDetails);
 
-        map[slug] = {
-          slug,
-          name: rawCard?.name || null,
-          latestAcquisition,
-          history
+        const directEur = toEurFromAmountObj(node?.amounts);
+        const senderEur = toEurFromAmountObj(senderDeal?.amounts);
+        const receiverEur = toEurFromAmountObj(receiverDeal?.amounts);
+
+        let costEur = directEur;
+        if (costEur === null) {
+          if (isAcquiredByUser === true && receiverEur !== null) {
+            costEur = receiverEur;
+          } else if (senderEur !== null) {
+            costEur = senderEur;
+          } else if (receiverEur !== null) {
+            costEur = receiverEur;
+          }
+        }
+
+        const entry = {
+          kind,
+          transferType: hasTradeDetails ? 'trade' : 'transfer',
+          dealType: hasTradeDetails ? 'deal' : null,
+          from: node?.from || null,
+          toUserSlug: node?.to?.slug || null,
+          isAcquiredByUser,
+          costEur,
+          costUsd: null,
+          acceptedAt: null,
+          dealStatus: node?.deal?.status || null,
+          trade: hasTradeDetails
+            ? {
+                dealId: node?.deal?.id || null,
+                senderCards,
+                receiverCards,
+                senderEur,
+                receiverEur
+              }
+            : null
         };
+
+        history.push(entry);
       }
 
-      responseCache.set(cacheKey, map, ACQUISITION_CACHE_TTL_MS);
-      return map;
-    } finally {
-      inFlightRequests.delete(cacheKey);
-    }
-  })();
+      const preferred =
+        targetUser
+          ? history.find((item) => item.isAcquiredByUser === true && item.costEur !== null) ||
+            history.find((item) => item.isAcquiredByUser === true) ||
+            history.find((item) => item.costEur !== null) ||
+            history[0] ||
+            null
+          : history.find((item) => item.costEur !== null) || history[0] || null;
 
-  inFlightRequests.set(cacheKey, promise);
-  return promise;
+      result[slug].history = history;
+      result[slug].latestAcquisition = preferred;
+    }
+  } catch (err) {
+    console.warn('[cards-acquisition] errore batch:', err?.message || err);
+  }
+
+  return result;
 }
 
 app.post('/api/cards-acquisition', async (req, res) => {
@@ -1223,8 +1247,117 @@ app.post('/api/login', async (req, res) => {
 // LETTURA DELLE MISSIONI GIORNALIERE DAL JSON (CON CACHE)
 // -------------------------------------------------------------
 
-async function loadFormattedMissionsCached() {
-  const cacheKey = 'missions:daily';
+const DAILY_MISSIONS_GRAPHQL_QUERY = `
+query DailyMissionsLiveContext {
+  so5 {
+    so5Fixtures(sport: FOOTBALL, first: 10) {
+      nodes {
+        id
+        slug
+        gameWeek
+        displayName
+        aasmState
+        startDate
+        endDate
+      }
+    }
+  }
+}
+`;
+
+const DAILY_MISSIONS_AUTH_QUERY = `
+query DailyMissionsAuthContext {
+  so5 {
+    so5Fixtures(sport: FOOTBALL, first: 10) {
+      nodes {
+        id
+        slug
+        gameWeek
+        displayName
+        aasmState
+        startDate
+        endDate
+        mySo5Lineups {
+          id
+          draft
+        }
+      }
+    }
+  }
+}
+`;
+
+function classifyMissionType(title = '', description = '') {
+  const text = (`${title} ${description}`).toLowerCase();
+  if (text.includes('intercett')) return 'INTERCEPTIONS';
+  if (text.includes('assist')) return 'ASSISTS';
+  if (text.includes('gol') || text.includes('goal')) return 'GOALS';
+  if (text.includes('passaggi') || text.includes('pass')) return 'PASSES';
+  return 'DECISIVE';
+}
+
+function mapRawMissionEntries(rawEntries = []) {
+  return rawEntries
+    .map((entry, index) => {
+      const title = String((entry && (entry.title || entry.titolo || entry.name)) || '').trim();
+      const description = String((entry && (entry.description || entry.descrizione || entry.subtitle)) || '').trim();
+      if (!title && !description) return null;
+      const safeTitle = title || (`Missione ${index + 1}`);
+      const safeDescription = description || 'Missione giornaliera Sorare';
+      return {
+        id: String((entry && entry.id) || (`mission-${index + 1}`)),
+        title: safeTitle,
+        type: classifyMissionType(safeTitle, safeDescription),
+        description: safeDescription,
+        reward: String((entry && entry.reward) || 'Premio Giornaliero Sorare'),
+        requiredCount: Number((entry && entry.requiredCount) || 3),
+        selectedCards: [null, null, null],
+        completed: Boolean(entry && entry.completed),
+        rawText: `${safeTitle}\n${safeDescription}`
+      };
+    })
+    .filter(Boolean);
+}
+
+function mapFixturesToMissionEntries(fixtureNodes = []) {
+  const activeFixtures = fixtureNodes.filter((f) =>
+    f && ['started', 'opened'].includes(String(f.aasmState || '').toLowerCase())
+  );
+  const pool = activeFixtures.length > 0 ? activeFixtures : fixtureNodes.slice(0, 3);
+
+  return pool.map((fixture, idx) => {
+    const label = fixture.displayName || fixture.slug || `Fixture ${idx + 1}`;
+    const gwPart = fixture.gameWeek ? ` (GW ${fixture.gameWeek})` : '';
+    const lineupsCount = Array.isArray(fixture.mySo5Lineups) ? fixture.mySo5Lineups.length : 0;
+    const hasSubmittedLineup = Array.isArray(fixture.mySo5Lineups)
+      ? fixture.mySo5Lineups.some((l) => l && l.draft === false)
+      : false;
+
+    return {
+      id: String(fixture.id || fixture.slug || `fixture-${idx + 1}`),
+      title: `${label}${gwPart}`,
+      type: 'DECISIVE',
+      description: `Stato: ${fixture.aasmState || 'n/d'} • Formazioni utente: ${lineupsCount}`,
+      reward: 'Premio Competizione Sorare',
+      requiredCount: 3,
+      selectedCards: [null, null, null],
+      completed: hasSubmittedLineup,
+      fixtureSlug: fixture.slug || null,
+      gameWeek: fixture.gameWeek || null,
+      aasmState: fixture.aasmState || null,
+      endDate: fixture.endDate || null
+    };
+  });
+}
+
+async function loadFormattedMissionsCached(token = null) {
+  const effectiveToken = String(token || process.env.SORARE_TOKEN || '').trim() || null;
+  const tokenScope = effectiveToken
+    ? (typeof getUserScope === 'function'
+      ? getUserScope(effectiveToken)
+      : require('crypto').createHash('sha256').update(effectiveToken).digest('hex').slice(0, 12))
+    : 'public';
+  const cacheKey = `missions:daily:${tokenScope}`;
   const cached = responseCache.get(cacheKey);
   if (cached) {
     return cached;
@@ -1234,124 +1367,112 @@ async function loadFormattedMissionsCached() {
     const again = responseCache.get(cacheKey);
     if (again) return again;
 
-    const fileData = await fsp.readFile(MISSIONS_FILE, 'utf8');
-    const parsedData = JSON.parse(fileData.replace(/^\uFEFF/, ''));
+    let gqlData = null;
+    let usedAuth = false;
 
-    if (!Array.isArray(parsedData.missioni)) {
-      const err = new Error('Formato missioni-oggi.json non valido.');
-      err.statusCode = 400;
-      throw err;
+    if (effectiveToken) {
+      try {
+        gqlData = await sorareGraphQL(
+          DAILY_MISSIONS_AUTH_QUERY,
+          {},
+          effectiveToken,
+          { cacheKey: `graphql:missions:daily:auth`, cacheTtlMs: MISSIONS_CACHE_TTL_MS, retries: 0 }
+        );
+        usedAuth = true;
+      } catch (_) {
+        gqlData = null;
+        usedAuth = false;
+      }
     }
 
-    const dynamicMissions = parsedData.missioni
-      .map((mission, index) => {
-        let title = '';
-        let description = '';
-        let rawText = '';
+    if (!gqlData) {
+      gqlData = await sorareGraphQL(
+        DAILY_MISSIONS_GRAPHQL_QUERY,
+        {},
+        null,
+        { cacheKey: `graphql:missions:daily:public`, cacheTtlMs: MISSIONS_CACHE_TTL_MS }
+      );
+    }
 
-        if (
-          mission &&
-          typeof mission === 'object' &&
-          !Array.isArray(mission)
-        ) {
-          title = String(mission.titolo || '').trim();
-          description = String(mission.descrizione || '').trim();
-          rawText = `${title}\n${description}`;
-        } else if (typeof mission === 'string') {
-          const lines = mission
-            .split(/\r?\n/)
-            .map(line => line.trim())
-            .filter(Boolean);
+    const extractedEntries = Array.isArray(gqlData && gqlData.dailyMissions)
+      ? gqlData.dailyMissions
+      : [];
+    const fixtureNodes = (gqlData && gqlData.so5 && gqlData.so5.so5Fixtures && gqlData.so5.so5Fixtures.nodes) || [];
+    const dynamicMissions = extractedEntries.length > 0
+      ? mapRawMissionEntries(extractedEntries)
+      : mapFixturesToMissionEntries(fixtureNodes);
 
-          title = lines[0] || '';
-          description = lines.slice(1).join(' ');
-          rawText = mission;
-        }
-
-        if (!title || !description) {
-          return null;
-        }
-
-        const normalizedTitle = title.toLowerCase();
-        let type = 'DECISIVE';
-
-        if (normalizedTitle.includes('intercetto')) {
-          type = 'INTERCEPTIONS';
-        } else if (normalizedTitle.includes('assist')) {
-          type = 'ASSISTS';
-        } else if (normalizedTitle.includes('gol')) {
-          type = 'GOALS';
-        } else if (normalizedTitle.includes('passaggio')) {
-          type = 'PASSES';
-        }
-
-        return {
-          id: `mission-${index + 1}`,
-          title,
-          type,
-          description,
-          reward: 'Premio Giornaliero Sorare',
-          requiredCount: 3,
-          selectedCards: [null, null, null],
-          completed: false,
-          rawText
-        };
-      })
-      .filter(Boolean);
+    const primaryFixture = fixtureNodes.find((f) =>
+      f && ['started', 'opened'].includes(String(f.aasmState || '').toLowerCase())
+    ) || fixtureNodes[0];
+    const activeDate = (primaryFixture && (primaryFixture.startDate || primaryFixture.endDate)) || new Date().toISOString();
 
     const payload = {
       success: true,
+      source: usedAuth ? 'graphql-auth' : 'graphql-public',
       missions: dynamicMissions,
       total: dynamicMissions.length,
-      date: parsedData.data || null
+      date: activeDate
     };
 
     responseCache.set(cacheKey, payload, MISSIONS_CACHE_TTL_MS);
     return payload;
   });
 }
-
-async function syncDailyMissionsFromSorare(_forceRefresh){
-  responseCache.deleteByPrefix('missions:');
-  try {
-    const raw = await fsp.readFile(MISSIONS_FILE, 'utf8');
-    const existing = JSON.parse(raw.replace(/^\uFEFF/, ''));
-    if (existing && Array.isArray(existing.missioni)) {
-      return existing;
-    }
-  } catch {
-    // Se il file non esiste ancora o non e' valido, restituiamo stato vuoto senza usare Puppeteer
-  }
-  return { data: new Date().toISOString(), totale: 0, missioni: [] };
+async function syncDailyMissionsFromSorare(forceRefresh = false, token = null) {
+if (forceRefresh) {
+responseCache.deleteByPrefix('missions:');
+}
+const formatted = await loadFormattedMissionsCached(token);
+const missioni = (formatted.missions || []).map(m => ({
+id: m.id,
+titolo: m.title,
+descrizione: m.description,
+tipo: m.type
+}));
+return {
+data: formatted.date || new Date().toISOString(),
+totale: missioni.length,
+missioni
+};
 }
 app.post('/api/extension/missions', async (req, res) => {
-  try {
-    const body = req.body || {};
-    const rawList = Array.isArray(body.missioni) ? body.missioni : (Array.isArray(body.missions) ? body.missions : []);
-    const normalized = rawList.map(m => ({ titolo: String((m && (m.titolo || m.title)) || '').trim(), descrizione: String((m && (m.descrizione || m.description)) || '').trim() })).filter(m => m.titolo);
-    if (normalized.length === 0) return res.status(400).json({ success: false, error: 'Nessuna missione valida ricevuta dall estensione.' });
-    const payloadFile = { data: new Date().toISOString(), totale: normalized.length, missioni: normalized };
-    await fsp.writeFile(MISSIONS_FILE, JSON.stringify(payloadFile, null, 2), 'utf8');
-    responseCache.deleteByPrefix('missions:');
-    const formatted = await loadFormattedMissionsCached();
-    return res.json({ success: true, total: normalized.length, ...formatted });
-  } catch (err) {
-    return res.status(500).json({ success: false, error: err.message });
-  }
+try {
+const body = req.body || {};
+const rawList = Array.isArray(body.missioni) ? body.missioni : (Array.isArray(body.missions) ? body.missions : []);
+const normalized = rawList
+  .map(m => ({
+    titolo: String((m && (m.titolo || m.title)) || '').trim(),
+    descrizione: String((m && (m.descrizione || m.description)) || '').trim()
+  }))
+  .filter(m => m.titolo);
+if (normalized.length === 0) {
+  return res.status(400).json({ success: false, error: 'Nessuna missione valida ricevuta dall estensione.' });
+}
+const authHeader = String((req.headers && (req.headers.authorization || req.headers['x-sorare-token'])) || '').trim();
+const bearerToken = authHeader.replace(/^Bearer\s+/i, '').trim() || String(body.token || '').trim() || null;
+responseCache.deleteByPrefix('missions:');
+const formatted = await loadFormattedMissionsCached(bearerToken);
+return res.json({ success: true, total: normalized.length, ...formatted });
+} catch (err) {
+return res.status(500).json({ success: false, error: err.message });
+}
 });
 app.post('/api/fetch-missions', async (req, res) => {
-  try {
-    const forceRefresh = Boolean(req.body && (req.body.forceRefresh || req.body.refresh));
-    await syncDailyMissionsFromSorare(forceRefresh);
-    const payload = await loadFormattedMissionsCached();
-    return res.json(payload);
-  } catch (error) {
-    if (error.statusCode === 400) return res.status(400).json({ success: false, error: error.message });
-    console.error('Errore recupero missioni:', error);
-    return res.status(500).json({ success: false, error: 'Errore durante il recupero delle missioni: ' + error.message });
-  }
+try {
+const body = req.body || {};
+const forceRefresh = Boolean(body.forceRefresh || body.refresh);
+const authHeader = String((req.headers && (req.headers.authorization || req.headers['x-sorare-token'])) || '').trim();
+const token = authHeader.replace(/^Bearer\s+/i, '').trim() || String(body.token || '').trim() || null;
+await syncDailyMissionsFromSorare(forceRefresh, token);
+const payload = await loadFormattedMissionsCached(token);
+return res.json(payload);
+} catch (error) {
+if (error.statusCode === 400) return res.status(400).json({ success: false, error: error.message });
+console.error('Errore recupero missioni:', error);
+return res.status(500).json({ success: false, error: `Errore durante il recupero delle missioni: ${error.message}` });
+}
 });
-
 // -------------------------------------------------------------
 // SINCRONIZZAZIONE CARTE UTENTE (CACHE + DEDUPLICA + TRACKER)
 // -------------------------------------------------------------
@@ -2765,6 +2886,15 @@ app.post('/api/submit-missions', async (req, res) => {
       submissions.map(async sub => {
         const missionId = sub.missionId || sub.taskId;
         const selectedCardIds = (sub.selectedCards || sub.cardIds).filter(Boolean);
+        if (String(sub.aasmState || '').toLowerCase() === 'started') {
+          return {
+            missionId,
+            fixtureSlug: sub.fixtureSlug || null,
+            gameWeek: sub.gameWeek ?? null,
+            status: 'ERROR',
+            message: 'Fixture già avviata (stato: started); invio formazione bloccato.'
+          };
+        }
 
         try {
           const data = await sorareGraphQL(
@@ -2898,7 +3028,6 @@ const server = app.listen(PORT, () => {
   console.log('======================================');
   console.log('ðŸš€ SERVER SORAREPILOT ATTIVO');
   console.log(`ðŸŒ Porta: ${PORT}`);
-  console.log(`ðŸ“ Missioni: ${MISSIONS_FILE}`);
   console.log(`ðŸ“ Tracker vendite: ${SALES_TRACKER_FILE}`);
   console.log(`ðŸ“¦ Frontend dist: ${DIST_DIR}`);
   console.log(`âš¡ Max concorrenza Sorare: ${SORARE_MAX_CONCURRENCY}`);
@@ -2916,6 +3045,11 @@ function gracefulShutdown(signal) {
 
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+
+
+
+
+
 
 
 

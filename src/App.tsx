@@ -133,6 +133,35 @@ const savePersistedCards = (rawNextCards: SorareCard[]): Promise<void> => {
 import { playInsertCoinReady, formatInsertCoinReady } from './retroCue';
 import React, {useMemo, useState, useEffect, useRef} from 'react';
 import { fetchOfficialFloorPricesBySlugs, applyFloorPricesToCards } from './lib/sorare-floor-prices';
+import { fetchCardsAcquisitionBySlugs, type CardAcquisitionSummary } from './lib/sorare-acquisitions';
+
+function applyAcquisitionsToCards(
+  cardsList: any[],
+  acquisitionsMap: Record<string, CardAcquisitionSummary>
+): any[] {
+  if (!Array.isArray(cardsList) || cardsList.length === 0 || !acquisitionsMap) {
+    return cardsList;
+  }
+  return cardsList.map((card) => {
+    const slug =
+      typeof card?.slug === 'string' && card.slug.trim()
+        ? card.slug.trim()
+        : typeof card?.player?.slug === 'string'
+        ? card.player.slug.trim()
+        : '';
+    const summary = slug ? acquisitionsMap[slug] : undefined;
+    const rawCost = Number(summary?.latestAcquisition?.costEur);
+    if (!Number.isFinite(rawCost) || rawCost <= 0) return card;
+    const costEur = Number(rawCost.toFixed(2));
+    const existingBuy = Number(
+      card?.buyPriceEur ?? card?.buyPrice ?? card?.purchasePriceEur ?? card?.purchasePrice ?? card?.boughtPriceEur ?? 0
+    );
+    const nextBuyPriceEur = Number.isFinite(existingBuy) && existingBuy > 0 ? existingBuy : costEur;
+    const existingCost = Number(card?.costEur ?? 0);
+    const nextCostEur = Number.isFinite(existingCost) && existingCost > 0 ? existingCost : costEur;
+    return { ...card, buyPriceEur: nextBuyPriceEur, costEur: nextCostEur };
+  });
+}
 import { TelegramLogo, XLogo, DiscordLogo, YouTubeLogo } from "./components/SocialIcons";
 import { 
  Users, 
@@ -2234,6 +2263,11 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
  const usedCardIds = new Set<string>();
 
  return missions.map((mission) => {
+ const state = (mission as any).aasmState;
+ if (mission.completed || state === 'started') {
+ return mission;
+ }
+
  const eligible = proCards.filter((c) => isCardFreeAndAvailable(c, usedCardIds));
  
  eligible.sort((a, b) => {
@@ -2286,7 +2320,11 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
  reward: m.reward || 'Reward',
  requiredCount: 3,
  selectedCards: m.selectedCards || [null, null, null],
- completed: m.completed || false
+ completed: m.completed || false,
+ fixtureSlug: m.fixtureSlug || null,
+ gameWeek: m.gameWeek ?? null,
+ aasmState: m.aasmState || null,
+ endDate: m.endDate || null
  }));
 
  setMissions(formattedMissions);
@@ -2304,7 +2342,7 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
  if (elig.length < 3) { setSubmitStatus(t('noCardsAvailableForMission')); return; }
  setIsSubmitting(true); setSubmitStatus(null);
  const nextM = executeAutoFill(); setMissions(nextM);
- const payload = nextM.filter((m) => m.selectedCards && m.selectedCards.some(Boolean)).map((m) => { const raw = m.selectedCards ? m.selectedCards : []; const ch = raw.filter(Boolean) as SorareCard[]; return { missionId: m.id, title: m.title, type: m.type, cardIds: ch.map((c) => c.id) }; });
+ const payload = nextM.filter((m: any) => !m.completed && m.aasmState !== 'started' && m.selectedCards && m.selectedCards.some(Boolean)).map((m: any) => { const raw = m.selectedCards ? m.selectedCards : []; const ch = raw.filter(Boolean) as SorareCard[]; return { missionId: m.id, title: m.title, type: m.type, fixtureSlug: m.fixtureSlug || null, gameWeek: m.gameWeek ?? null, aasmState: m.aasmState || null, cardIds: ch.map((c) => c.id) }; });
  if (payload.length === 0) { setSubmitStatus(t('noEligibleCardsToSend')); setIsSubmitting(false); return; }
  try {
  const h: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -2904,40 +2942,45 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  return age;
  };
 
+ const [saleFloorMap, setSaleFloorMap] = useState<Record<string, number>>({});
+
  const over30Cards = proCards.filter((c: any) => {
  const age = getCardAge(c);
  return age !== null && age > 30;
  });
 
- const capitalGainCards = proCards.filter((c: any) => {
- const currentRaw =
- c?.marketValueEur ??
- c?.currentValueEur ??
- c?.floorPriceEur ??
- c?.valueEur ??
- c?.priceEur;
- const boughtRaw =
- c?.buyPriceEur ??
- c?.buyPrice ??
- c?.purchasePriceEur ??
- c?.purchasePrice ??
- c?.boughtPriceEur ??
- c?.costEur;
+  const capitalGainCards = proCards.filter((c: any) => {
+    const cardSlug = String(c?.slug || c?.cardSlug || c?.player?.slug || '').trim();
+    const mappedFloor = cardSlug ? Number(saleFloorMap[cardSlug]) : 0;
+    const currentRaw =
+      (Number.isFinite(mappedFloor) && mappedFloor > 0 ? mappedFloor : undefined) ??
+      c?.marketValueEur ??
+      c?.currentValueEur ??
+      c?.floorPriceEur ??
+      c?.valueEur ??
+      c?.priceEur;
+    const boughtRaw =
+      c?.buyPriceEur ??
+      c?.buyPrice ??
+      c?.purchasePriceEur ??
+      c?.purchasePrice ??
+      c?.boughtPriceEur ??
+      c?.costEur;
 
- const currentVal = Number(currentRaw);
- const boughtVal = Number(boughtRaw);
+    const currentVal = Number(currentRaw);
+    const boughtVal = Number(boughtRaw);
 
- if (
- Number.isFinite(currentVal) &&
- Number.isFinite(boughtVal) &&
- boughtVal > 0 &&
- currentVal > boughtVal
- ) {
- return true;
- }
+    if (
+      Number.isFinite(currentVal) &&
+      Number.isFinite(boughtVal) &&
+      boughtVal > 0 &&
+      currentVal > boughtVal
+    ) {
+      return true;
+    }
 
- return Boolean(c?.inCapitalGain);
- });
+    return Boolean(c?.inCapitalGain);
+  });
 
  const duplicateCards = (() => {
  const getPlayerKey = (c: any): string => {
@@ -3117,7 +3160,6 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  })();
 
  const fetchedSaleFloorSlugsRef = useRef<Set<string>>(new Set());
- const [saleFloorMap, setSaleFloorMap] = useState<Record<string, number>>({});
  useEffect(() => {
  if (!Array.isArray(visibleSaleCards) || visibleSaleCards.length === 0) return;
  const missingSlugs = Array.from(
@@ -3187,11 +3229,18 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  const [copiedQueue, setCopiedQueue] = useState<boolean>(false);
 
  const getBaseCardPrice = (c: any): number => {
+  const slug = String(c?.slug || c?.cardSlug || c?.player?.slug || '').trim();
+  const mappedFloor = slug ? Number(saleFloorMap[slug]) : 0;
   const rawPrice = Number(
-    c?.askingPrice ?? c?.floorPriceEur ?? c?.marketValueEur ?? c?.priceEur ?? c?.lastPriceEur ?? 0
+    c?.askingPrice ??
+      c?.floorPriceEur ??
+      c?.marketValueEur ??
+      c?.priceEur ??
+      c?.lastPriceEur ??
+      (Number.isFinite(mappedFloor) && mappedFloor > 0 ? mappedFloor : 0)
   );
   return Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice : 0;
-  };
+};
 
  const computePreparedPrice = (c: any): number => {
  if (bulkPriceMode === 'FIXED') {
@@ -3502,19 +3551,68 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  </span>
  </div>
  )}
+      {(() => {
+        const cSlug = String(card?.slug || card?.cardSlug || card?.player?.slug || '').trim();
+        const cFloor = Number(
+          (cSlug && Number(saleFloorMap[cSlug]) > 0 ? saleFloorMap[cSlug] : undefined) ??
+          card?.floorPriceEur ?? card?.marketValueEur ?? card?.currentValueEur ?? card?.valueEur ?? card?.priceEur
+        );
+        const cCost = Number(
+          card?.buyPriceEur ?? card?.buyPrice ?? card?.purchasePriceEur ?? card?.purchasePrice ?? card?.boughtPriceEur ?? card?.costEur
+        );
+        const hasFloor = Number.isFinite(cFloor) && cFloor > 0;
+        const hasCost = Number.isFinite(cCost) && cCost > 0;
+        if (!hasFloor && !hasCost) return null;
+        const diff = hasFloor && hasCost ? cFloor - cCost : null;
+        const pct = diff !== null && hasCost ? (diff / cCost) * 100 : null;
+        const isGain = diff !== null && diff > 0;
+        const isLoss = diff !== null && diff < 0;
+        return (
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+            {hasCost && (
+              <span className="px-1.5 py-0.5 rounded bg-zinc-800/90 text-zinc-300 border border-zinc-700/70">
+                Acq. {cCost.toFixed(2)}€
+              </span>
+            )}
+            {hasFloor && (
+              <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                Floor {cFloor.toFixed(2)}€
+              </span>
+            )}
+            {diff !== null && (
+              <span className={`px-1.5 py-0.5 rounded border ${isGain ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/35" : isLoss ? "bg-rose-500/15 text-rose-300 border-rose-500/35" : "bg-zinc-800 text-zinc-300 border-zinc-700"}`}>
+                {diff >= 0 ? "+" : ""}{diff.toFixed(2)}€{pct !== null ? ` (${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%)` : ""}
+              </span>
+            )}
+          </div>
+        );
+      })()}
  <h4 className="font-bold text-white text-sm truncate mt-1">{card.name}</h4>
  <p className="text-xs text-zinc-400 truncate">{card.team}</p>
  <div className="flex items-center justify-between text-xs mt-1.5 pt-1 border-t border-[#2a2a32]">
  <span className="text-amber-400 font-bold">L10: {card.l10Average ?? 0}</span>
  {(() => {
+ const cardSlug = String(card?.slug || card?.cardSlug || card?.player?.slug || '').trim();
+
+ const mappedSaleFloor = cardSlug && Number(saleFloorMap[cardSlug]) > 0 ? Number(saleFloorMap[cardSlug]) : undefined;
+
  const rawCurrent =
+
  card?.floorPriceEur ??
+
  card?.marketValueEur ??
+
  card?.currentValueEur ??
+
  card?.valueEur ??
+
  card?.priceEur ??
+
  card?.lastPriceEur ??
- card?.askingPrice;
+
+ card?.askingPrice ??
+
+ mappedSaleFloor;
  const rawBought =
  card?.buyPriceEur ??
  card?.buyPrice ??
@@ -4485,6 +4583,12 @@ function App() {
       if (!floorMap || Object.keys(floorMap).length === 0) return;
       setCards((prev: SorareCard[]) => applyFloorPricesToCards(prev, floorMap));
     });
+    const acqToken = (savedToken || localStorage.getItem('sorare_token') || localStorage.getItem('sorare_auth_token') || '').trim() || null;
+    const acqUserSlug = (savedName || accountName || '').trim() || null;
+    fetchCardsAcquisitionBySlugs('', persistedSlugs, { token: acqToken, userSlug: acqUserSlug }).then((acqMap) => {
+      if (!acqMap || Object.keys(acqMap).length === 0) return;
+      setCards((prev: SorareCard[]) => applyAcquisitionsToCards(prev, acqMap));
+    });
   }
  }
 
@@ -4907,6 +5011,19 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  setCards((prev: SorareCard[]) => applyFloorPricesToCards(prev, floorMap));
  savePersistedCards(accumulatedCards).catch(() => {});
  });
+ const acqSlugs = accumulatedCards
+   .filter((c: any) => !(Number(c?.buyPriceEur ?? c?.buyPrice ?? c?.purchasePriceEur ?? c?.purchasePrice ?? c?.boughtPriceEur ?? c?.costEur ?? 0) > 0))
+   .map((c: any) => (typeof c?.slug === 'string' && c.slug.trim()) ? c.slug.trim() : (typeof c?.player?.slug === 'string' ? c.player.slug.trim() : ''))
+   .filter((s: string) => s.length > 0);
+ if (acqSlugs.length > 0) {
+   const curToken = (localStorage.getItem('sorare_token') || localStorage.getItem('sorare_auth_token') || '').trim() || null;
+   const curUserSlug = (accountName || localStorage.getItem('sorare_account_name') || '').trim() || null;
+   fetchCardsAcquisitionBySlugs('', acqSlugs, { token: curToken, userSlug: curUserSlug }).then((acqMap) => {
+     if (!acqMap || Object.keys(acqMap).length === 0) return;
+     accumulatedCards = applyAcquisitionsToCards(accumulatedCards, acqMap);
+     setCards((prev: SorareCard[]) => applyAcquisitionsToCards(prev, acqMap));
+   });
+ }
  }
  await savePersistedCards(accumulatedCards);
  }
@@ -6373,6 +6490,9 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
 }
 
 export default App;
+
+
+
 
 
 

@@ -1,4 +1,4 @@
-﻿export type AcquisitionKind = 'auction' | 'direct_purchase' | 'trade' | 'other';
+export type AcquisitionKind = 'auction' | 'direct_purchase' | 'trade' | 'other';
 
 export interface TradeDetails {
   dealId: string | null;
@@ -42,10 +42,44 @@ export interface CapitalGainResult {
   acceptedAt: string | null;
 }
 
+const ACQ_CACHE_KEY = 'sorare_pilot_acquisitions_v1';
+const ACQ_TTL_MS = 30 * 60 * 1000;
+const memoryAcqCache: Record<string, { data: CardAcquisitionSummary; updatedAt: number }> = {};
+const inFlightAcq: Record<string, Promise<Record<string, CardAcquisitionSummary>>> = {};
+
+function loadAcqCache(): Record<string, { data: CardAcquisitionSummary; updatedAt: number }> {
+  if (typeof window === 'undefined' || !window.localStorage) return {};
+  try {
+    const raw = window.localStorage.getItem(ACQ_CACHE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveAcqCache(cache: Record<string, { data: CardAcquisitionSummary; updatedAt: number }>): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    const now = Date.now();
+    const pruned: Record<string, { data: CardAcquisitionSummary; updatedAt: number }> = {};
+    for (const [k, v] of Object.entries(cache)) {
+      if (v && typeof v.updatedAt === 'number' && now - v.updatedAt <= ACQ_TTL_MS * 2) {
+        pruned[k] = v;
+      }
+    }
+    window.localStorage.setItem(ACQ_CACHE_KEY, JSON.stringify(pruned));
+  } catch {}
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
 export async function fetchCardsAcquisitionBySlugs(
   apiBaseUrl: string,
   slugs: string[],
-  options?: { token?: string | null; userSlug?: string | null; batchSize?: number }
+  options?: { token?: string | null; userSlug?: string | null; batchSize?: number; forceRefresh?: boolean }
 ): Promise<Record<string, CardAcquisitionSummary>> {
   const uniqueSlugs = Array.from(
     new Set(
@@ -56,36 +90,84 @@ export async function fetchCardsAcquisitionBySlugs(
   );
   if (uniqueSlugs.length === 0) return {};
 
-  const batchSize = Math.max(1, Math.min(25, options?.batchSize ?? 15));
-  const base = String(apiBaseUrl || '').replace(/\/+$/, '');
+  const now = Date.now();
+  const persisted = loadAcqCache();
   const result: Record<string, CardAcquisitionSummary> = {};
+  const missing: string[] = [];
 
-  for (let i = 0; i < uniqueSlugs.length; i += batchSize) {
-    const batch = uniqueSlugs.slice(i, i + batchSize);
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json'
-    };
-    if (options?.token) {
-      headers['Authorization'] = `Bearer ${options.token}`;
+  for (const slug of uniqueSlugs) {
+    const mem = memoryAcqCache[slug];
+    if (!options?.forceRefresh && mem && now - mem.updatedAt <= ACQ_TTL_MS) {
+      result[slug] = mem.data;
+      continue;
+    }
+    const ls = persisted[slug];
+    if (!options?.forceRefresh && ls && ls.data && now - ls.updatedAt <= ACQ_TTL_MS) {
+      memoryAcqCache[slug] = ls;
+      result[slug] = ls.data;
+      continue;
+    }
+    missing.push(slug);
+  }
+
+  if (missing.length === 0) return result;
+
+  const batchSize = Math.max(1, Math.min(20, options?.batchSize ?? 12));
+  const base = String(apiBaseUrl || '').replace(/\/+$/, '');
+  let persistedDirty = false;
+
+  for (let i = 0; i < missing.length; i += batchSize) {
+    if (i > 0) await sleep(950);
+    const batch = missing.slice(i, i + batchSize);
+    const batchKey = batch.slice().sort().join('|');
+
+    if (!inFlightAcq[batchKey]) {
+      inFlightAcq[batchKey] = (async () => {
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (options?.token) headers['Authorization'] = `Bearer ${options.token}`;
+
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            const resp = await fetch(`${base}/api/cards-acquisition`, {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({
+                slugs: batch,
+                userSlug: options?.userSlug || undefined,
+                token: options?.token || undefined
+              })
+            });
+            if (resp.status === 429) {
+              const retryAfter = Number(resp.headers.get('retry-after')) || 0;
+              await sleep(Math.max(retryAfter * 1000, 2200 * (attempt + 1)));
+              continue;
+            }
+            if (!resp.ok) return {};
+            const json = await resp.json().catch(() => null);
+            return json?.acquisitions && typeof json.acquisitions === 'object' ? json.acquisitions : {};
+          } catch {
+            await sleep(1200 * (attempt + 1));
+          }
+        }
+        return {};
+      })().finally(() => {
+        delete inFlightAcq[batchKey];
+      });
     }
 
-    const resp = await fetch(`${base}/api/cards-acquisition`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        slugs: batch,
-        userSlug: options?.userSlug || undefined,
-        token: options?.token || undefined
-      })
-    });
-
-    if (!resp.ok) continue;
-    const json = await resp.json().catch(() => null);
-    if (json?.acquisitions && typeof json.acquisitions === 'object') {
-      Object.assign(result, json.acquisitions);
+    const fetched = await inFlightAcq[batchKey];
+    const ts = Date.now();
+    for (const [k, v] of Object.entries(fetched)) {
+      if (v && typeof v === 'object') {
+        result[k] = v;
+        memoryAcqCache[k] = { data: v, updatedAt: ts };
+        persisted[k] = { data: v, updatedAt: ts };
+        persistedDirty = true;
+      }
     }
   }
 
+  if (persistedDirty) saveAcqCache(persisted);
   return result;
 }
 
@@ -114,7 +196,7 @@ export function computeCardCapitalGain(
     const recvCardsLabel = trade.receiverCards.length ? trade.receiverCards.join(', ') : 'nessuna carta';
     const sentCash = trade.senderEur != null ? ` + ${trade.senderEur.toFixed(2)} EUR` : '';
     const recvCash = trade.receiverEur != null ? ` + ${trade.receiverEur.toFixed(2)} EUR` : '';
-    tradeSummary = `Scambio (${entry?.dealStatus || 'N/D'}): lato A [${sentCardsLabel}${sentCash}] ↔ lato B [${recvCardsLabel}${recvCash}]`;
+    tradeSummary = `Scambio (${entry?.dealStatus || 'N/D'}): lato A [${sentCardsLabel}${sentCash}] ? lato B [${recvCardsLabel}${recvCash}]`;
   }
 
   let gainEur: number | null = null;
