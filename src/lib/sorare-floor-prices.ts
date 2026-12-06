@@ -1,8 +1,8 @@
-﻿const BACKEND_FLOOR_PRICES_ENDPOINT = '/api/floor-prices';
+const BACKEND_FLOOR_PRICES_ENDPOINT = '/api/floor-prices';
 const CACHE_STORAGE_KEY = 'sorare_pilot_floor_prices_v1';
 const CACHE_TTL_MS = 15 * 60 * 1000;
-const BATCH_SIZE = 30;
-const BATCH_DELAY_MS = 950;
+const BATCH_SIZE = 50;
+const BATCH_DELAY_MS = 1600;
 
 interface CachedFloorEntry {
   floorPriceEur: number | null;

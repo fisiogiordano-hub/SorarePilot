@@ -5023,41 +5023,42 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  }
 
  console.log('[SorarePilot Sync] pagina ricevuta:', newCards.length, 'totale accumulato:', accumulatedCards.length, 'hasNextPage:', data.pageInfo?.hasNextPage, 'endCursor:', data.pageInfo?.endCursor);
- if (accumulatedCards.length > 0) {
- const finalSlugs = accumulatedCards
- .filter((c: any) => !(typeof c?.floorPriceEur === 'number' && c.floorPriceEur > 0) && !(typeof c?.priceEur === 'number' && c.priceEur > 0))
- .map((c: any) => (typeof c?.slug === 'string' && c.slug.trim()) ? c.slug.trim() : (typeof c?.player?.slug === 'string' ? c.player.slug.trim() : ''))
- .filter((s: string) => s.length > 0);
- if (finalSlugs.length > 0) {
- fetchOfficialFloorPricesBySlugs(finalSlugs, false).then((floorMap) => {
- if (!floorMap || Object.keys(floorMap).length === 0) return;
- accumulatedCards = applyFloorPricesToCards(accumulatedCards, floorMap);
- setCards((prev: SorareCard[]) => applyFloorPricesToCards(prev, floorMap));
- savePersistedCards(accumulatedCards).catch(() => {});
- });
- const acqSlugs = accumulatedCards
-   .filter((c: any) => !(Number(c?.buyPriceEur ?? c?.buyPrice ?? c?.purchasePriceEur ?? c?.purchasePrice ?? c?.boughtPriceEur ?? c?.costEur ?? 0) > 0))
-   .map((c: any) => (typeof c?.slug === 'string' && c.slug.trim()) ? c.slug.trim() : (typeof c?.player?.slug === 'string' ? c.player.slug.trim() : ''))
-   .filter((s: string) => s.length > 0);
- if (acqSlugs.length > 0) {
-   const curToken = (localStorage.getItem('sorare_token') || localStorage.getItem('sorare_auth_token') || '').trim() || null;
-   const curUserSlug = (accountName || localStorage.getItem('sorare_account_name') || '').trim() || null;
-   fetchCardsAcquisitionBySlugs('', acqSlugs, { token: curToken, userSlug: curUserSlug }).then((acqMap) => {
-     if (!acqMap || Object.keys(acqMap).length === 0) return;
-     accumulatedCards = applyAcquisitionsToCards(accumulatedCards, acqMap);
-     setCards((prev: SorareCard[]) => applyAcquisitionsToCards(prev, acqMap));
-   });
- }
- }
- await savePersistedCards(accumulatedCards);
- }
- hasNext = Boolean(data.pageInfo?.hasNextPage) && Boolean(data.pageInfo?.endCursor);
- cursor = data.pageInfo?.endCursor || null;
- }
+if (accumulatedCards.length > 0) {
+  await savePersistedCards(accumulatedCards);
+}
+hasNext = Boolean(data.pageInfo?.hasNextPage) && Boolean(data.pageInfo?.endCursor);
+cursor = data.pageInfo?.endCursor || null;
+}
 
- if (accumulatedCards.length > 0) {
- await savePersistedCards(accumulatedCards);
- }
+if (accumulatedCards.length > 0) {
+  await savePersistedCards(accumulatedCards);
+  const finalSlugs = accumulatedCards
+    .filter((c: any) => !(typeof c?.floorPriceEur === 'number' && c.floorPriceEur > 0) && !(typeof c?.priceEur === 'number' && c.priceEur > 0))
+    .map((c: any) => (typeof c?.slug === 'string' && c.slug.trim()) ? c.slug.trim() : (typeof c?.player?.slug === 'string' ? c.player.slug.trim() : ''))
+    .filter((s: string) => s.length > 0);
+  if (finalSlugs.length > 0) {
+    fetchOfficialFloorPricesBySlugs(finalSlugs, false).then((floorMap) => {
+      if (!floorMap || Object.keys(floorMap).length === 0) return;
+      accumulatedCards = applyFloorPricesToCards(accumulatedCards, floorMap);
+      setCards((prev: SorareCard[]) => applyFloorPricesToCards(prev, floorMap));
+      savePersistedCards(accumulatedCards).catch(() => {});
+    });
+  }
+  const acqSlugs = accumulatedCards
+    .filter((c: any) => !(Number(c?.buyPriceEur ?? c?.buyPrice ?? c?.purchasePriceEur ?? c?.purchasePrice ?? c?.boughtPriceEur ?? c?.costEur ?? 0) > 0))
+    .map((c: any) => (typeof c?.slug === 'string' && c.slug.trim()) ? c.slug.trim() : (typeof c?.player?.slug === 'string' ? c.player.slug.trim() : ''))
+    .filter((s: string) => s.length > 0);
+  if (acqSlugs.length > 0) {
+    const curToken = (localStorage.getItem('sorare_token') || localStorage.getItem('sorare_auth_token') || '').trim() || null;
+    const curUserSlug = (accountName || localStorage.getItem('sorare_account_name') || '').trim() || null;
+    fetchCardsAcquisitionBySlugs('', acqSlugs, { token: curToken, userSlug: curUserSlug }).then((acqMap) => {
+      if (!acqMap || Object.keys(acqMap).length === 0) return;
+      accumulatedCards = applyAcquisitionsToCards(accumulatedCards, acqMap);
+      setCards((prev: SorareCard[]) => applyAcquisitionsToCards(prev, acqMap));
+      savePersistedCards(accumulatedCards).catch(() => {});
+    });
+  }
+}
  } catch (err) {
  console.error('Errore durante il download:', err);
  if (!silent) {

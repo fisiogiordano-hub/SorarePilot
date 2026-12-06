@@ -1,4 +1,4 @@
-﻿export type AcquisitionKind = 'auction' | 'direct_purchase' | 'trade' | 'other';
+export type AcquisitionKind = 'auction' | 'direct_purchase' | 'trade' | 'other';
 
 export interface TradeDetails {
   dealId: string | null;
