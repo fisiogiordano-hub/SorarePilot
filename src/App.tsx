@@ -1,4 +1,4 @@
-﻿
+
 const SORARE_DB_NAME = 'sorare_pilot_cards_db';
 const SORARE_STORE_NAME = 'cards_store';
 const SORARE_CARDS_KEY = 'synced_cards_v1';
@@ -2298,6 +2298,29 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
  setSubmitStatus(t('syncingMissions'));
 
  try {
+      await new Promise((resolve) => {
+        const requestId = `scrape-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        const timer = setTimeout(() => {
+          window.removeEventListener('message', onMsg);
+          resolve(null);
+        }, 4500);
+        function onMsg(ev: MessageEvent) {
+          if (ev.source !== window || !ev.data) return;
+          if (ev.data.source === 'sorarepilot-ext' && ev.data.type === 'SORAREPILOT_EXT_ACK' && ev.data.requestId === requestId) {
+            clearTimeout(timer);
+            window.removeEventListener('message', onMsg);
+            resolve(ev.data.response || null);
+          }
+        }
+        window.addEventListener('message', onMsg);
+        window.postMessage({
+          source: 'sorarepilot-app',
+          type: 'SORAREPILOT_EXT_COMMAND',
+          requestId,
+          payload: { type: 'SCRAPE_MISSIONS_NOW' }
+        }, '*');
+      });
+
  const response: Response = await fetch(`${API_BASE_URL}/api/fetch-missions`, {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
@@ -2310,7 +2333,19 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
  let data = JSON.parse(text);
  if (!response.ok) throw new Error(data.error || 'Error');
 
- const fetchedList = data.missions || data;
+ const rawFetched = Array.isArray(data?.missions) ? data.missions : (Array.isArray(data) ? data : []);
+      const fetchedList = rawFetched.filter((m: any) => {
+        if (!m || typeof m !== 'object') return false;
+        const titleStr = String(m.title || m.titolo || '').trim();
+        if (!titleStr) return false;
+        if (m.completed === true || m.aasmState === 'started' || m.status === 'completed' || m.status === 'expired') return false;
+        return true;
+      });
+      if (fetchedList.length === 0) {
+        setMissions([]);
+        setSubmitStatus('Non ci sono missioni disponibili fino all\x27arrivo delle nuove missioni del giorno successivo.');
+        return;
+      }
  if (Array.isArray(fetchedList)) {
  const formattedMissions = fetchedList.map((m: any) => ({
  id: m.id || (m.titolo || m.title || 'missione').toLowerCase().replace(/\s+/g, '-'),
@@ -2342,7 +2377,7 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
  if (elig.length < 3) { setSubmitStatus(t('noCardsAvailableForMission')); return; }
  setIsSubmitting(true); setSubmitStatus(null);
  const nextM = executeAutoFill(); setMissions(nextM);
- const payload = nextM.filter((m: any) => !m.completed && m.aasmState !== 'started' && m.selectedCards && m.selectedCards.some(Boolean)).map((m: any) => { const raw = m.selectedCards ? m.selectedCards : []; const ch = raw.filter(Boolean) as SorareCard[]; return { missionId: m.id, title: m.title, type: m.type, fixtureSlug: m.fixtureSlug || null, gameWeek: m.gameWeek ?? null, aasmState: m.aasmState || null, cardIds: ch.map((c) => c.id) }; });
+ const payload = nextM.filter((m: any) => m.aasmState !== 'started' && Array.isArray(m.selectedCards) && m.selectedCards.some(Boolean)).map((m: any) => { const rawCards = m.selectedCards ? m.selectedCards : []; const ch = rawCards.filter(Boolean) as SorareCard[]; return { missionId: m.id, title: m.title, type: m.type, fixtureSlug: m.fixtureSlug || null, gameWeek: m.gameWeek ?? null, aasmState: m.aasmState || null, cardIds: ch.map((c) => c.id), cards: ch.map((c) => ({ id: c.id, name: c.name, slug: c.slug || null, team: c.team || null, position: c.position || null, rarity: c.rarity || null })) }; });
  if (payload.length === 0) { setSubmitStatus(t('noEligibleCardsToSend')); setIsSubmitting(false); return; }
  try {
  const h: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -4512,18 +4547,7 @@ function App() {
   return saved ? JSON.parse(saved).filter(isFootballOnlyCard) : [];
  });
 
- const [missions, setMissions] = useState<DailyMission[]>([
- {
- id: 'decisive-picker-live',
- title: 'Decisive Picker',
- type: 'DECISIVE',
- description: 'Seleziona le 3 migliori carte libere con le piÃ · alte probabilit · di un\'azione decisiva.',
- reward: 'Ricompensa Giornaliera',
- requiredCount: 3,
- selectedCards: [null, null, null],
- completed: false
- }
- ]);
+ const [missions, setMissions] = useState<DailyMission[]>([]);
 
  useEffect(() => {
  localStorage.setItem('sorare_audio', String(audioActive));
@@ -6490,6 +6514,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
 }
 
 export default App;
+
 
 
 

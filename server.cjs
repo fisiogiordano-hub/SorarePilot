@@ -1,4 +1,4 @@
-﻿require('dotenv').config();
+require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
@@ -20,7 +20,7 @@ const SORARE_CLIENT_SECRET = process.env.SORARE_CLIENT_SECRET || '';
 const SORARE_REDIRECT_URI = process.env.SORARE_REDIRECT_URI || '';
 
 // Parametri di scalabilitÃ  e cache configurabili via env
-const SORARE_MAX_CONCURRENCY = Math.max(1, Number(process.env.SORARE_MAX_CONCURRENCY) || 6);
+const SORARE_MAX_CONCURRENCY = Math.max(1, Number(process.env.SORARE_MAX_CONCURRENCY) || 1);
 const SORARE_REQUEST_TIMEOUT_MS = Math.max(2000, Number(process.env.SORARE_REQUEST_TIMEOUT_MS) || 12000);
 const USER_PROFILE_CACHE_TTL_MS = Math.max(5000, Number(process.env.USER_PROFILE_CACHE_TTL_MS) || 30000);
 const USER_CARDS_CACHE_TTL_MS = Math.max(5000, Number(process.env.USER_CARDS_CACHE_TTL_MS) || 20000);
@@ -288,14 +288,20 @@ async function sorareGraphQL(query, variables = {}, token = null, options = {}) 
           const response = await fetchWithTimeout(SORARE_API, {
             method: 'POST',
             headers: sorareHeaders(token),
-            body: JSON.stringify({ query, variables })
+            body: JSON.stringify({
+  ...(query ? { query } : {}),
+  ...(options.operationName ? { operationName: options.operationName } : {}),
+  variables,
+  ...(options.extensions ? { extensions: options.extensions } : {})
+})
           });
 
           if (response.status === 429) {
             const retryAfterHeader = Number(response.headers.get('retry-after'));
+            const backoffMs = Math.min(2500 * Math.pow(2, attempt), 30000);
             const waitMs = Number.isFinite(retryAfterHeader) && retryAfterHeader > 0
-              ? Math.min(retryAfterHeader * 1000, 5000)
-              : 600 * (attempt + 1);
+              ? Math.max(Math.min(retryAfterHeader * 1000, 30000), backoffMs)
+              : backoffMs;
             const err = new Error('Sorare rate limit (429)');
             err.status = 429;
             err.retryAfterMs = waitMs;
@@ -795,7 +801,7 @@ app.post('/api/floor-prices', async (req, res) => {
   }
 });
 
-const ACQUISITION_BATCH_SIZE = 15;
+const ACQUISITION_BATCH_SIZE = 6;
 
 function toEurFromAmountObj(amounts, usdRate = Number(process.env.USD_TO_EUR) || 0.92) {
   if (!amounts || typeof amounts !== 'object') return null;
@@ -1350,6 +1356,62 @@ function mapFixturesToMissionEntries(fixtureNodes = []) {
   });
 }
 
+const PLAY_MISSIONS_LAYOUT_OPERATION_ID = 'React/2677cb2cdeb194d2646a065ae70803021114ecbe2e2fa5589c178b9cbd680b48';
+
+function extractMissionsFromLayoutData(node, out = []) {
+  if (!node || typeof node !== 'object') return out;
+  if (Array.isArray(node)) {
+    for (const item of node) extractMissionsFromLayoutData(item, out);
+    return out;
+  }
+  const titleCandidate = node.title || node.name || node.label || node.displayName;
+  const descCandidate = node.description || node.subtitle || node.rules || node.objective || '';
+  const looksLikeMission = typeof titleCandidate === 'string' && titleCandidate.trim().length > 0 && (
+    'description' in node || 'subtitle' in node || 'reward' in node || 'rewards' in node ||
+    'progress' in node || 'completed' in node || 'rarity' in node || 'taskType' in node || 'missionType' in node
+  );
+  if (looksLikeMission) {
+    out.push({
+      id: node.id || node.slug || `mission-${out.length + 1}`,
+      title: titleCandidate.trim(),
+      description: typeof descCandidate === 'string' ? descCandidate.trim() : '',
+      type: node.type || node.missionType || node.taskType || 'LIMITED'
+    });
+  }
+  for (const val of Object.values(node)) {
+    if (val && typeof val === 'object') extractMissionsFromLayoutData(val, out);
+  }
+  return out;
+}
+
+
+
+function extractMissionsFromLayoutData(node, out = []) {
+  if (!node || typeof node !== 'object') return out;
+  if (Array.isArray(node)) {
+    for (const item of node) extractMissionsFromLayoutData(item, out);
+    return out;
+  }
+  const titleCandidate = node.title || node.name || node.label || node.displayName;
+  const descCandidate = node.description || node.subtitle || node.rules || node.objective || '';
+  const looksLikeMission = typeof titleCandidate === 'string' && titleCandidate.trim().length > 0 && (
+    'description' in node || 'subtitle' in node || 'reward' in node || 'rewards' in node ||
+    'progress' in node || 'completed' in node || 'rarity' in node || 'taskType' in node || 'missionType' in node
+  );
+  if (looksLikeMission) {
+    out.push({
+      id: node.id || node.slug || `mission-${out.length + 1}`,
+      title: titleCandidate.trim(),
+      description: typeof descCandidate === 'string' ? descCandidate.trim() : '',
+      type: node.type || node.missionType || node.taskType || 'LIMITED'
+    });
+  }
+  for (const val of Object.values(node)) {
+    if (val && typeof val === 'object') extractMissionsFromLayoutData(val, out);
+  }
+  return out;
+}
+
 async function loadFormattedMissionsCached(token = null) {
   const effectiveToken = String(token || process.env.SORARE_TOKEN || '').trim() || null;
   const tokenScope = effectiveToken
@@ -1367,52 +1429,64 @@ async function loadFormattedMissionsCached(token = null) {
     const again = responseCache.get(cacheKey);
     if (again) return again;
 
+    const diskMissions = typeof readExtensionMissionsFromDisk === 'function' ? readExtensionMissionsFromDisk() : [];
+    if (diskMissions.length > 0) {
+      const extPayload = {
+        success: true,
+        source: 'extension-sync',
+        missions: diskMissions,
+        total: diskMissions.length,
+        date: new Date().toISOString()
+      };
+      responseCache.set(cacheKey, extPayload, MISSIONS_CACHE_TTL_MS);
+      return extPayload;
+    }
+
     let gqlData = null;
     let usedAuth = false;
+    let layoutError = null;
 
-    if (effectiveToken) {
-      try {
-        gqlData = await sorareGraphQL(
-          DAILY_MISSIONS_AUTH_QUERY,
-          {},
-          effectiveToken,
-          { cacheKey: `graphql:missions:daily:auth`, cacheTtlMs: MISSIONS_CACHE_TTL_MS, retries: 0 }
-        );
-        usedAuth = true;
-      } catch (_) {
-        gqlData = null;
-        usedAuth = false;
+    try {
+      gqlData = await sorareGraphQL(
+        null,
+        { taskGroupSlug: 'play', sport: 'FOOTBALL' },
+        effectiveToken,
+        {
+          operationName: 'PlayMissionsCategoryRarityLayoutQuery',
+          extensions: {
+            clientLibrary: { name: '@apollo/client', version: '4.2.11' },
+            operationId: PLAY_MISSIONS_LAYOUT_OPERATION_ID
+          },
+          cacheKey: `graphql:missions:layout:${tokenScope}`,
+          cacheTtlMs: MISSIONS_CACHE_TTL_MS,
+          retries: 0
+        }
+      );
+      usedAuth = Boolean(effectiveToken && gqlData && gqlData.currentUser);
+    } catch (err) {
+      layoutError = err.message;
+      gqlData = null;
+    }
+
+    const extractedEntries = Array.isArray(gqlData && gqlData.dailyMissions) ? gqlData.dailyMissions : [];
+    const layoutMissions = gqlData ? extractMissionsFromLayoutData(gqlData) : [];
+    const uniqueMissions = [];
+    const seenTitles = new Set();
+    for (const m of [...mapRawMissionEntries(extractedEntries), ...layoutMissions]) {
+      const key = `${m.id}|${m.title}`.toLowerCase();
+      if (!seenTitles.has(key)) {
+        seenTitles.add(key);
+        uniqueMissions.push(m);
       }
     }
 
-    if (!gqlData) {
-      gqlData = await sorareGraphQL(
-        DAILY_MISSIONS_GRAPHQL_QUERY,
-        {},
-        null,
-        { cacheKey: `graphql:missions:daily:public`, cacheTtlMs: MISSIONS_CACHE_TTL_MS }
-      );
-    }
-
-    const extractedEntries = Array.isArray(gqlData && gqlData.dailyMissions)
-      ? gqlData.dailyMissions
-      : [];
-    const fixtureNodes = (gqlData && gqlData.so5 && gqlData.so5.so5Fixtures && gqlData.so5.so5Fixtures.nodes) || [];
-    const dynamicMissions = extractedEntries.length > 0
-      ? mapRawMissionEntries(extractedEntries)
-      : mapFixturesToMissionEntries(fixtureNodes);
-
-    const primaryFixture = fixtureNodes.find((f) =>
-      f && ['started', 'opened'].includes(String(f.aasmState || '').toLowerCase())
-    ) || fixtureNodes[0];
-    const activeDate = (primaryFixture && (primaryFixture.startDate || primaryFixture.endDate)) || new Date().toISOString();
-
     const payload = {
       success: true,
-      source: usedAuth ? 'graphql-auth' : 'graphql-public',
-      missions: dynamicMissions,
-      total: dynamicMissions.length,
-      date: activeDate
+      source: usedAuth ? 'graphql-layout-auth' : 'graphql-layout',
+      missions: uniqueMissions,
+      total: uniqueMissions.length,
+      date: new Date().toISOString(),
+      ...(layoutError ? { warning: layoutError } : {})
     };
 
     responseCache.set(cacheKey, payload, MISSIONS_CACHE_TTL_MS);
@@ -1436,22 +1510,76 @@ totale: missioni.length,
 missioni
 };
 }
+const EXTENSION_MISSIONS_FILE = require('path').join(__dirname, 'data', 'missions-extension.json');
+
+function saveExtensionMissionsToDisk(missions, sourceUrl = '') {
+  const dir = require('path').dirname(EXTENSION_MISSIONS_FILE);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  const payload = {
+    updatedAt: new Date().toISOString(),
+    sourceUrl,
+    missions: missions.map((m, idx) => ({
+      id: m.id || `ext-mission-${idx + 1}`,
+      title: m.titolo || m.title || '',
+      description: m.descrizione || m.description || '',
+      type: m.tipo || m.type || 'LIMITED'
+    }))
+  };
+  fs.writeFileSync(EXTENSION_MISSIONS_FILE, JSON.stringify(payload, null, 2), 'utf8');
+  return payload;
+}
+
+function readExtensionMissionsFromDisk() {
+  try {
+    if (!fs.existsSync(EXTENSION_MISSIONS_FILE)) return [];
+    const parsed = JSON.parse(fs.readFileSync(EXTENSION_MISSIONS_FILE, 'utf8'));
+    const list = Array.isArray(parsed && parsed.missions) ? parsed.missions : [];
+    return list.filter((m) => {
+      if (!m || typeof m !== 'object') return false;
+      const title = String(m.title || m.titolo || '').trim();
+      if (!title) return false;
+      if (m.completed === true || m.aasmState === 'started' || m.status === 'completed' || m.status === 'expired') return false;
+      return true;
+    });
+  } catch (_) {
+    return [];
+  }
+}
+
 app.post('/api/extension/missions', async (req, res) => {
 try {
 const body = req.body || {};
 const rawList = Array.isArray(body.missioni) ? body.missioni : (Array.isArray(body.missions) ? body.missions : []);
+const isJunkMission = (t, d) => {
+  const s = `${t} ${d}`.trim();
+  if (!t || t.length < 3 || t.length > 90) return true;
+  if (/^[0-9.,]+$/.test(t.trim())) return true;
+  if (/^\d+([.,]\d+)?\s*(ETH|EUR|USD|\$|\u20AC|%|XP|giorni(\s+rimasti)?|ore|min(uti)?)$/i.test(t.trim())) return true;
+  if (/^(premio|crea\s+formazione)$/i.test(t.trim())) return true;
+  if (/^mancata\b/i.test(d.trim())) return true;
+  if (!/[a-zA-Z0-9]{2,}/.test(d.trim())) return true;
+  if (/\b(eth|eur|usd|giorni\s+rimasti|sostituisci\s+slot|incompleta|completata|formazioni|scouting|vendite|crafting|il mio club)\b/i.test(s)) return true;
+  return false;
+};
 const normalized = rawList
   .map(m => ({
     titolo: String((m && (m.titolo || m.title)) || '').trim(),
     descrizione: String((m && (m.descrizione || m.description)) || '').trim()
   }))
-  .filter(m => m.titolo);
+  .filter(m => {
+    if (isJunkMission(m.titolo, m.descrizione)) return false;
+    if (/^[A-Z0-9_-]{2,8}$/.test(m.titolo)) return false;
+    if (/^(premio|crea\s+formazione|richiesto|incompleta|completata|mancata)$/i.test(m.titolo)) return false;
+    if (/^(mancata|richiesto|incompleta|completata)\b/i.test(m.descrizione)) return false;
+    return /\b(classic|scegli\s+un\s+giocatore|select|pick|earn|vinci|essence|shard|esp|xp|clues|punti|points|partite|matches|intercett\w*|assist\w*|tackle\w*|dribbling\w*|decisive)\b/i.test(m.descrizione);
+  });
 if (normalized.length === 0) {
   return res.status(400).json({ success: false, error: 'Nessuna missione valida ricevuta dall estensione.' });
 }
 const authHeader = String((req.headers && (req.headers.authorization || req.headers['x-sorare-token'])) || '').trim();
 const bearerToken = authHeader.replace(/^Bearer\s+/i, '').trim() || String(body.token || '').trim() || null;
 responseCache.deleteByPrefix('missions:');
+const savedExt = saveExtensionMissionsToDisk(normalized, String(body.sourceUrl || '').trim());
 const formatted = await loadFormattedMissionsCached(bearerToken);
 return res.json({ success: true, total: normalized.length, ...formatted });
 } catch (err) {
@@ -3045,6 +3173,7 @@ function gracefulShutdown(signal) {
 
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+
 
 
 

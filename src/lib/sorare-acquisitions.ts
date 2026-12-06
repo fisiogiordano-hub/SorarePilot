@@ -1,4 +1,4 @@
-export type AcquisitionKind = 'auction' | 'direct_purchase' | 'trade' | 'other';
+﻿export type AcquisitionKind = 'auction' | 'direct_purchase' | 'trade' | 'other';
 
 export interface TradeDetails {
   dealId: string | null;
@@ -112,7 +112,7 @@ export async function fetchCardsAcquisitionBySlugs(
 
   if (missing.length === 0) return result;
 
-  const batchSize = Math.max(1, Math.min(20, options?.batchSize ?? 12));
+  const batchSize = Math.max(1, Math.min(20, options?.batchSize ?? 6));
   const base = String(apiBaseUrl || '').replace(/\/+$/, '');
   let persistedDirty = false;
 
@@ -220,3 +220,4 @@ export function computeCardCapitalGain(
     acceptedAt: entry?.acceptedAt || null
   };
 }
+

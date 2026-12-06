@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
   if (window.__SORAREPILOT_BRIDGE_LOADED__) return;
   window.__SORAREPILOT_BRIDGE_LOADED__ = true;
 
