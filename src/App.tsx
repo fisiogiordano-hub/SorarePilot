@@ -129,7 +129,7 @@ const savePersistedCards = (rawNextCards: SorareCard[]): Promise<void> => {
  return saveQueue;
 };
 
-﻿const sortFixturesByDate = (list: any[]) => [...(list || [])].sort((a: any, b: any) => (Date.parse(a?.date || 0) || 0) - (Date.parse(b?.date || 0) || 0));
+const sortFixturesByDate = (list: any[]) => [...(list || [])].sort((a: any, b: any) => (Date.parse(a?.date || 0) || 0) - (Date.parse(b?.date || 0) || 0));
 import { playInsertCoinReady, formatInsertCoinReady } from './retroCue';
 import React, {useMemo, useState, useEffect, useRef} from 'react';
 import { fetchOfficialFloorPricesBySlugs, applyFloorPricesToCards } from './lib/sorare-floor-prices';
@@ -823,7 +823,7 @@ export const SettingModule: React.FC<SettingModuleProps> = ({
  </div>
  <div>
  <h3 className="text-base font-bold text-white">{t('gdprData') || 'I tuoi dati (GDPR)'}</h3>
- <p className="text-xs text-zinc-400">{t('gdprSubtitle') || 'I diritti previsti dal GDPR (Accesso, PortabilitÃ · e Cancellazione)'}</p>
+ <p className="text-xs text-zinc-400">{t('gdprSubtitle') || 'I diritti previsti dal GDPR (Accesso, Portabilità e Cancellazione)'}</p>
  </div>
  </div>
 
@@ -1973,7 +1973,7 @@ const SetModule: React.FC<{
     <p className="text-xs text-zinc-400 mt-1">
       {setSubTab === 'GALLERIA'
         ? `Collezione completa delle carte Set (${filteredSetCards.length} mostrate su ${setPoolCards.length} · ${cards.length} totali).`
-        : `Modalità Ricicla · Tutte le carte del set disponibili (${filteredSetCards.length} su ${setPoolCards.length}).`}
+        : `ModalitÃ  Ricicla · Tutte le carte del set disponibili (${filteredSetCards.length} su ${setPoolCards.length}).`}
     </p>
   </div>
 
@@ -2015,20 +2015,20 @@ const SetModule: React.FC<{
     className="inline-flex items-center gap-2.5 bg-[#1b1c24] hover:bg-[#23242f] border border-[#2f303d] text-white text-xs font-bold px-4 py-2 rounded-lg shadow-sm cursor-pointer transition-colors"
   >
     <span>
-      {setSortBy === 'NOVITA' && 'Novità'}
+      {setSortBy === 'NOVITA' && 'Novità '}
       {setSortBy === 'LEVEL_HIGH' && 'Livello più alto'}
       {setSortBy === 'LEVEL_LOW' && 'Livello più basso'}
       {setSortBy === 'SPECIAL_EDITIONS' && 'Edizioni Speciali'}
       {setSortBy === 'L10_DESC' && 'Punteggio medio massimo'}
       {setSortBy === 'PLAYER_NAME' && 'Nome del giocatore'}
     </span>
-    <span className="text-[10px] text-zinc-300 leading-none">{sortMenuOpen ? '∧' : '∨'}</span>
+    <span className="text-[10px] text-zinc-300 leading-none">{sortMenuOpen ? '▴' : '▾'}</span>
   </button>
 
   {sortMenuOpen && (
     <div className="absolute right-0 mt-2 w-64 rounded-xl bg-[#181922] border border-[#2c2d3a] shadow-2xl py-2 z-40">
       {[
-        { id: 'NOVITA', label: 'Novità' },
+        { id: 'NOVITA', label: 'Novità ' },
         { id: 'LEVEL_HIGH', label: 'Livello più alto' },
         { id: 'LEVEL_LOW', label: 'Livello più basso' },
         { id: 'SPECIAL_EDITIONS', label: 'Edizioni Speciali' },
@@ -2363,7 +2363,7 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
  }));
 
  setMissions(formattedMissions);
- setSubmitStatus(`? ${formattedMissions.length} ${t('missionsUpdatedSuccess')}`);
+ setSubmitStatus(`${formattedMissions.length} ${t('missionsUpdatedSuccess')}`);
  }
  } catch (error: any) {
  setSubmitStatus(`? ${error.message}`);
@@ -2538,7 +2538,7 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
  ) : (
  <>
  {submitStatus && (
- <div className={`p-4 rounded-xl border text-xs font-bold ${submitStatus.includes('?') ? 'bg-red-500/10 border-red-500/30 text-red-400' : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'}`}>
+ <div className="p-4 rounded-xl border text-xs font-bold bg-emerald-500/10 border-emerald-500/30 text-emerald-400">
  {submitStatus}
  </div>
  )}
@@ -3410,7 +3410,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
                   onChange={(e) => { if (audioActive) sounds.playClick(); setSellSortBy(e.target.value); }}
  className="bg-[#0e0e12] border border-[#2e2e3a] focus:border-[#ff003c] text-white text-sm font-bold rounded-xl px-4 py-2.5 outline-none cursor-pointer w-[270px] max-w-full shrink-0"
  >
- <option value="novita">Novità</option>
+ <option value="novita">Novità </option>
  <option value="punteggio_max">Punteggio Medio Massimo (L10)</option>
  <option value="prezzo_max">Prezzo Massimo</option>
  <option value="prezzo_min">Prezzo Minimo</option>
@@ -3779,7 +3779,7 @@ const DEMO_SCOUT_PLAYERS: ScoutPlayerItem[] = [
  name: 'Noah Darvich',
  position: 'MID',
  age: 20,
- club: 'Barcelona AtlÃ · tic',
+ club: 'Barcelona Atlètic',
  league: 'LaLiga / Squadre',
  status: 'IN ROTAZIONE',
  gwFixture: 'GW vs CEL · 62%',
@@ -3943,7 +3943,7 @@ const ScoutingModule: React.FC<{
  onClick={() => setPreset('VALUE')}
  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border ${preset === 'VALUE' ? 'bg-emerald-500/20 text-[#00ff66] border-[#00ff66]/60 shadow-[0_0_14px_rgba(0,255,102,0.35)]' : 'bg-[#0e0e12] text-zinc-300 border-[#2a2a32] hover:border-zinc-500'}`}
  >
- Occasioni miglior rapporto qualitÃ · /prezzo
+ Occasioni miglior rapporto qualità /prezzo
  </button>
  <button
  type="button"
@@ -4035,7 +4035,7 @@ const ScoutingModule: React.FC<{
  <div className="bg-[#16161a] border border-[#2a2a32] rounded-2xl overflow-hidden shadow-xl">
  <div className="px-6 py-4 border-b border-[#262630] flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
  <span>Mostra risultati <strong className="text-white">{filteredPlayers.length}</strong> (anteprima demo locale)</span>
- <span>Ordine: {preset === 'VALUE' ? 'Miglior qualitÃ · /prezzo' : preset === 'NEXT_GW' ? 'Proiezione prossima GW' : preset === 'AUCTIONS' ? 'Aste attive' : 'Standard'}</span>
+ <span>Ordine: {preset === 'VALUE' ? 'Miglior qualità /prezzo' : preset === 'NEXT_GW' ? 'Proiezione prossima GW' : preset === 'AUCTIONS' ? 'Aste attive' : 'Standard'}</span>
  </div>
  <div className="divide-y divide-[#22222b]">
  {filteredPlayers.map((player: ScoutPlayerItem) => (
@@ -4070,7 +4070,7 @@ const ScoutingModule: React.FC<{
  <div className="text-sm font-black text-emerald-400">{player.nextGwScore.toFixed(1)}</div>
  </div>
  <div className="text-right">
- <div className="text-[11px] text-zinc-400 uppercase">Qualit · / Prezzo</div>
+ <div className="text-[11px] text-zinc-400 uppercase">Qualità / Prezzo</div>
  <div className="text-sm font-black text-amber-300">{player.valueRatio.toFixed(1)}x</div>
  </div>
  <div className="text-right min-w-[92px]">
@@ -4601,18 +4601,22 @@ function App() {
 
  if (persisted.length > 0) {
  setCards(persisted);
-  const persistedSlugs = persisted.map((c: any) => (typeof c?.slug === 'string' && c.slug.trim()) ? c.slug.trim() : (typeof c?.player?.slug === 'string' ? c.player.slug.trim() : '')).filter((s: string) => s.length > 0);
-  if (persistedSlugs.length > 0) {
-    fetchOfficialFloorPricesBySlugs(persistedSlugs, false).then((floorMap) => {
-      if (!floorMap || Object.keys(floorMap).length === 0) return;
-      setCards((prev: SorareCard[]) => applyFloorPricesToCards(prev, floorMap));
-    });
+  const persistedSlugs = Array.from(new Set(persisted.map((c: any) => (typeof c?.slug === 'string' && c.slug.trim()) ? c.slug.trim() : (typeof c?.player?.slug === 'string' ? c.player.slug.trim() : '')).filter((s: string) => s.length > 0)));
+  if (persistedSlugs.length > 0 && active) {
+    const initialSlugs = persistedSlugs.slice(0, 30);
     const acqToken = (savedToken || localStorage.getItem('sorare_token') || localStorage.getItem('sorare_auth_token') || '').trim() || null;
     const acqUserSlug = (savedName || accountName || '').trim() || null;
-    fetchCardsAcquisitionBySlugs('', persistedSlugs, { token: acqToken, userSlug: acqUserSlug }).then((acqMap) => {
-      if (!acqMap || Object.keys(acqMap).length === 0) return;
-      setCards((prev: SorareCard[]) => applyAcquisitionsToCards(prev, acqMap));
-    });
+    window.setTimeout(() => {
+      if (!active) return;
+      fetchOfficialFloorPricesBySlugs(initialSlugs, false).then((floorMap) => {
+        if (!active || !floorMap || Object.keys(floorMap).length === 0) return;
+        setCards((prev: SorareCard[]) => applyFloorPricesToCards(prev, floorMap));
+      }).catch(() => {});
+      fetchCardsAcquisitionBySlugs('', initialSlugs, { token: acqToken, userSlug: acqUserSlug }).then((acqMap) => {
+        if (!active || !acqMap || Object.keys(acqMap).length === 0) return;
+        setCards((prev: SorareCard[]) => applyAcquisitionsToCards(prev, acqMap));
+      }).catch(() => {});
+    }, 800);
   }
  }
 
@@ -4813,33 +4817,392 @@ function App() {
 
       const fresh = await fetchOfficialGameWeeksFromGraphQL();
       if (!active) return;
-
-      if (Array.isArray(fresh) && fresh.length > 0) {
-        currentList = fresh;
-        setCalGameWeeks(fresh);
-      }
-
-      const liveGw = pickLiveGw(currentList);
-      if (!liveGw) return;
-
-      if (selectedCalGw?.id !== 'ALL_GWS') {
-        setSelectedCalGw(liveGw);
-      }
-
-      await ensureFixtures(liveGw, currentList);
     };
 
-    void run();
+    run();
     return () => {
       active = false;
     };
   }, [activeTab]);
+
+  useEffect(() => {
+    if (activeTab !== 'CALENDAR') return;
+    let active = true;
+
+    const rawFixtures = Array.isArray(selectedCalGw?.fixtures) ? selectedCalGw.fixtures : [];
+    if (rawFixtures.length === 0) {
+      setFixtureWeatherMap({});
+      return;
+    }
+
+    const sortedFixtures = typeof sortFixturesByDate === 'function'
+      ? sortFixturesByDate(rawFixtures)
+      : rawFixtures;
+
+    const mapWmoToCondition = (code: number): string => {
+      if (code === 0) return 'Sereno';
+      if (code === 1 || code === 2) return 'Poco nuvoloso';
+      if (code === 3 || code === 45 || code === 48) return 'Nuvoloso';
+      if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return 'Pioggia leggera';
+      return 'Variabile';
+    };
+
+    const clubCityMap: Record<string, string> = {
+      'atalanta': 'Bergamo', 'bologna': 'Bologna', 'cagliari': 'Cagliari', 'como': 'Como',
+      'empoli': 'Empoli', 'fiorentina': 'Florence', 'genoa': 'Genoa', 'verona': 'Verona',
+      'hellas verona': 'Verona', 'inter': 'Milan', 'internazionale': 'Milan', 'juventus': 'Turin',
+      'lazio': 'Rome', 'lecce': 'Lecce', 'milan': 'Milan', 'monza': 'Monza', 'napoli': 'Naples',
+      'parma': 'Parma', 'roma': 'Rome', 'salernitana': 'Salerno', 'sassuolo': 'Sassuolo',
+      'spezia': 'La Spezia', 'torino': 'Turin', 'udinese': 'Udine', 'venezia': 'Venice',
+      'palermo': 'Palermo', 'sampdoria': 'Genoa', 'bari': 'Bari', 'frosinone': 'Frosinone',
+      'arsenal': 'London', 'aston villa': 'Birmingham', 'bournemouth': 'Bournemouth',
+      'brentford': 'London', 'brighton': 'Brighton', 'burnley': 'Burnley', 'chelsea': 'London',
+      'crystal palace': 'London', 'everton': 'Liverpool', 'fulham': 'London', 'ipswich': 'Ipswich',
+      'leeds': 'Leeds', 'leicester': 'Leicester', 'liverpool': 'Liverpool',
+      'manchester city': 'Manchester', 'manchester united': 'Manchester', 'middlesbrough': 'Middlesbrough',
+      'newcastle': 'Newcastle upon Tyne', 'norwich': 'Norwich', 'nottingham forest': 'Nottingham',
+      'sheffield united': 'Sheffield', 'sheffield wednesday': 'Sheffield', 'southampton': 'Southampton',
+      'sunderland': 'Sunderland', 'tottenham': 'London', 'watford': 'Watford', 'west brom': 'West Bromwich',
+      'west ham': 'London', 'wolves': 'Wolverhampton', 'wolverhampton': 'Wolverhampton',
+      'real madrid': 'Madrid', 'barcelona': 'Barcelona', 'atletico madrid': 'Madrid',
+      'athletic club': 'Bilbao', 'athletic bilbao': 'Bilbao', 'real sociedad': 'San Sebastian',
+      'real betis': 'Seville', 'sevilla': 'Seville', 'valencia': 'Valencia', 'villarreal': 'Villarreal',
+      'celta vigo': 'Vigo', 'espanyol': 'Barcelona', 'getafe': 'Getafe', 'girona': 'Girona',
+      'las palmas': 'Las Palmas', 'mallorca': 'Palma', 'osasuna': 'Pamplona', 'rayo vallecano': 'Madrid',
+      'cordoba': 'Cordoba', 'malaga': 'Malaga',
+      'psg': 'Paris', 'paris saint germain': 'Paris', 'paris saint-germain': 'Paris',
+      'marseille': 'Marseille', 'lyon': 'Lyon', 'monaco': 'Monaco', 'lille': 'Lille',
+      'nice': 'Nice', 'lens': 'Lens', 'rennes': 'Rennes', 'brest': 'Brest', 'nantes': 'Nantes',
+      'strasbourg': 'Strasbourg', 'toulouse': 'Toulouse', 'montpellier': 'Montpellier', 'reims': 'Reims',
+      'bayern munich': 'Munich', 'bayern munchen': 'Munich', 'dortmund': 'Dortmund',
+      'borussia dortmund': 'Dortmund', 'leverkusen': 'Leverkusen', 'bayer leverkusen': 'Leverkusen',
+      'rb leipzig': 'Leipzig', 'leipzig': 'Leipzig', 'stuttgart': 'Stuttgart', 'frankfurt': 'Frankfurt',
+      'freiburg': 'Freiburg', 'hoffenheim': 'Sinsheim', 'wolfsburg': 'Wolfsburg', 'mainz': 'Mainz',
+      'augsburg': 'Augsburg', 'bochum': 'Bochum', 'heidenheim': 'Heidenheim', 'union berlin': 'Berlin',
+      'werder bremen': 'Bremen', 'monchengladbach': 'Monchengladbach',
+      'ajax': 'Amsterdam', 'psv': 'Eindhoven', 'feyenoord': 'Rotterdam', 'az alkmaar': 'Alkmaar',
+      'utrecht': 'Utrecht', 'twente': 'Enschede',
+      'porto': 'Porto', 'benfica': 'Lisbon', 'sporting cp': 'Lisbon', 'sporting lisbon': 'Lisbon',
+      'braga': 'Braga', 'galatasaray': 'Istanbul', 'fenerbahce': 'Istanbul', 'besiktas': 'Istanbul',
+      'celtic': 'Glasgow', 'rangers': 'Glasgow', 'club brugge': 'Bruges', 'anderlecht': 'Brussels',
+      'salzburg': 'Salzburg', 'sturm graz': 'Graz', 'basel': 'Basel', 'young boys': 'Bern',
+      'copenhagen': 'Copenhagen', 'midtjylland': 'Herning', 'malmo': 'Malmo', 'bodo glimt': 'Bodo'
+    };
+
+    const extractLeagueText = (fx: any): string => {
+      const parts: string[] = [];
+      const pushVal = (v: any) => {
+        if (!v) return;
+        if (typeof v === 'string') {
+          if (v.trim()) parts.push(v.trim());
+        } else if (typeof v === 'object') {
+          if (typeof v.name === 'string' && v.name.trim()) parts.push(v.name.trim());
+          if (typeof v.displayName === 'string' && v.displayName.trim()) parts.push(v.displayName.trim());
+          if (typeof v.slug === 'string' && v.slug.trim()) parts.push(v.slug.trim());
+          if (typeof v.country === 'string' && v.country.trim()) parts.push(v.country.trim());
+        }
+      };
+      pushVal(fx?.league);
+      pushVal(fx?.competition);
+      pushVal(fx?.tournament);
+      pushVal(fx?.leagueName);
+      pushVal(fx?.competitionName);
+      pushVal(fx?.tournamentName);
+      pushVal(fx?.country);
+      return parts.join(' ').toLowerCase();
+    };
+
+    const getLeagueCountryCode = (fx: any): string | null => {
+      const rawLeague = extractLeagueText(fx);
+      if (!rawLeague) return null;
+      if (/\b(laliga|liga\s*ea\s*sports|hypermotion|segunda\s*division|copa\s*del\s*rey|spain|espana)\b/i.test(rawLeague)) return 'ES';
+      if (/\b(serie\s*[ab]|coppa\s*italia|italy|italia)\b/i.test(rawLeague)) return 'IT';
+      if (/\b(premier\s*league|championship|league\s*one|league\s*two|fa\s*cup|efl|england|english)\b/i.test(rawLeague)) return 'GB';
+      if (/\b(ligue\s*[12]|coupe\s*de\s*france|france|french)\b/i.test(rawLeague)) return 'FR';
+      if (/\b(bundesliga|2\.\s*bundesliga|dfb\s*pokal|germany|german)\b/i.test(rawLeague)) return 'DE';
+      if (/\b(liga\s*portugal|primeira\s*liga|portugal|portuguese)\b/i.test(rawLeague)) return 'PT';
+      if (/\b(eredivisie|eerste\s*divisie|netherlands|dutch)\b/i.test(rawLeague)) return 'NL';
+      if (/\b(jupiler|pro\s*league|belgium|belgian)\b/i.test(rawLeague)) return 'BE';
+      if (/\b(super\s*lig|turkiye|turkey|turkish)\b/i.test(rawLeague)) return 'TR';
+      if (/\b(premiership|scottish|scotland)\b/i.test(rawLeague)) return 'SCO';
+      if (/\b(super\s*league.*swiss|swiss|switzerland)\b/i.test(rawLeague)) return 'CH';
+      if (/\b(bundesliga.*austria|austria|austrian)\b/i.test(rawLeague)) return 'AT';
+      if (/\b(superliga.*denmark|denmark|danish)\b/i.test(rawLeague)) return 'DK';
+      if (/\b(allsvenskan|sweden|swedish)\b/i.test(rawLeague)) return 'SE';
+      if (/\b(eliteserien|norway|norwegian)\b/i.test(rawLeague)) return 'NO';
+      if (/\b(primera\s*division.*argentina|liga\s*profesional|argentina)\b/i.test(rawLeague)) return 'AR';
+      if (/\b(brasileirao|serie\s*a.*brazil|brazil)\b/i.test(rawLeague)) return 'BR';
+      if (/\b(mls|major\s*league\s*soccer|usa|united\s*states)\b/i.test(rawLeague)) return 'US';
+      if (/\b(liga\s*mx|mexico|mexican)\b/i.test(rawLeague)) return 'MX';
+      if (/\b(j1|j\.?league|japan|japanese)\b/i.test(rawLeague)) return 'JP';
+      if (/\b(k\s*league|korea)\b/i.test(rawLeague)) return 'KR';
+      return null;
+    };
+
+    const countryHintName: Record<string, string> = {
+      ES: 'Spain', IT: 'Italy', GB: 'United Kingdom', FR: 'France', DE: 'Germany',
+      PT: 'Portugal', NL: 'Netherlands', BE: 'Belgium', TR: 'Turkey', SCO: 'Scotland',
+      CH: 'Switzerland', AT: 'Austria', DK: 'Denmark', SE: 'Sweden', NO: 'Norway',
+      AR: 'Argentina', BR: 'Brazil', US: 'United States', MX: 'Mexico', JP: 'Japan', KR: 'South Korea'
+    };
+
+    const getCityCandidates = (clubName: string): string[] => {
+      const out: string[] = [];
+      const add = (v: string) => {
+        const c = v.replace(/\s+/g, ' ').trim();
+        if (c.length >= 2 && !out.includes(c)) out.push(c);
+      };
+      const lower = clubName.toLowerCase().replace(/\s+/g, ' ').trim();
+      if (clubCityMap[lower]) add(clubCityMap[lower]);
+      for (const [k, city] of Object.entries(clubCityMap)) {
+        if (lower.includes(k)) add(city);
+      }
+      const stripped = clubName
+        .replace(/^(FC|CF|AC|AS|SC|SV|FK|SK|RC|CD|SD|UD|CA|1\.|VfB|VfL|RB|TSG|US|SS|SSC|AFC|SL|BSC|KRC|RSC|RCD)\s+/i, '')
+        .replace(/\b(United|City|Hotspur|Albion|Wanderers|Rovers|Athletic|Atletico|Sporting|Calcio|Club|CF|FC|AC|SC|AFC|B|II|U21|U23|Women|Femminile|Femenino)\b/gi, '')
+        .replace(/[-–/]+/g, ' ')
+        .trim();
+      add(stripped);
+      const words = stripped.split(/\s+/).filter((w) => w.length >= 3);
+      if (words.length > 0) add(words[0]);
+      if (words.length > 1) add(words[words.length - 1]);
+      add(clubName);
+      return out;
+    };
+
+    const GEO_STORAGE_KEY = 'sorarepilot_meteo_geo_v2';
+    const FC_STORAGE_KEY = 'sorarepilot_meteo_fc_v2';
+    const GEO_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+    const FC_TTL_MS = 45 * 60 * 1000;
+
+    const readStorageJson = (key: string): Record<string, { ts: number; data: any }> => {
+      try {
+        const rawVal = window.localStorage.getItem(key);
+        if (!rawVal) return {};
+        const parsed = JSON.parse(rawVal);
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch {
+        return {};
+      }
+    };
+
+    const writeStorageJson = (key: string, val: Record<string, { ts: number; data: any }>) => {
+      try {
+        window.localStorage.setItem(key, JSON.stringify(val));
+      } catch {}
+    };
+
+    const sleepMs = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
+
+    const fetchOpenMeteoForFixtures = async () => {
+      const now = Date.now();
+      const persistedGeo = readStorageJson(GEO_STORAGE_KEY);
+      const persistedFc = readStorageJson(FC_STORAGE_KEY);
+      let geoDirty = false;
+      let fcDirty = false;
+      let rateLimited = false;
+
+      const geoCache = new Map<string, { lat: number; lon: number } | null>();
+      for (const [k, entry] of Object.entries(persistedGeo)) {
+        if (entry && now - Number(entry.ts || 0) < GEO_TTL_MS) {
+          geoCache.set(k, entry.data || null);
+        }
+      }
+
+      const instantUpdates: Record<string, { condition: string; temp: string; wind: string; rain: string }> = {};
+      const pendingItems: Array<{
+        fxKey: string;
+        homeClub: string;
+        awayClub: string;
+        countryCode: string | null;
+        isoDay: string;
+        utcHour: number;
+      }> = [];
+
+      for (let idx = 0; idx < sortedFixtures.length; idx++) {
+        const fx = sortedFixtures[idx];
+        const fxKey = fx?.id !== undefined && fx?.id !== null && String(fx.id).trim() !== ''
+          ? String(fx.id)
+          : (String(fx?.homeTeam || '') + '__' + String(fx?.awayTeam || '') + '__' + String(fx?.date || '') + '__' + idx);
+        const homeClub = String(fx?.homeTeam || '').trim();
+        const awayClub = String(fx?.awayTeam || '').trim();
+        if (!homeClub && !awayClub) continue;
+
+        const countryCode = getLeagueCountryCode(fx);
+        const parsedDate = fx?.date ? new Date(fx.date) : new Date();
+        const safeDate = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
+        const isoDay = safeDate.toISOString().slice(0, 10);
+        const utcHour = safeDate.getUTCHours();
+
+        const primaryClub = (homeClub || awayClub).toLowerCase().trim();
+        const geoKey = primaryClub + '||' + (countryCode || '');
+        const knownCoords = geoCache.get(geoKey);
+        const fcCacheKey = knownCoords
+          ? (knownCoords.lat.toFixed(3) + ',' + knownCoords.lon.toFixed(3) + '|' + isoDay + '|' + utcHour)
+          : '';
+
+        const cachedFc = fcCacheKey ? persistedFc[fcCacheKey] : null;
+        if (cachedFc && now - Number(cachedFc.ts || 0) < FC_TTL_MS && cachedFc.data) {
+          instantUpdates[fxKey] = cachedFc.data;
+        } else {
+          pendingItems.push({ fxKey, homeClub, awayClub, countryCode, isoDay, utcHour });
+        }
+      }
+
+      if (active && Object.keys(instantUpdates).length > 0) {
+        setFixtureWeatherMap((prev) => ({ ...prev, ...instantUpdates }));
+      }
+      if (pendingItems.length === 0) return;
+
+      const geocodeClub = async (clubName: string, countryCode: string | null): Promise<{ lat: number; lon: number } | null> => {
+        if (rateLimited) return null;
+        const key = (clubName + '||' + (countryCode || '')).toLowerCase().trim();
+        if (geoCache.has(key)) return geoCache.get(key) || null;
+
+        const baseCandidates = getCityCandidates(clubName);
+        const countryWord = countryCode && countryHintName[countryCode] ? countryHintName[countryCode] : '';
+        const queries: string[] = [];
+        for (const q of baseCandidates) {
+          if (countryWord) queries.push(q + ' ' + countryWord);
+          queries.push(q);
+        }
+
+        for (const q of queries) {
+          if (!active || rateLimited) return null;
+          try {
+            await sleepMs(75);
+            const geoResp = await fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(q) + '&count=5&language=it&format=json');
+            if (geoResp.status === 429) {
+              rateLimited = true;
+              return null;
+            }
+            if (!geoResp.ok) continue;
+            const geoData = await geoResp.json();
+            const list: any[] = Array.isArray(geoData?.results) ? geoData.results : [];
+            const hasCoords = (r: any) => typeof r?.latitude === 'number' && typeof r?.longitude === 'number';
+            const matchesCountry = (r: any) => !countryCode || String(r?.country_code || '').toUpperCase() === countryCode;
+            const isPopulated = (r: any) => String(r?.feature_code || '').startsWith('P');
+
+            const best =
+              (countryCode ? list.find((r) => hasCoords(r) && matchesCountry(r) && isPopulated(r)) : null) ||
+              (countryCode ? list.find((r) => hasCoords(r) && matchesCountry(r)) : null) ||
+              (!countryCode ? (list.find((r) => hasCoords(r) && isPopulated(r)) || list.find((r) => hasCoords(r))) : null);
+
+            if (best) {
+              const coords = { lat: best.latitude, lon: best.longitude };
+              geoCache.set(key, coords);
+              persistedGeo[key] = { ts: Date.now(), data: coords };
+              geoDirty = true;
+              return coords;
+            }
+          } catch {}
+        }
+        geoCache.set(key, null);
+        persistedGeo[key] = { ts: Date.now(), data: null };
+        geoDirty = true;
+        return null;
+      };
+
+      const fetchSlotForecast = async (lat: number, lon: number, isoDay: string, utcHour: number) => {
+        if (!active || rateLimited) return null;
+        try {
+          await sleepMs(75);
+          let fcData: any = null;
+          const datedResp = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon + '&hourly=temperature_2m,precipitation_probability,wind_speed_10m,weather_code&start_date=' + isoDay + '&end_date=' + isoDay + '&timezone=UTC');
+          if (datedResp.status === 429) {
+            rateLimited = true;
+            return null;
+          }
+          if (datedResp.ok) {
+            const json = await datedResp.json();
+            if (Array.isArray(json?.hourly?.time) && json.hourly.time.length > 0) fcData = json;
+          }
+          if (!fcData && !rateLimited) {
+            const fbResp = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon + '&hourly=temperature_2m,precipitation_probability,wind_speed_10m,weather_code&timezone=UTC');
+            if (fbResp.status === 429) {
+              rateLimited = true;
+              return null;
+            }
+            if (fbResp.ok) fcData = await fbResp.json();
+          }
+
+          const times: string[] = fcData?.hourly?.time || [];
+          let slotIdx = times.findIndex((t) => Number(String(t).slice(11, 13)) === utcHour);
+          if (slotIdx < 0 && times.length > 0) slotIdx = Math.min(15, times.length - 1);
+          if (slotIdx >= 0) {
+            const tempNum = fcData.hourly.temperature_2m?.[slotIdx];
+            const rainNum = fcData.hourly.precipitation_probability?.[slotIdx];
+            const windNum = fcData.hourly.wind_speed_10m?.[slotIdx];
+            const wmoCode = Number(fcData.hourly.weather_code?.[slotIdx] ?? 0);
+            return {
+              condition: mapWmoToCondition(wmoCode),
+              temp: typeof tempNum === 'number' ? (Math.round(tempNum) + '°C') : ('--°C'),
+              rain: typeof rainNum === 'number' ? (Math.round(rainNum) + '%') : '--%',
+              wind: typeof windNum === 'number' ? (Math.round(windNum) + ' km/h') : '-- km/h',
+            };
+          }
+        } catch {}
+        return null;
+      };
+
+      const networkUpdates: Record<string, { condition: string; temp: string; wind: string; rain: string }> = {};
+      const slotPromiseMap = new Map<string, Promise<{ condition: string; temp: string; wind: string; rain: string } | null>>();
+
+      const concurrency = 2;
+      let cursor = 0;
+      const worker = async () => {
+        while (active && !rateLimited && cursor < pendingItems.length) {
+          const item = pendingItems[cursor++];
+          let coords = item.homeClub ? await geocodeClub(item.homeClub, item.countryCode) : null;
+          if (!coords && item.awayClub) coords = await geocodeClub(item.awayClub, item.countryCode);
+          if (!coords || !active || rateLimited) continue;
+
+          const slotKey = coords.lat.toFixed(3) + ',' + coords.lon.toFixed(3) + '|' + item.isoDay + '|' + item.utcHour;
+          const cachedNow = persistedFc[slotKey];
+          if (cachedNow && now - Number(cachedNow.ts || 0) < FC_TTL_MS && cachedNow.data) {
+            networkUpdates[item.fxKey] = cachedNow.data;
+            continue;
+          }
+
+          let p = slotPromiseMap.get(slotKey);
+          if (!p) {
+            p = fetchSlotForecast(coords.lat, coords.lon, item.isoDay, item.utcHour);
+            slotPromiseMap.set(slotKey, p);
+          }
+          const weatherObj = await p;
+          if (weatherObj) {
+            networkUpdates[item.fxKey] = weatherObj;
+            persistedFc[slotKey] = { ts: Date.now(), data: weatherObj };
+            fcDirty = true;
+          }
+        }
+      };
+
+      await Promise.all(Array.from({ length: concurrency }, () => worker()));
+
+      if (geoDirty) writeStorageJson(GEO_STORAGE_KEY, persistedGeo);
+      if (fcDirty) writeStorageJson(FC_STORAGE_KEY, persistedFc);
+
+      if (active && Object.keys(networkUpdates).length > 0) {
+        setFixtureWeatherMap((prev) => ({ ...prev, ...networkUpdates }));
+      }
+    };
+
+    fetchOpenMeteoForFixtures();
+    return () => {
+      active = false;
+    };
+  }, [activeTab, selectedCalGw]);
+
+
 
 
 
 
 
  const syncAllCardsInBackground = async (accessToken: string, silent = false) => {
+ if (isBackgroundSyncing) return;
+ try { const until = Number(window.localStorage.getItem("sorarepilot_user_cards_429_until") || "0"); if (until > Date.now()) { if (!silent) { setSyncMessage("Limite API momentaneo: riprova tra pochi secondi"); window.setTimeout(() => setSyncMessage(null), 1800); } return; } } catch {}
  if (!silent) {
  setIsLoading(true);
  setSyncMessage('Sincronizzazione in corso');
@@ -4913,6 +5276,10 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  });
 
  const data: any = await response.json();
+ if (response.status === 429) {
+ try { window.localStorage.setItem("sorarepilot_user_cards_429_until", String(Date.now() + 20000)); } catch {}
+ throw new Error("429 Too Many Requests su /api/user-cards");
+ }
  if (!response.ok) {
  throw new Error(data.error || 'Errore nel recupero delle carte');
  }
@@ -5023,9 +5390,6 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  }
 
  console.log('[SorarePilot Sync] pagina ricevuta:', newCards.length, 'totale accumulato:', accumulatedCards.length, 'hasNextPage:', data.pageInfo?.hasNextPage, 'endCursor:', data.pageInfo?.endCursor);
-if (accumulatedCards.length > 0) {
-  await savePersistedCards(accumulatedCards);
-}
 hasNext = Boolean(data.pageInfo?.hasNextPage) && Boolean(data.pageInfo?.endCursor);
 cursor = data.pageInfo?.endCursor || null;
 }
@@ -5585,7 +5949,7 @@ if (accumulatedCards.length > 0) {
                     onChange={(e) => { setClubSortBy(e.target.value); }}
                     className="bg-[#0e0e12] border border-[#2e2e3a] focus:border-amber-500 text-white text-sm font-bold rounded-xl px-4 py-2.5 outline-none cursor-pointer w-[270px] max-w-full shrink-0"
                   >
- <option value="novita">Novità</option>
+ <option value="novita">Novità </option>
  <option value="punteggio_max">Punteggio Medio Massimo (L10)</option>
  <option value="prezzo_max">Prezzo Massimo</option>
  <option value="prezzo_min">Prezzo Minimo</option>
@@ -5680,8 +6044,8 @@ if (accumulatedCards.length > 0) {
  </div>
  {galleryOpenGroups.GIOCATORE && (
  <div onClick={(e) => e.stopPropagation()} className="mt-2.5 space-y-2 text-xs cursor-default">
- <input type="number" value={galleryFilters.age} onChange={(e) => setGalleryFilterVal('age', e.target.value)} placeholder="Età" className="w-full bg-[#18181f] border border-[#2c2c38] rounded-lg px-2.5 py-1.5 text-white placeholder:text-zinc-500 outline-none focus:border-amber-500" />
- <input type="text" list="gallery-nat-list" value={galleryFilters.nationality} onChange={(e) => setGalleryFilterVal('nationality', e.target.value)} placeholder="Nazionalità" className="w-full bg-[#18181f] border border-[#2c2c38] rounded-lg px-2.5 py-1.5 text-white placeholder:text-zinc-500 outline-none focus:border-amber-500" />
+ <input type="number" value={galleryFilters.age} onChange={(e) => setGalleryFilterVal('age', e.target.value)} placeholder="EtÃ " className="w-full bg-[#18181f] border border-[#2c2c38] rounded-lg px-2.5 py-1.5 text-white placeholder:text-zinc-500 outline-none focus:border-amber-500" />
+ <input type="text" list="gallery-nat-list" value={galleryFilters.nationality} onChange={(e) => setGalleryFilterVal('nationality', e.target.value)} placeholder="NazionalitÃ " className="w-full bg-[#18181f] border border-[#2c2c38] rounded-lg px-2.5 py-1.5 text-white placeholder:text-zinc-500 outline-none focus:border-amber-500" />
  <datalist id="gallery-nat-list">
  {Array.from(new Set((cards || []).map((c: any) => c?.nationality || c?.country).filter(Boolean))).slice(0, 100).map((item: any) => (
  <option key={String(item)} value={String(item)} />
@@ -5961,7 +6325,7 @@ if (accumulatedCards.length > 0) {
  <p className="text-xs text-zinc-400 mt-1">
  {trainingSubTab === 'NEAR_LEVEL_UP'
  ? 'Carte a cui manca meno XP per salire di livello.'
- : 'Carte con il miglior rapporto tra qualitÃ · (media punteggi + rarit · ) ed XP necessari.'}
+ : 'Carte con il miglior rapporto tra qualità (media punteggi + rarit · ) ed XP necessari.'}
  </p>
  </div>
  <div className="flex flex-wrap gap-2">
@@ -5977,7 +6341,7 @@ if (accumulatedCards.length > 0) {
  onClick={() => { if (audioActive) sounds.playClick(); setTrainingSubTab('QUALITY_XP_RATIO'); }}
  className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${trainingSubTab === 'QUALITY_XP_RATIO' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50' : 'bg-[#0e0e12] text-zinc-400 border-[#282834] hover:text-white'}`}
  >
- Qualit · / XP necessari
+ Qualità / XP necessari
  </button>
  </div>
  </div>
@@ -6017,7 +6381,7 @@ if (accumulatedCards.length > 0) {
                     </div>
                     <div className="flex items-center justify-between text-[10px] text-zinc-400 pt-0.5">
                       <span>L10: <strong className="text-zinc-200">{Number(card.l10Average || 0).toFixed(1)}</strong></span>
-                      <span>Qualità: <strong className="text-zinc-200">{qualityScore}</strong></span>
+                      <span>QualitÃ : <strong className="text-zinc-200">{qualityScore}</strong></span>
                       <span><strong className="text-amber-300">{progressPct}%</strong></span>
                     </div>
                   </div>
@@ -6515,6 +6879,7 @@ if (accumulatedCards.length > 0) {
 }
 
 export default App;
+
 
 
 
