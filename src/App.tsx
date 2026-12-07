@@ -4796,18 +4796,6 @@ function App() {
       return list.find((g: any) => g?.status === 'OPEN') || getCurrentGameWeek() || list[0] || null;
     };
 
-    const ensureFixtures = async (gw: any, list: any[]) => {
-      if (!gw?.slug || (Array.isArray(gw.fixtures) && gw.fixtures.length > 0)) return;
-      const games = await fetchFixtureGamesFromGraphQL(gw.slug);
-      if (!active || !Array.isArray(games) || games.length === 0) return;
-      const nextList = list.map((g: any) => (g.id === gw.id ? { ...g, fixtures: games } : g));
-      setCalGameWeeks(nextList);
-      saveLocalGameWeeks(nextList);
-      setSelectedCalGw((prev: any) =>
-        prev?.id === 'ALL_GWS' ? prev : { ...gw, fixtures: games }
-      );
-    };
-
     const run = async () => {
       let currentList = Array.isArray(calGameWeeks) ? calGameWeeks : [];
       const initialLive = pickLiveGw(currentList);
@@ -4815,7 +4803,7 @@ function App() {
         setSelectedCalGw(initialLive);
       }
 
-      const fresh = await fetchOfficialGameWeeksFromGraphQL();
+      await fetchOfficialGameWeeksFromGraphQL();
       if (!active) return;
     };
 
