@@ -1,4 +1,4 @@
-
+﻿
 const SORARE_DB_NAME = 'sorare_pilot_cards_db';
 const SORARE_STORE_NAME = 'cards_store';
 const SORARE_CARDS_KEY = 'synced_cards_v1';
@@ -3533,7 +3533,8 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  <div className="truncate">
  <span className="font-bold text-white">{c.name}</span>
  <span className="text-zinc-500 ml-1.5">({c.rarity})</span>
- <span className="text-emerald-400 font-black ml-2"> · {price.toFixed(2)}</span>
+                    <span className="text-emerald-400 font-black ml-2">·{price.toFixed(2)}</span>
+                    <span className="text-[10px] text-zinc-400 ml-1.5">({(price / 2800).toFixed(4)} ETH · ${(price / 0.92).toFixed(2)})</span>
  </div>
  <div className="flex items-center gap-1.5 shrink-0">
  <button
@@ -4075,7 +4076,8 @@ const ScoutingModule: React.FC<{
  </div>
  <div className="text-right min-w-[92px]">
  <div className="text-[11px] text-zinc-400 uppercase">{player.isAuction ? `Asta (${player.auctionEndsIn})` : 'Prezzo stim.'}</div>
- <div className="text-sm font-bold text-white"> · {player.priceEur.toFixed(2)}</div>
+                    <div className="text-sm font-bold text-white">·{player.priceEur.toFixed(2)}</div>
+                    <div className="text-[10px] text-zinc-400">{(player.priceEur / 2800).toFixed(4)} ETH · ${(player.priceEur / 0.92).toFixed(2)}</div>
  </div>
  </div>
  </div>
@@ -6219,14 +6221,17 @@ if (accumulatedCards.length > 0) {
  </div>
  <div className="flex items-center gap-1.5 text-[11px] text-zinc-300 px-0.5 min-h-[18px]">
  <span className="text-zinc-500 font-bold leading-none"> · </span>
- {Number(card.priceEur || 0) > 0 && (
- <span className="truncate font-semibold text-white">
- {Number(card.priceEth || (Number(card.priceEur) / 2800)).toFixed(4).replace('.', ',')} ETH{' '}
- <span className="text-zinc-400 font-normal">
- {Number(card.priceEur).toFixed(2).replace('.', ',')} · 
- </span>
- </span>
- )}
+                  {(() => {
+                    const galEur = Number(card.priceEur || card.floorPriceEur || card.marketValueEur || card.lastPriceEur || 0);
+                    if (!(galEur > 0)) return null;
+                    const galEth = Number(card.priceEth || (galEur / 2800)).toFixed(4).replace('.', ',');
+                    const galUsd = Number(card.priceUsd || (galEur / 0.92)).toFixed(2).replace('.', ',');
+                    return (
+                      <span className="truncate font-semibold text-white">
+                        {galEth} ETH <span className="text-zinc-400 font-normal">·€{galEur.toFixed(2).replace('.', ',')} ·· ${galUsd}</span>
+                      </span>
+                    );
+                  })()}
  </div>
  {(() => {
   const rawLabel = String(card.cardSubtitle || (card.inSeason ? 'In-Season' : 'Classic'));
@@ -6576,6 +6581,12 @@ if (accumulatedCards.length > 0) {
  €{effectiveEur.toFixed(2)}{hasRealPrice ? "" : " (stima)"}
  </strong>
  </div>
+                  <div className="flex items-center justify-between text-[10px] text-zinc-400 px-0.5">
+                    <span>ETH / USD</span>
+                    <span className="text-zinc-200 font-semibold">
+                      {(Number(card.priceEth || (effectiveEur / 2800))).toFixed(4)} ETH · ${Number(card.priceUsd || card.floorPriceUsd || (effectiveEur / 0.92)).toFixed(2)}
+                    </span>
+                  </div>
  <p className="text-[10px] text-zinc-400 truncate px-0.5">
  {statusNote}
  </p>

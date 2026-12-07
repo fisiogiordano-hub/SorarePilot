@@ -1,4 +1,4 @@
-import { playInsertCoinReady, formatInsertCoinReady } from './retroCue';
+﻿import { playInsertCoinReady, formatInsertCoinReady } from './retroCue';
 import { useState, useMemo, useEffect } from 'react';
 import { translations } from './translations';
 import type { Lang } from './translations';
@@ -216,12 +216,12 @@ const ARENA_ROOMS: ArenaRoom[] = [
   },
   {
     id: 'super-lig-arena',
-    name: 'Süper Lig Arena',
+    name: 'SÃ¼per Lig Arena',
     cap: 260,
     rarity: 'LIMITED',
     entryFee: 300,
     competitionSlugs: ['super-lig'],
-    leagueAliases: ['super lig', 'süper lig']
+    leagueAliases: ['super lig', 'sÃ¼per lig']
   },
   {
     id: 'liga-portugal-arena',
@@ -560,7 +560,7 @@ export default function LineupBuilder({
       });
 
       setSuggestNotice(
-        `Non hai abbastanza giocatori distinti ${selectedRoom.rarity} idonei per "${selectedRoom.name}" (con partita nella prossima GW, competizione/età valida e liberi) per comporre 5 giocatori diversi.`
+        `Non hai abbastanza giocatori distinti ${selectedRoom.rarity} idonei per "${selectedRoom.name}" (con partita nella prossima GW, competizione/etÃ  valida e liberi) per comporre 5 giocatori diversi.`
       );
       return;
     }
@@ -681,7 +681,7 @@ export default function LineupBuilder({
       setExtra(fallbackLowestLineup.extra);
       setManualCaptainId(null);
       setSuggestNotice(
-        `Nessuna combinazione idonea per "${selectedRoom.name}" nella prossima GW entra nel Cap ${selectedRoom.cap}: inserita la combinazione a somma L10 più bassa (${lowestSum}).`
+        `Nessuna combinazione idonea per "${selectedRoom.name}" nella prossima GW entra nel Cap ${selectedRoom.cap}: inserita la combinazione a somma L10 piÃ¹ bassa (${lowestSum}).`
       );
     } else {
       setSuggestNotice(
@@ -709,7 +709,7 @@ export default function LineupBuilder({
   const captainTooltipText =
     t('captainTooltip') !== 'captainTooltip'
       ? t('captainTooltip')
-      : 'Capitano calcolato su L10 x % Titolarità (modificabile con 1 click)';
+      : 'Capitano calcolato su L10 x % TitolaritÃ  (modificabile con 1 click)';
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6 text-white">
@@ -773,14 +773,14 @@ export default function LineupBuilder({
             onClick={handleAutoSuggest}
             className="bg-[#ffea00] hover:bg-[#e6d200] font-bold px-5 py-2.5 rounded-lg text-gray-950 transition-all shadow-lg cursor-pointer"
           >
-            ⚡ {t('suggestLineup') || 'Suggerisci Formazione'}
+            âš¡ {t('suggestLineup') || 'Suggerisci Formazione'}
           </button>
         </div>
       </div>
 
       {lineupReadyNotice && (<div className='bg-emerald-500/10 border border-emerald-500/40 text-emerald-300 text-xs font-bold p-4 rounded-xl'>{lineupReadyNotice}</div>)}{lineupReadyNotice && (<div className='bg-emerald-500/10 border border-emerald-500/40 text-emerald-300 text-xs font-bold p-4 rounded-xl'>{lineupReadyNotice}</div>)}{suggestNotice && (
         <div className="bg-amber-500/10 border border-amber-500/40 text-amber-300 text-xs font-bold p-4 rounded-xl">
-          ⚠️ {suggestNotice}
+          âš ï¸ {suggestNotice}
         </div>
       )}
 
@@ -856,6 +856,12 @@ function SlotCard({ title, card, captainId, getL10, onSetCaptain, t }: SlotCardP
 
       <div className="w-full mt-3 pt-2 border-t border-gray-800 space-y-2">
         <div className="flex justify-between items-center text-xs">
+        <div className="flex justify-between items-center text-xs">
+          <span className="text-gray-500">Prezzo:</span>
+          <span className="font-bold text-emerald-400">
+            {Number((card as any).priceEur || (card as any).floorPriceEur || (card as any).marketValueEur || 0) > 0 ? `€${Number((card as any).priceEur || (card as any).floorPriceEur || (card as any).marketValueEur || 0).toFixed(2)}` : '—'}
+          </span>
+        </div>
           <span className="text-gray-500">Media L10:</span>
           <span className="font-bold text-[#ffea00]">{getL10(card)}</span>
         </div>
@@ -865,7 +871,7 @@ function SlotCard({ title, card, captainId, getL10, onSetCaptain, t }: SlotCardP
             onClick={() => onSetCaptain(card.id)}
             className="w-full bg-gray-800 hover:bg-[#ffea00] hover:text-gray-950 text-gray-300 text-[10px] font-bold py-1 transition-colors cursor-pointer"
           >
-            ⭐ Assegna Fascia
+            â­ Assegna Fascia
           </button>
         ) : (
           <span className="text-[10px] text-amber-400 font-bold block">Capitano Attivo</span>

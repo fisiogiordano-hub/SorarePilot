@@ -2387,29 +2387,41 @@ app.post('/api/user-cards', async (req, res) => {
           l5Average,
           officialScores,
           ...(() => {
-            const toEurFromCents = (cents) => {
+            const usdToEurRate = Number(process.env.USD_TO_EUR) || 0.92;
+            const toAmountFromCents = (cents, mult = 1) => {
               const n = typeof cents === 'number' ? cents : Number(cents);
-              return Number.isFinite(n) && n > 0 ? Number((n / 100).toFixed(2)) : null;
+              return Number.isFinite(n) && n > 0 ? Number(((n / 100) * mult).toFixed(2)) : null;
+            };
+            const toEthFromWei = (weiStr) => {
+              if (typeof weiStr !== 'string' || !weiStr.trim()) return 0;
+              try {
+                const ethNum = Number(BigInt(weiStr.trim())) / 1e18;
+                return Number.isFinite(ethNum) && ethNum > 0 ? Number(ethNum.toFixed(4)) : 0;
+              } catch {
+                return 0;
+              }
             };
             const offerAmounts = card.liveSingleSaleOffer?.receiverSide?.amounts || null;
+            const offerEurDirect = toAmountFromCents(offerAmounts?.eurCents, 1);
+            const offerUsdDirect = toAmountFromCents(offerAmounts?.usdCents, 1);
             const liveOfferEur =
-              toEurFromCents(offerAmounts?.eurCents) ??
-              toEurFromCents(offerAmounts?.usdCents);
+              offerEurDirect ??
+              toAmountFromCents(offerAmounts?.usdCents, usdToEurRate);
+
+            const pubMin = card.publicMinPrices || null;
+            const privMin = card.privateMinPrices || null;
+            const floorEurDirect =
+              toAmountFromCents(pubMin?.eurCents, 1) ??
+              toAmountFromCents(privMin?.eurCents, 1);
+            const floorUsdDirect =
+              toAmountFromCents(pubMin?.usdCents, 1) ??
+              toAmountFromCents(privMin?.usdCents, 1);
             const floorEur =
-              toEurFromCents(card.publicMinPrices?.eurCents) ??
-              toEurFromCents(card.privateMinPrices?.eurCents) ??
-              toEurFromCents(card.publicMinPrices?.usdCents) ??
-              toEurFromCents(card.privateMinPrices?.usdCents);
-            const weiVal = offerAmounts?.wei;
-            let officialEth = 0;
-            if (typeof weiVal === 'string' && weiVal.trim()) {
-              try {
-                const ethNum = Number(BigInt(weiVal.trim())) / 1e18;
-                if (Number.isFinite(ethNum) && ethNum > 0) {
-                  officialEth = Number(ethNum.toFixed(4));
-                }
-              } catch {}
-            }
+              floorEurDirect ??
+              toAmountFromCents(pubMin?.usdCents, usdToEurRate) ??
+              toAmountFromCents(privMin?.usdCents, usdToEurRate);
+
+            const officialEth = toEthFromWei(offerAmounts?.wei);
             const effectiveLastPriceEur =
               (typeof liveOfferEur === 'number' && liveOfferEur > 0)
                 ? liveOfferEur
@@ -2422,13 +2434,24 @@ app.post('/api/user-cards', async (req, res) => {
               (typeof liveOfferEur === 'number' && liveOfferEur > 0)
                 ? liveOfferEur
                 : effectiveLastPriceEur;
+            const priceUsd =
+              offerUsdDirect ??
+              floorUsdDirect ??
+              (effectivePriceEur > 0 ? Number((effectivePriceEur / usdToEurRate).toFixed(2)) : 0);
+            const priceEth =
+              officialEth > 0
+                ? officialEth
+                : (effectivePriceEur > 0 ? Number((effectivePriceEur / 2800).toFixed(4)) : 0);
+
             return {
               floorPriceEur: floorEur || 0,
+              floorPriceUsd: floorUsdDirect || (floorEur ? Number((floorEur / usdToEurRate).toFixed(2)) : 0),
               marketValueEur: floorEur || effectiveLastPriceEur || 0,
               lastPriceEur: effectiveLastPriceEur,
               priceEur: effectivePriceEur,
+              priceUsd,
               askingPrice: effectiveAskingPrice,
-              priceEth: officialEth,
+              priceEth,
               liveOfferStatus: card.liveSingleSaleOffer?.status || null,
               liveOfferDealStatus: card.liveSingleSaleOffer?.dealStatus || null,
               liveOfferEndDate: card.liveSingleSaleOffer?.endDate || null
