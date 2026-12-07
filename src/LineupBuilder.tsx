@@ -432,23 +432,39 @@ export default function LineupBuilder({
   useEffect(() => {
     let active = true;
 
+    let inFlightGw: Promise<void> | null = null;
+    let gwCooldownUntil = 0;
+
     const syncGameWeek = async () => {
-      try {
-        const res = await fetch('/api/gameweek');
-        if (!res.ok) return;
-        const data = await res.json();
-        if (!active) return;
-        setGwState({
-          liveGameWeek: data.liveGameWeek ?? null,
-          upcomingGameWeek: data.upcomingGameWeek ?? null
-        });
-      } catch {
-        // Mantiene l'ultimo valore noto in caso di errore temporaneo
-      }
+      if (Date.now() < gwCooldownUntil) return;
+      if (inFlightGw) return inFlightGw;
+
+      inFlightGw = (async () => {
+        try {
+          const res = await fetch('/api/gameweek');
+          if (res.status === 429) {
+            gwCooldownUntil = Date.now() + 20000;
+            return;
+          }
+          if (!res.ok) return;
+          const data = await res.json();
+          if (!active) return;
+          setGwState({
+            liveGameWeek: data.liveGameWeek ?? null,
+            upcomingGameWeek: data.upcomingGameWeek ?? null
+          });
+        } catch {
+          // Mantiene l'ultimo valore noto in caso di errore temporaneo
+        } finally {
+          inFlightGw = null;
+        }
+      })();
+
+      return inFlightGw;
     };
 
     syncGameWeek();
-    const intervalId = setInterval(syncGameWeek, 60000);
+    const intervalId = setInterval(syncGameWeek, 120000);
 
     return () => {
       active = false;

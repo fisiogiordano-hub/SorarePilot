@@ -19,8 +19,8 @@ const SORARE_CLIENT_ID = process.env.SORARE_CLIENT_ID || '';
 const SORARE_CLIENT_SECRET = process.env.SORARE_CLIENT_SECRET || '';
 const SORARE_REDIRECT_URI = process.env.SORARE_REDIRECT_URI || '';
 
-// Parametri di scalabilitÃ  e cache configurabili via env
-const SORARE_MAX_CONCURRENCY = Math.max(1, Number(process.env.SORARE_MAX_CONCURRENCY) || 1);
+// Parametri di scalabilitÃƒÂ  e cache configurabili via env
+const SORARE_MAX_CONCURRENCY = Math.max(1, Number(process.env.SORARE_MAX_CONCURRENCY) || 3);
 const SORARE_REQUEST_TIMEOUT_MS = Math.max(2000, Number(process.env.SORARE_REQUEST_TIMEOUT_MS) || 12000);
 const USER_PROFILE_CACHE_TTL_MS = Math.max(5000, Number(process.env.USER_PROFILE_CACHE_TTL_MS) || 30000);
 const USER_CARDS_CACHE_TTL_MS = Math.max(5000, Number(process.env.USER_CARDS_CACHE_TTL_MS) || 20000);
@@ -376,7 +376,8 @@ function buildOfficialGameWeekContext(fixtureNodes = [], nowMs = Date.now()) {
   const byRawGw = new Map();
 
   for (const f of list) {
-    const rawGwNum = Number(f?.gameWeek);
+    const displayMatch = String(f?.displayName || '').match(/(?:game\s*week|gw)\s*[-_:#]?\s*(\d+)/i);
+    const rawGwNum = displayMatch && displayMatch[1] ? Number(displayMatch[1]) : Number(f?.gameWeek);
     const hasRawNum = Number.isFinite(rawGwNum);
     const startMs = f?.startDate ? Date.parse(f.startDate) : NaN;
     const endMs = f?.endDate ? Date.parse(f.endDate) : NaN;
@@ -436,11 +437,12 @@ function buildOfficialGameWeekContext(fixtureNodes = [], nowMs = Date.now()) {
   })();
 
   const allNormalized = orderedRaw.map((g, idx) => {
-    const gwNum = 35 + (idx - anchorIdx);
+    const officialNum = Number.isFinite(g.rawNumber) && g.rawNumber > 0 ? g.rawNumber : null;
+    const gwNum = officialNum !== null ? officialNum : (idx + 1);
     return {
-      id: "gw-" + gwNum,
-      number: gwNum,
-      name: "Gameweek " + gwNum,
+      id: g.slug ? `gw-${g.slug}` : ("gw-" + gwNum),
+      number: officialNum,
+      name: officialNum !== null ? `Gameweek ${officialNum}` : (g.slug || `Fixture ${idx + 1}`),
       slug: g.slug,
       state: g.state,
       status: g.status,
@@ -801,7 +803,7 @@ app.post('/api/floor-prices', async (req, res) => {
   }
 });
 
-const ACQUISITION_BATCH_SIZE = 6;
+const ACQUISITION_BATCH_SIZE = 15;
 
 function toEurFromAmountObj(amounts, usdRate = Number(process.env.USD_TO_EUR) || 0.92) {
   if (!amounts || typeof amounts !== 'object') return null;
@@ -1261,6 +1263,7 @@ query DailyMissionsLiveContext {
         id
         slug
         gameWeek
+          displayName
         displayName
         aasmState
         startDate
@@ -1279,6 +1282,7 @@ query DailyMissionsAuthContext {
         id
         slug
         gameWeek
+          displayName
         displayName
         aasmState
         startDate
@@ -1343,7 +1347,7 @@ function mapFixturesToMissionEntries(fixtureNodes = []) {
       id: String(fixture.id || fixture.slug || `fixture-${idx + 1}`),
       title: `${label}${gwPart}`,
       type: 'DECISIVE',
-      description: `Stato: ${fixture.aasmState || 'n/d'} • Formazioni utente: ${lineupsCount}`,
+      description: `Stato: ${fixture.aasmState || 'n/d'} â€¢ Formazioni utente: ${lineupsCount}`,
       reward: 'Premio Competizione Sorare',
       requiredCount: 3,
       selectedCards: [null, null, null],
@@ -1512,6 +1516,16 @@ missioni
 }
 const EXTENSION_MISSIONS_FILE = require('path').join(__dirname, 'data', 'missions-extension.json');
 
+function sanitizeDailyMissionDescription(rawDesc) {
+  let d = String(rawDesc || '').replace(/\s+/g, ' ').trim();
+  if (!d) return '';
+  d = d
+    .replace(/\s+(?:Totalizza\s+\d+.*|Competizione\s+Speciale\s+.*|Special\s+Competition\s+.*|Missioni\s+di\s+Collezione\s+.*|Collection\s+Missions?\s+.*|FR\s+RICHIESTO\b.*|\bESDE\b.*)$/i, '')
+    .trim();
+  d = d.replace(/(?:\s+\b[A-Z]{2,6}\b){2,}$/, '').trim();
+  return d;
+}
+
 function saveExtensionMissionsToDisk(missions, sourceUrl = '') {
   const dir = require('path').dirname(EXTENSION_MISSIONS_FILE);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -1520,8 +1534,8 @@ function saveExtensionMissionsToDisk(missions, sourceUrl = '') {
     sourceUrl,
     missions: missions.map((m, idx) => ({
       id: m.id || `ext-mission-${idx + 1}`,
-      title: m.titolo || m.title || '',
-      description: m.descrizione || m.description || '',
+      title: String(m.titolo || m.title || '').trim(),
+      description: sanitizeDailyMissionDescription(m.descrizione || m.description || ''),
       type: m.tipo || m.type || 'LIMITED'
     }))
   };
@@ -1534,13 +1548,18 @@ function readExtensionMissionsFromDisk() {
     if (!fs.existsSync(EXTENSION_MISSIONS_FILE)) return [];
     const parsed = JSON.parse(fs.readFileSync(EXTENSION_MISSIONS_FILE, 'utf8'));
     const list = Array.isArray(parsed && parsed.missions) ? parsed.missions : [];
-    return list.filter((m) => {
-      if (!m || typeof m !== 'object') return false;
-      const title = String(m.title || m.titolo || '').trim();
-      if (!title) return false;
-      if (m.completed === true || m.aasmState === 'started' || m.status === 'completed' || m.status === 'expired') return false;
-      return true;
-    });
+    return list
+      .filter((m) => {
+        if (!m || typeof m !== 'object') return false;
+        const title = String(m.title || m.titolo || '').trim();
+        if (!title) return false;
+        if (m.completed === true || m.aasmState === 'started' || m.status === 'completed' || m.status === 'expired') return false;
+        return true;
+      })
+      .map((m) => ({
+        ...m,
+        description: sanitizeDailyMissionDescription(m.description || m.descrizione || '')
+      }));
   } catch (_) {
     return [];
   }
@@ -1564,7 +1583,7 @@ const isJunkMission = (t, d) => {
 const normalized = rawList
   .map(m => ({
     titolo: String((m && (m.titolo || m.title)) || '').trim(),
-    descrizione: String((m && (m.descrizione || m.description)) || '').trim()
+    descrizione: sanitizeDailyMissionDescription(String((m && (m.descrizione || m.description)) || '').trim())
   }))
   .filter(m => {
     if (isJunkMission(m.titolo, m.descrizione)) return false;
@@ -2034,6 +2053,7 @@ const ACTIVE_FIXTURES_LINEUPS_QUERY = `
         nodes {
           slug
           gameWeek
+          displayName
           aasmState
           startDate
           endDate
@@ -2990,7 +3010,7 @@ app.post('/api/submit-missions', async (req, res) => {
 
   if (invalidSubmission) {
     return res.status(400).json({
-      error: 'Una o piÃ¹ missioni contengono dati non validi.'
+      error: 'Una o piÃƒÂ¹ missioni contengono dati non validi.'
     });
   }
 
@@ -3020,7 +3040,7 @@ app.post('/api/submit-missions', async (req, res) => {
             fixtureSlug: sub.fixtureSlug || null,
             gameWeek: sub.gameWeek ?? null,
             status: 'ERROR',
-            message: 'Fixture già avviata (stato: started); invio formazione bloccato.'
+            message: 'Fixture giÃ  avviata (stato: started); invio formazione bloccato.'
           };
         }
 
@@ -3154,11 +3174,11 @@ app.get('/api/graphql/saved-data', (req, res) => {
 });
 const server = app.listen(PORT, () => {
   console.log('======================================');
-  console.log('ðŸš€ SERVER SORAREPILOT ATTIVO');
-  console.log(`ðŸŒ Porta: ${PORT}`);
-  console.log(`ðŸ“ Tracker vendite: ${SALES_TRACKER_FILE}`);
-  console.log(`ðŸ“¦ Frontend dist: ${DIST_DIR}`);
-  console.log(`âš¡ Max concorrenza Sorare: ${SORARE_MAX_CONCURRENCY}`);
+  console.log('Ã°Å¸Å¡â‚¬ SERVER SORAREPILOT ATTIVO');
+  console.log(`Ã°Å¸Å’Â Porta: ${PORT}`);
+  console.log(`Ã°Å¸â€œÂ Tracker vendite: ${SALES_TRACKER_FILE}`);
+  console.log(`Ã°Å¸â€œÂ¦ Frontend dist: ${DIST_DIR}`);
+  console.log(`Ã¢Å¡Â¡ Max concorrenza Sorare: ${SORARE_MAX_CONCURRENCY}`);
   console.log('======================================');
 });
 
@@ -3173,6 +3193,8 @@ function gracefulShutdown(signal) {
 
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+
+
 
 
 

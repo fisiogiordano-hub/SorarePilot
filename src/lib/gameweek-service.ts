@@ -26,15 +26,16 @@ const GRAPHQL_ENDPOINTS = ['/api/graphql', 'https://api.sorare.com/graphql'];
 const OFFICIAL_GAMEWEEKS_QUERY = `
   query OfficialFootballGameWeeks {
     so5 {
-      so5Fixtures(sport: FOOTBALL, first: 10) {
+      so5Fixtures(first: 10) {
         nodes {
           id
           slug
           gameWeek
           displayName
           aasmState
-          cutOffDate
+          startDate
           endDate
+          cutOffDate
         }
       }
     }
@@ -98,16 +99,21 @@ export const saveLocalGameWeeks = (gameWeeks: GameWeek[]): void => {
   }
 };
 
-const normalizeGwNumber = (rawGw: unknown, rawSlug?: string, rawDisplayName?: string): number | null => {
-  const direct = Number(rawGw);
-  if (Number.isFinite(direct) && direct > 0) return direct;
-
-  const text = `${rawDisplayName || ''} ${rawSlug || ''}`;
-  const match = text.match(/(?:game\s*week|gw)\s*[-_:#]?\s*(\d+)/i);
-  if (match && match[1]) {
-    const parsed = Number(match[1]);
+const extractOfficialGwNumber = (rawDisplayName?: string, rawSlug?: string, rawGw?: unknown): number | null => {
+  const fromDisplay = String(rawDisplayName || '').match(/(?:game\s*week|gw)\s*[-_:#]?\s*(\d+)/i);
+  if (fromDisplay && fromDisplay[1]) {
+    const parsed = Number(fromDisplay[1]);
     if (Number.isFinite(parsed) && parsed > 0) return parsed;
   }
+
+  const fromSlug = String(rawSlug || '').match(/(?:game[-_]?week|gw)\s*[-_:#]?\s*(\d+)/i);
+  if (fromSlug && fromSlug[1]) {
+    const parsed = Number(fromSlug[1]);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+
+  const direct = Number(rawGw);
+  if (Number.isFinite(direct) && direct > 0) return direct;
   return null;
 };
 
@@ -128,6 +134,19 @@ const resolveGwStatus = (aasmState: string, startIso: string, endIso: string): G
     if (now > end) return 'PAST';
   }
   return 'UPCOMING';
+};
+
+const filterRelevantOfficialGameWeeks = (list: GameWeek[]): GameWeek[] => {
+  const now = Date.now();
+  const activeOrUpcoming = list.filter((gw) => {
+    const end = Date.parse(gw.endDate);
+    if (gw.status === 'OPEN') return true;
+    if (!Number.isNaN(end) && end >= now) return true;
+    return gw.status === 'UPCOMING';
+  });
+
+  const pool = activeOrUpcoming.length > 0 ? activeOrUpcoming : list.slice(0, 5);
+  return pool.slice(0, 5);
 };
 
 export const fetchOfficialGameWeeksFromGraphQL = async (apiKey?: string): Promise<GameWeek[]> => {
@@ -163,8 +182,9 @@ export const fetchOfficialGameWeeksFromGraphQL = async (apiKey?: string): Promis
 
       const mapped: GameWeek[] = rawNodes.map((node: any, idx: number) => {
         const slug = node?.slug ? String(node.slug) : undefined;
-        const gwNum = normalizeGwNumber(node?.gameWeek, slug, node?.displayName);
-        const startDate = node?.cutOffDate || node?.endDate || new Date().toISOString();
+        const displayName = node?.displayName ? String(node.displayName) : '';
+        const gwNum = extractOfficialGwNumber(displayName, slug, node?.gameWeek);
+        const startDate = node?.startDate || node?.cutOffDate || node?.endDate || new Date().toISOString();
         const endDate = node?.endDate || startDate;
         const aasmState = String(node?.aasmState || '');
         const status = resolveGwStatus(aasmState, startDate, endDate);
@@ -173,7 +193,7 @@ export const fetchOfficialGameWeeksFromGraphQL = async (apiKey?: string): Promis
           id: String(node?.id || slug || `gw-${gwNum ?? idx + 1}`),
           slug,
           number: gwNum,
-          name: node?.displayName || (gwNum ? `Game Week ${gwNum}` : `Fixture ${idx + 1}`),
+          name: displayName || (gwNum ? `Game Week ${gwNum}` : `Fixture ${idx + 1}`),
           aasmState,
           status,
           startDate,
@@ -184,11 +204,13 @@ export const fetchOfficialGameWeeksFromGraphQL = async (apiKey?: string): Promis
 
       mapped.sort((a, b) => {
         if (a.number !== null && b.number !== null) return a.number - b.number;
-        return Date.parse(a.startDate) - Date.parse(b.startDate);
+        const dateDiff = Date.parse(a.startDate) - Date.parse(b.startDate);
+        return Number.isNaN(dateDiff) ? 0 : dateDiff;
       });
 
-      saveLocalGameWeeks(mapped);
-      return mapped;
+      const relevant = filterRelevantOfficialGameWeeks(mapped);
+      saveLocalGameWeeks(relevant);
+      return relevant;
     } catch {
       // Prova l'endpoint successivo
     }
