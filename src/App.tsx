@@ -1,4 +1,4 @@
-
+﻿
 const SORARE_DB_NAME = 'sorare_pilot_cards_db';
 const SORARE_STORE_NAME = 'cards_store';
 const SORARE_CARDS_KEY = 'synced_cards_v1';
@@ -2222,13 +2222,33 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
  return r !== 'SET' && r !== 'COMMON';
  });
 
- const isCardFreeAndAvailable = (card: SorareCard, alreadyUsedIds: Set<string>): boolean => {
- if (!card.isAvailable || !card.hasUpcomingGame) return false;
- if (card.isListedForSale) return false;
- if (card.isInOffer) return false;
- if (alreadyUsedIds.has(card.id)) return false;
- return true;
- };
+  const getTodayKey = (): string => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  };
+
+  const isGameToday = (card: SorareCard): boolean => {
+    const rawDate = card.upcomingGameDate || (card as any).nextGameDate || null;
+    if (!rawDate) return false;
+    const parsed = new Date(rawDate);
+    if (Number.isNaN(parsed.getTime())) return false;
+    const y = parsed.getFullYear();
+    const m = String(parsed.getMonth() + 1).padStart(2, '0');
+    const d = String(parsed.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}` === getTodayKey();
+  };
+
+  const isCardFreeAndAvailable = (card: SorareCard, alreadyUsedIds: Set<string>): boolean => {
+    if (!card.isAvailable || !card.hasUpcomingGame || !isGameToday(card)) return false;
+    if ((card as any).hasX) return false;
+    if (card.isListedForSale) return false;
+    if (card.isInOffer) return false;
+    if (alreadyUsedIds.has(card.id)) return false;
+    return true;
+  };
 
  const calculateAdvancedMissionScore = (card: SorareCard, type: MissionType): number => {
  let score = 0;
@@ -2373,7 +2393,7 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
  const handleSelectAndSubmit = async () => {
  if (proCards.length === 0) return;
  if (missions.length === 0) return;
- const elig = proCards.filter((c) => c.isAvailable && c.hasUpcomingGame === true);
+ const elig = proCards.filter((c) => c.isAvailable && c.hasUpcomingGame === true && isGameToday(c) && !(c as any).hasX);
  if (elig.length < 3) { setSubmitStatus(t('noCardsAvailableForMission')); return; }
  setIsSubmitting(true); setSubmitStatus(null);
  const nextM = executeAutoFill(); setMissions(nextM);
@@ -5350,6 +5370,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  xpBonus: c.xpBonus || 0,
  isAvailable: c.isAvailable !== undefined ? c.isAvailable : true,
  hasUpcomingGame: c.hasUpcomingGame !== undefined ? c.hasUpcomingGame : false,
+  upcomingGameDate: c.nextGameDate || c.upcomingGameDate || null,
  opponent: c.opponent || 'Nessun match oggi',
  isHome: c.isHome ?? true,
  pictureUrl: c.pictureUrl || 'https://images.sorare.com/cards/default.png',
