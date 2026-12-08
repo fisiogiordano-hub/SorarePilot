@@ -1,4 +1,4 @@
-﻿import { playInsertCoinReady, formatInsertCoinReady } from './retroCue';
+import { playInsertCoinReady, formatInsertCoinReady } from './retroCue';
 import { useState, useMemo, useEffect } from 'react';
 import { translations } from './translations';
 import type { Lang } from './translations';
@@ -406,10 +406,9 @@ export default function LineupBuilder({
   const t = (key: string) => translations[currentLang]?.[key] || translations['IT']?.[key] || key;
   const syncedLineupsCount = Array.isArray(activeLineups) ? activeLineups.length : 0;
   const syncedGameWeeksCount = Array.isArray(officialGameWeeks) ? officialGameWeeks.length : 0;
-  const lineupSyncSummary = `SO5 Lineups: ${syncedLineupsCount} ? GW: ${syncedGameWeeksCount}`;
 
   const [selectedRoom, setSelectedRoom] = useState<ArenaRoom>(ARENA_ROOMS[0]);
-  void lineupSyncSummary;
+
   const hasOfficialSyncData = syncedLineupsCount > 0 || syncedGameWeeksCount > 0;
 
   const [gwState, setGwState] = useState<{
@@ -420,13 +419,37 @@ export default function LineupBuilder({
     upcomingGameWeek: upcomingGameWeek ?? null
   });
 
+  const officialGwList = Array.isArray(officialGameWeeks) ? officialGameWeeks : [];
+  const activeOfficialGw =
+    gwState.liveGameWeek ||
+    officialGwList.find((g: any) => ['OPEN', 'LIVE'].includes(String(g?.status || '').toUpperCase())) ||
+    gwState.upcomingGameWeek ||
+    officialGwList.find((g: any) => String(g?.status || '').toUpperCase() === 'UPCOMING') ||
+    officialGwList[0] ||
+    null;
+  const formatOfficialGwLabel = (gw: any) => {
+    if (!gw) return null;
+    const num = gw?.gameWeek ?? gw?.gw ?? gw?.number ?? null;
+    if (num !== null && num !== undefined && String(num).trim() !== '') return `GW #${num}`;
+    return gw?.name || gw?.slug || (gw?.id ? `GW ${gw.id}` : 'Game Week ufficiale');
+  };
+  const activeOfficialGwLabel = formatOfficialGwLabel(activeOfficialGw);
+  const lineupSyncSummary = activeOfficialGwLabel
+    ? `Game Week ufficiale: ${activeOfficialGwLabel} (${syncedGameWeeksCount} GW)`
+    : `Game Week ufficiali: ${syncedGameWeeksCount}`;
+  void lineupSyncSummary;
+
   useEffect(() => {
-    if (liveGameWeek !== undefined || upcomingGameWeek !== undefined) {
-      setGwState({
-        liveGameWeek: liveGameWeek ?? null,
-        upcomingGameWeek: upcomingGameWeek ?? null
-      });
-    }
+    if (liveGameWeek === undefined && upcomingGameWeek === undefined) return;
+    const gwKey = (gw: any) => gw ? `${gw.id ?? ''}|${gw.slug ?? ''}|${gw.gameWeek ?? ''}|${gw.status ?? ''}` : '';
+    setGwState((prev) => {
+      const nextLive = liveGameWeek !== undefined ? (liveGameWeek ?? null) : prev.liveGameWeek;
+      const nextUp   = upcomingGameWeek !== undefined ? (upcomingGameWeek ?? null) : prev.upcomingGameWeek;
+      if (gwKey(prev.liveGameWeek) === gwKey(nextLive) && gwKey(prev.upcomingGameWeek) === gwKey(nextUp)) {
+        return prev;
+      }
+      return { liveGameWeek: nextLive, upcomingGameWeek: nextUp };
+    });
   }, [liveGameWeek, upcomingGameWeek]);
 
   useEffect(() => {
@@ -440,8 +463,13 @@ export default function LineupBuilder({
       if (inFlightGw) return inFlightGw;
 
       inFlightGw = (async () => {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 5000);
+        const gwSignature = (gw: any) =>
+          gw ? `${gw.id ?? ''}|${gw.slug ?? ''}|${gw.gameWeek ?? ''}|${gw.status ?? ''}|${gw.startDate ?? ''}|${gw.endDate ?? ''}` : '';
+
         try {
-          const res = await fetch('/api/gameweek');
+          const res = await fetch('/api/gameweek', { signal: controller.signal });
           if (res.status === 429) {
             gwCooldownUntil = Date.now() + 20000;
             return;
@@ -449,13 +477,22 @@ export default function LineupBuilder({
           if (!res.ok) return;
           const data = await res.json();
           if (!active) return;
-          setGwState({
-            liveGameWeek: data.liveGameWeek ?? null,
-            upcomingGameWeek: data.upcomingGameWeek ?? null
+
+          const nextLive = data?.liveGameWeek ?? null;
+          const nextUp = data?.upcomingGameWeek ?? null;
+          setGwState((prev) => {
+            if (gwSignature(prev.liveGameWeek) === gwSignature(nextLive) && gwSignature(prev.upcomingGameWeek) === gwSignature(nextUp)) {
+              return prev;
+            }
+            return {
+              liveGameWeek: nextLive,
+              upcomingGameWeek: nextUp
+            };
           });
         } catch {
-          // Mantiene l'ultimo valore noto in caso di errore temporaneo
+          // Mantiene l'ultimo valore noto in caso di errore temporaneo o timeout
         } finally {
+          clearTimeout(timeoutId);
           inFlightGw = null;
         }
       })();
@@ -560,7 +597,7 @@ export default function LineupBuilder({
       });
 
       setSuggestNotice(
-        `Non hai abbastanza giocatori distinti ${selectedRoom.rarity} idonei per "${selectedRoom.name}" (con partita nella prossima GW, competizione/etÃ  valida e liberi) per comporre 5 giocatori diversi.`
+        `Non hai abbastanza giocatori distinti ${selectedRoom.rarity} idonei per "${selectedRoom.name}" (con partita nella prossima GW, competizione/età valida e liberi) per comporre 5 giocatori diversi.`
       );
       return;
     }
@@ -709,12 +746,12 @@ export default function LineupBuilder({
   const captainTooltipText =
     t('captainTooltip') !== 'captainTooltip'
       ? t('captainTooltip')
-      : 'Capitano calcolato su L10 x % TitolaritÃ  (modificabile con 1 click)';
+      : 'Capitano calcolato su L10 x % Titolarità (modificabile con 1 click)';
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6 text-white">
       <div className="mb-3 px-3 py-2 rounded-xl border border-zinc-800 bg-zinc-900/70 text-xs text-zinc-300 flex flex-wrap items-center justify-between gap-2">
-        <span>Sincronizzazione ufficiale Sorare: <strong>{lineupSyncSummary}</strong>{(() => { const liveRef = (gwState.liveGameWeek as any)?.slug || (gwState.liveGameWeek as any)?.name || (gwState.liveGameWeek as any)?.id; const nextRef = (gwState.upcomingGameWeek as any)?.slug || (gwState.upcomingGameWeek as any)?.name || (gwState.upcomingGameWeek as any)?.id; if (liveRef) return ` ? Live GW: ${liveRef}`; if (nextRef) return ` ? Next GW: ${nextRef}`; return ""; })()}</span>
+        <span>Sincronizzazione ufficiale Sorare: <strong>{lineupSyncSummary}</strong>{(() => { const liveRef = (gwState.liveGameWeek as any)?.slug || (gwState.liveGameWeek as any)?.name || (gwState.liveGameWeek as any)?.id; const nextRef = (gwState.upcomingGameWeek as any)?.slug || (gwState.upcomingGameWeek as any)?.name || (gwState.upcomingGameWeek as any)?.id; if (liveRef) return ` · Live GW: ${liveRef}`; if (nextRef) return ` · Next GW: ${nextRef}`; return ""; })()}</span>
         <span className={hasOfficialSyncData ? 'text-emerald-400' : 'text-zinc-400'}>
           {hasOfficialSyncData ? 'Dati live collegati' : 'In attesa di sincronizzazione carte'}
         </span>
@@ -734,7 +771,7 @@ export default function LineupBuilder({
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 bg-gray-800 border border-gray-700 text-gray-300 text-xs font-semibold px-3 py-1 rounded-full">
-                Nessuna GW Live al momento
+                {activeOfficialGwLabel ? `${activeOfficialGwLabel}${(activeOfficialGw as any)?.status ? ` (${String((activeOfficialGw as any).status).toUpperCase()})` : ``}` : `In attesa Game Week ufficiale Sorare`}
               </span>
             )}
 

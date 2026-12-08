@@ -1,90 +1,50 @@
-﻿@import "tailwindcss";
+@import "tailwindcss";
 
 body {
   margin: 0;
   background-color: #09090b;
   color: #f4f4f5;
   font-family: system-ui, -apple-system, sans-serif;
+  cursor: url('/red-cursor.png') 0 0, auto;
+  scrollbar-width: auto;
+  scrollbar-color: #9ca3af #18181b;
 }
 
-/* Forza il cursore rosso su tutti gli elementi e stati (incluso clic/active/focus) */
-:root,
-html,
-body,
-#root,
-*,
-*::before,
-*::after,
-*:hover,
-*:active,
-*:focus,
-*:focus-visible,
-a,
-a:hover,
-a:active,
-a:focus,
 button,
-button:hover,
-button:active,
-button:focus,
+a,
 input,
 select,
 textarea,
 [role="button"],
-[role="button"]:hover,
-[role="button"]:active,
-.cursor-pointer,
-.cursor-pointer:hover,
-.cursor-pointer:active {
-  cursor: url('/red-cursor.png') 0 0, auto !important;
+.cursor-pointer {
+  cursor: url('/red-cursor.png') 0 0, pointer;
 }
 
-/* Scrollbar grigia visibile e larga */
-html,
-body,
-main,
-aside,
 .custom-scrollbar {
-  scrollbar-width: auto !important;
-  scrollbar-color: #9ca3af #18181b !important;
+  scrollbar-width: thin;
+  scrollbar-color: #9ca3af #18181b;
 }
 
-html::-webkit-scrollbar,
-body::-webkit-scrollbar,
-main::-webkit-scrollbar,
-aside::-webkit-scrollbar,
 .custom-scrollbar::-webkit-scrollbar,
-*::-webkit-scrollbar {
-  width: 12px !important;
-  height: 12px !important;
+body::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
 }
 
-html::-webkit-scrollbar-track,
-body::-webkit-scrollbar-track,
-main::-webkit-scrollbar-track,
-aside::-webkit-scrollbar-track,
 .custom-scrollbar::-webkit-scrollbar-track,
-*::-webkit-scrollbar-track {
-  background: #18181b !important;
+body::-webkit-scrollbar-track {
+  background: #18181b;
 }
 
-html::-webkit-scrollbar-thumb,
-body::-webkit-scrollbar-thumb,
-main::-webkit-scrollbar-thumb,
-aside::-webkit-scrollbar-thumb,
 .custom-scrollbar::-webkit-scrollbar-thumb,
-*::-webkit-scrollbar-thumb {
-  background-color: #9ca3af !important;
-  border-radius: 9999px !important;
-  border: 2px solid #18181b !important;
-  min-height: 80px !important;
+body::-webkit-scrollbar-thumb {
+  background-color: #9ca3af;
+  border-radius: 9999px;
+  border: 2px solid #18181b;
+  min-height: 60px;
 }
 
-html::-webkit-scrollbar-thumb:hover,
-body::-webkit-scrollbar-thumb:hover,
-main::-webkit-scrollbar-thumb:hover,
-aside::-webkit-scrollbar-thumb:hover,
 .custom-scrollbar::-webkit-scrollbar-thumb:hover,
-*::-webkit-scrollbar-thumb:hover {
-  background-color: #d1d5db !important;
+body::-webkit-scrollbar-thumb:hover {
+  background-color: #d1d5db;
 }

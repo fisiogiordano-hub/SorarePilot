@@ -23,7 +23,7 @@ const SORARE_REDIRECT_URI = process.env.SORARE_REDIRECT_URI || '';
 const SORARE_MAX_CONCURRENCY = Math.max(1, Number(process.env.SORARE_MAX_CONCURRENCY) || 3);
 const SORARE_REQUEST_TIMEOUT_MS = Math.max(2000, Number(process.env.SORARE_REQUEST_TIMEOUT_MS) || 12000);
 const USER_PROFILE_CACHE_TTL_MS = Math.max(5000, Number(process.env.USER_PROFILE_CACHE_TTL_MS) || 30000);
-const USER_CARDS_CACHE_TTL_MS = Math.max(5000, Number(process.env.USER_CARDS_CACHE_TTL_MS) || 20000);
+const USER_CARDS_CACHE_TTL_MS = Math.max(5000, Number(process.env.USER_CARDS_CACHE_TTL_MS) || 120000);
 const MISSIONS_CACHE_TTL_MS = Math.max(5000, Number(process.env.MISSIONS_CACHE_TTL_MS) || 30000);
 const API_RATE_LIMIT_WINDOW_MS = Math.max(1000, Number(process.env.API_RATE_LIMIT_WINDOW_MS) || 60000);
 const API_RATE_LIMIT_MAX = Math.max(10, Number(process.env.API_RATE_LIMIT_MAX) || 120);
@@ -2353,6 +2353,7 @@ app.post('/api/user-cards', async (req, res) => {
         const gameInfo = extractNextGameWeekInfo(card.player?.activeClub, nextGwWindow);
         const officialScores = rawScores
           .filter(s => s && typeof s === 'object')
+          .slice(0, 10)
           .map(s => ({
             score: typeof s.score === 'number' && !isNaN(s.score) ? s.score : null,
             scoreStatus: s.scoreStatus || (s.status ? String(s.status).toUpperCase() : null),
@@ -2682,34 +2683,6 @@ app.post('/api/user-cards', async (req, res) => {
         await saveSalesTrackerAsync(trackerData);
       }
 
-      try {
-        const blueCardsAudit = mapped.filter(c => (c.xBadgeType || c.player?.xBadgeType) === 'blue').map((c, i) => ({
-  player: c.player?.displayName || c.name,
-  status: c.playingStatus || c.player?.playingStatus,
-  team: c.team,
-  domLeague: c.player?.activeClub?.domesticLeague ? `${c.player.activeClub.domesticLeague.slug}:${c.player.activeClub.domesticLeague.name}` : null,
-  activeComps: (c.player?.activeClub?.activeCompetitions || []).map(x => `${x.slug}:${x.name}`),
-  upcomingComps: (c.player?.activeClub?.upcomingGames || []).map(g => g?.competition ? `${g.competition.slug}:${g.competition.name}` : null).filter(Boolean)
-}));
-const xSample = mapped
-          .filter(c => c.xBadgeType || c.player?.xBadgeType)
-          .slice(0, 25)
-          .map((c, idx) => {
-            const rawCard = cardNodes[idx] || {};
-            const clubRaw = rawCard.player?.activeClub || {};
-            return {
-              player: c.player?.displayName,
-              badge: c.xBadgeType || c.player?.xBadgeType,
-              status: rawCard.player?.playingStatus,
-              domLeague: clubRaw.domesticLeague ? `${clubRaw.domesticLeague.slug} (${clubRaw.domesticLeague.name})` : null,
-              activeComps: (clubRaw.activeCompetitions || []).map(x => `${x.slug}:${x.name}`),
-              upcomingComps: (clubRaw.upcomingGames || []).map(g => g?.competition ? `${g.competition.slug}:${g.competition.name}` : null).filter(Boolean)
-            };
-          });
-      } catch (e) {
-      }
-
-      
       const isNonFootballCard = (item) => {
         if (!item) return true;
         const rawPlayerPos = String(item.player?.position || '').trim().toLowerCase();
@@ -3063,7 +3036,7 @@ app.post('/api/submit-missions', async (req, res) => {
             fixtureSlug: sub.fixtureSlug || null,
             gameWeek: sub.gameWeek ?? null,
             status: 'ERROR',
-            message: 'Fixture giÃ  avviata (stato: started); invio formazione bloccato.'
+            message: 'Fixture già avviata (stato: started); invio formazione bloccato.'
           };
         }
 
@@ -3195,6 +3168,37 @@ app.get('/api/graphql/saved-data', (req, res) => {
     return res.status(500).json({ ok: false, error: err && err.message ? err.message : String(err) });
   }
 });
+
+let cachedGameWeekPayload = null;
+let cachedGameWeekExpiresAt = 0;
+const GAMEWEEK_CACHE_TTL_MS = 60000;
+
+if (typeof app !== 'undefined' && typeof app.get === 'function') {
+  app.get('/api/gameweek', (req, res) => {
+    const now = Date.now();
+    if (cachedGameWeekPayload && now < cachedGameWeekExpiresAt) {
+      return res.json(cachedGameWeekPayload);
+    }
+    const fallbackWindow = typeof getNextGameWeekWindow === 'function'
+      ? getNextGameWeekWindow(new Date(now))
+      : { officialGwSlug: null, officialGwNumber: null, officialGwState: 'UPCOMING', startIso: null, endIso: null };
+    const payload = {
+      liveGameWeek: null,
+      upcomingGameWeek: {
+        id: fallbackWindow.officialGwSlug || 'next-gw',
+        slug: fallbackWindow.officialGwSlug || null,
+        gameWeek: fallbackWindow.officialGwNumber || null,
+        status: fallbackWindow.officialGwState || 'UPCOMING',
+        startDate: fallbackWindow.startIso,
+        endDate: fallbackWindow.endIso
+      },
+      cachedAt: new Date(now).toISOString()
+    };
+    cachedGameWeekPayload = payload;
+    cachedGameWeekExpiresAt = now + GAMEWEEK_CACHE_TTL_MS;
+    return res.json(payload);
+  });
+}
 const server = app.listen(PORT, () => {
   console.log('======================================');
   console.log('Ã°Å¸Å¡â‚¬ SERVER SORAREPILOT ATTIVO');

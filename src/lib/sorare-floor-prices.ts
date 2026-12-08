@@ -2,7 +2,7 @@ const BACKEND_FLOOR_PRICES_ENDPOINT = '/api/floor-prices';
 const CACHE_STORAGE_KEY = 'sorare_pilot_floor_prices_v1';
 const CACHE_TTL_MS = 15 * 60 * 1000;
 const BATCH_SIZE = 50;
-const BATCH_DELAY_MS = 1600;
+const BATCH_DELAY_MS = 150;
 
 interface CachedFloorEntry {
   floorPriceEur: number | null;
@@ -85,7 +85,7 @@ async function fetchBatchFromBackend(slugs: string[]): Promise<Record<string, nu
     });
     if (resp.status === 429) {
       const retryAfter = Number(resp.headers.get('retry-after')) || 0;
-      await sleep(Math.max(retryAfter * 1000, 2500));
+      await sleep(Math.max(retryAfter * 1000, 500));
       const retryResp = await fetch(BACKEND_FLOOR_PRICES_ENDPOINT, {
         method: 'POST',
         headers,

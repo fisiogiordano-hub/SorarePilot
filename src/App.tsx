@@ -1,4 +1,4 @@
-﻿
+
 const SORARE_DB_NAME = 'sorare_pilot_cards_db';
 const SORARE_STORE_NAME = 'cards_store';
 const SORARE_CARDS_KEY = 'synced_cards_v1';
@@ -1973,7 +1973,7 @@ const SetModule: React.FC<{
     <p className="text-xs text-zinc-400 mt-1">
       {setSubTab === 'GALLERIA'
         ? `Collezione completa delle carte Set (${filteredSetCards.length} mostrate su ${setPoolCards.length} · ${cards.length} totali).`
-        : `ModalitÃ  Ricicla · Tutte le carte del set disponibili (${filteredSetCards.length} su ${setPoolCards.length}).`}
+        : `Modalità Ricicla · Tutte le carte del set disponibili (${filteredSetCards.length} su ${setPoolCards.length}).`}
     </p>
   </div>
 
@@ -2590,7 +2590,7 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
  {card ? (
  <div className="flex items-center space-x-4 w-full relative">
  <div className="w-16 h-20 bg-black rounded-lg overflow-hidden border border-[#2a2a32] shrink-0 relative shadow flex items-center justify-center">
- <img src={card.pictureUrl} alt={card.name} className="w-full h-full object-contain" />
+ <img src={card.pictureUrl} alt={card.name} loading="lazy" decoding="async" className="w-full h-full object-contain" />
  {(() => {
  const rawBadge = String((card as any)?.xBadgeType || (card as any)?.player?.xBadgeType || '').toLowerCase();
                 const hasAnyX = rawBadge === 'blue' || rawBadge === 'red' || Boolean((card as any)?.hasX) || Boolean((card as any)?.hasCross) || Boolean((card as any)?.uncovered) || Boolean((card as any)?.uncoveredLeague);
@@ -2713,7 +2713,7 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
  >
  <div className="flex items-center space-x-3.5">
  <div className="w-12 h-14 bg-black rounded-lg overflow-hidden border border-[#282834] shrink-0 flex items-center justify-center">
- <img src={card.pictureUrl} alt={card.name} className="w-full h-full object-contain" />
+ <img src={card.pictureUrl} alt={card.name} loading="lazy" decoding="async" className="w-full h-full object-contain" />
  </div>
  <div>
  <div className="flex items-center space-x-2">
@@ -2801,6 +2801,16 @@ const LineupsModule: React.FC<{
  {/* Sotto-tab delle Formazioni */}
  <div className="flex space-x-2 border-b border-[#2a2a32] pb-4">
  <button
+ onClick={() => setLineupSubTab('HOTSTREAKS')}
+ className={`px-5 py-2.5 rounded-xl font-bold text-xs uppercase transition-all cursor-pointer ${
+ lineupSubTab === 'HOTSTREAKS'
+ ? 'bg-[#ffea00] text-black shadow-lg'
+ : 'bg-[#16161a] text-zinc-400 border border-[#2a2a32] hover:text-white'
+ }`}
+ >
+ HOTSTREAKS
+ </button>
+        <button
  onClick={() => setLineupSubTab('IN_SEASON')}
  className={`px-5 py-2.5 rounded-xl font-bold text-xs uppercase transition-all cursor-pointer ${
  lineupSubTab === 'IN_SEASON'
@@ -2810,7 +2820,7 @@ const LineupsModule: React.FC<{
  >
  {t('arenasInSeason')}
  </button>
- <button
+        <button
  onClick={() => setLineupSubTab('CLASSIC')}
  className={`px-5 py-2.5 rounded-xl font-bold text-xs uppercase transition-all cursor-pointer ${
  lineupSubTab === 'CLASSIC'
@@ -2820,7 +2830,7 @@ const LineupsModule: React.FC<{
  >
  {t('arenasClassic')}
  </button>
- <button
+        <button
  onClick={() => setLineupSubTab('ROOMS')}
  className={`px-5 py-2.5 rounded-xl font-bold text-xs uppercase transition-all cursor-pointer ${
  lineupSubTab === 'ROOMS'
@@ -2829,16 +2839,6 @@ const LineupsModule: React.FC<{
  }`}
  >
  {t('arenasRooms')}
- </button>
- <button
- onClick={() => setLineupSubTab('HOTSTREAKS')}
- className={`px-5 py-2.5 rounded-xl font-bold text-xs uppercase transition-all cursor-pointer ${
- lineupSubTab === 'HOTSTREAKS'
- ? 'bg-[#ffea00] text-black shadow-lg'
- : 'bg-[#16161a] text-zinc-400 border border-[#2a2a32] hover:text-white'
- }`}
- >
- HOTSTREAKS
  </button>
  </div>
 
@@ -3577,7 +3577,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  }`}
  >
  <div className="w-16 h-20 flex items-center justify-center shrink-0">
- <img src={card.pictureUrl} alt={card.name} className="w-full h-full object-contain" />
+ <img src={card.pictureUrl} alt={card.name} loading="lazy" decoding="async" className="w-full h-full object-contain" />
  </div>
  <div className="overflow-hidden flex-1">
  {String(card.rarity || '').trim().toUpperCase() !== 'LIMITED' && (
@@ -4143,7 +4143,7 @@ const GlobalTopRightBar: React.FC<{
       setIsSyncOverdue((prev) => prev === overdue ? prev : overdue);
     };
     checkOverdue();
-    const timer = window.setInterval(checkOverdue, 2000);
+    const timer = window.setInterval(checkOverdue, 30000);
     return () => window.clearInterval(timer);
   }, [accountName]);
   const [accountFlash, setAccountFlash] = useState(false);
@@ -4606,14 +4606,14 @@ function App() {
   const persistedSlugs = Array.from(new Set(persisted.map((c: any) => (typeof c?.slug === 'string' && c.slug.trim()) ? c.slug.trim() : (typeof c?.player?.slug === 'string' ? c.player.slug.trim() : '')).filter((s: string) => s.length > 0)));
   if (persistedSlugs.length > 0 && active) {
     const initialSlugs = persistedSlugs.slice(0, 30);
-    const acqToken = (savedToken || localStorage.getItem('sorare_token') || localStorage.getItem('sorare_auth_token') || '').trim() || null;
-    const acqUserSlug = (savedName || accountName || '').trim() || null;
     window.setTimeout(() => {
       if (!active) return;
       fetchOfficialFloorPricesBySlugs(initialSlugs, false).then((floorMap) => {
         if (!active || !floorMap || Object.keys(floorMap).length === 0) return;
         setCards((prev: SorareCard[]) => applyFloorPricesToCards(prev, floorMap));
       }).catch(() => {});
+      const acqToken = (savedToken || localStorage.getItem('sorare_token') || localStorage.getItem('sorare_auth_token') || '').trim() || null;
+      const acqUserSlug = (savedName || accountName || '').trim() || null;
       fetchCardsAcquisitionBySlugs('', initialSlugs, { token: acqToken, userSlug: acqUserSlug }).then((acqMap) => {
         if (!active || !acqMap || Object.keys(acqMap).length === 0) return;
         setCards((prev: SorareCard[]) => applyAcquisitionsToCards(prev, acqMap));
@@ -4632,7 +4632,11 @@ function App() {
  if (wasSyncing) {
  try { localStorage.setItem('sorare_sync_in_progress', '0'); } catch {}
  } else if (!wasCompleted && (persisted.length === 0 || persisted.length < 100)) {
- syncAllCardsInBackground(savedToken, true);
+ const autoCooldownUntil = Number((() => { try { return localStorage.getItem('sorarepilot_sync_auto_cooldown_until') || '0'; } catch { return '0'; } })());
+  if (Date.now() >= autoCooldownUntil) {
+    try { localStorage.setItem('sorarepilot_sync_auto_cooldown_until', String(Date.now() + 60000)); } catch {}
+    syncAllCardsInBackground(savedToken, true);
+  }
  }
  }
  };
@@ -4641,9 +4645,11 @@ function App() {
  }, []);
 
  useEffect(() => {
- if (cards.length > 0) {
- void savePersistedCards(cards);
- }
+ if (cards.length === 0) return;
+  const timer = window.setTimeout(() => {
+    void savePersistedCards(cards);
+  }, 1500);
+  return () => window.clearTimeout(timer);
  }, [cards]);
 
  const exchangeCodeForToken = async (code: string) => {
@@ -4805,7 +4811,9 @@ function App() {
         setSelectedCalGw(initialLive);
       }
 
-      await fetchOfficialGameWeeksFromGraphQL();
+      if (activeTab === 'CALENDAR' || currentList.length === 0) {
+        await fetchOfficialGameWeeksFromGraphQL();
+      }
       if (!active) return;
     };
 
@@ -5385,6 +5393,7 @@ cursor = data.pageInfo?.endCursor || null;
 }
 
 if (accumulatedCards.length > 0) {
+  try { localStorage.setItem('sorare_sync_completed', '1'); } catch {}
   await savePersistedCards(accumulatedCards);
   const finalSlugs = accumulatedCards
     .filter((c: any) => !(typeof c?.floorPriceEur === 'number' && c.floorPriceEur > 0) && !(typeof c?.priceEur === 'number' && c.priceEur > 0))
@@ -6034,8 +6043,8 @@ if (accumulatedCards.length > 0) {
  </div>
  {galleryOpenGroups.GIOCATORE && (
  <div onClick={(e) => e.stopPropagation()} className="mt-2.5 space-y-2 text-xs cursor-default">
- <input type="number" value={galleryFilters.age} onChange={(e) => setGalleryFilterVal('age', e.target.value)} placeholder="EtÃ " className="w-full bg-[#18181f] border border-[#2c2c38] rounded-lg px-2.5 py-1.5 text-white placeholder:text-zinc-500 outline-none focus:border-amber-500" />
- <input type="text" list="gallery-nat-list" value={galleryFilters.nationality} onChange={(e) => setGalleryFilterVal('nationality', e.target.value)} placeholder="NazionalitÃ " className="w-full bg-[#18181f] border border-[#2c2c38] rounded-lg px-2.5 py-1.5 text-white placeholder:text-zinc-500 outline-none focus:border-amber-500" />
+ <input type="number" value={galleryFilters.age} onChange={(e) => setGalleryFilterVal('age', e.target.value)} placeholder="Età" className="w-full bg-[#18181f] border border-[#2c2c38] rounded-lg px-2.5 py-1.5 text-white placeholder:text-zinc-500 outline-none focus:border-amber-500" />
+ <input type="text" list="gallery-nat-list" value={galleryFilters.nationality} onChange={(e) => setGalleryFilterVal('nationality', e.target.value)} placeholder="Nazionalità" className="w-full bg-[#18181f] border border-[#2c2c38] rounded-lg px-2.5 py-1.5 text-white placeholder:text-zinc-500 outline-none focus:border-amber-500" />
  <datalist id="gallery-nat-list">
  {Array.from(new Set((cards || []).map((c: any) => c?.nationality || c?.country).filter(Boolean))).slice(0, 100).map((item: any) => (
  <option key={String(item)} value={String(item)} />
@@ -6181,7 +6190,7 @@ if (accumulatedCards.length > 0) {
  {sortedProCards.map((card: any) => (
  <div key={card.id} className="bg-[#16161a] border border-[#2a2a32] p-3 rounded-2xl overflow-visible flex flex-col items-center space-y-1.5 shadow-lg">
  <div className="w-full max-w-[180px] aspect-[5/8] overflow-visible p-1 flex items-center justify-center relative">
- <img src={card.pictureUrl} alt={card.name} className="w-full h-full object-contain" />
+ <img src={card.pictureUrl} alt={card.name} loading="lazy" decoding="async" className="w-full h-full object-contain" />
  {(() => {
  const rawBadge = String((card as any)?.xBadgeType || (card as any)?.player?.xBadgeType || '').toLowerCase();
                 const hasAnyX = hasClubXBadge(card) || rawBadge === 'blue' || rawBadge === 'red' || Boolean((card as any)?.hasX) || Boolean((card as any)?.hasCross) || Boolean((card as any)?.uncovered) || Boolean((card as any)?.uncoveredLeague);
@@ -6318,7 +6327,7 @@ if (accumulatedCards.length > 0) {
  <p className="text-xs text-zinc-400 mt-1">
  {trainingSubTab === 'NEAR_LEVEL_UP'
  ? 'Carte a cui manca meno XP per salire di livello.'
- : 'Carte con il miglior rapporto tra qualità (media punteggi + rarit · ) ed XP necessari.'}
+ : 'Carte con il miglior rapporto tra qualità (media punteggi + rarità · ) ed XP necessari.'}
  </p>
  </div>
  <div className="flex flex-wrap gap-2">
@@ -6374,7 +6383,7 @@ if (accumulatedCards.length > 0) {
                     </div>
                     <div className="flex items-center justify-between text-[10px] text-zinc-400 pt-0.5">
                       <span>L10: <strong className="text-zinc-200">{Number(card.l10Average || 0).toFixed(1)}</strong></span>
-                      <span>QualitÃ : <strong className="text-zinc-200">{qualityScore}</strong></span>
+                      <span>Qualità: <strong className="text-zinc-200">{qualityScore}</strong></span>
                       <span><strong className="text-amber-300">{progressPct}%</strong></span>
                     </div>
                   </div>

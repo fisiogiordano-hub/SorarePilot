@@ -112,12 +112,12 @@ export async function fetchCardsAcquisitionBySlugs(
 
   if (missing.length === 0) return result;
 
-  const batchSize = Math.max(1, Math.min(20, options?.batchSize ?? 6));
+  const batchSize = Math.max(1, Math.min(20, options?.batchSize ?? 20));
   const base = String(apiBaseUrl || '').replace(/\/+$/, '');
   let persistedDirty = false;
 
   for (let i = 0; i < missing.length; i += batchSize) {
-    if (i > 0) await sleep(950);
+    if (i > 0) await sleep(50);
     const batch = missing.slice(i, i + batchSize);
     const batchKey = batch.slice().sort().join('|');
 
@@ -139,14 +139,14 @@ export async function fetchCardsAcquisitionBySlugs(
             });
             if (resp.status === 429) {
               const retryAfter = Number(resp.headers.get('retry-after')) || 0;
-              await sleep(Math.max(retryAfter * 1000, 2200 * (attempt + 1)));
+              await sleep(Math.max(retryAfter * 1000, 400 * (attempt + 1)));
               continue;
             }
             if (!resp.ok) return {};
             const json = await resp.json().catch(() => null);
             return json?.acquisitions && typeof json.acquisitions === 'object' ? json.acquisitions : {};
           } catch {
-            await sleep(1200 * (attempt + 1));
+            await sleep(250 * (attempt + 1));
           }
         }
         return {};
