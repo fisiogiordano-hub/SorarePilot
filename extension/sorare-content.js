@@ -193,7 +193,7 @@
         return true;
       }
 
-      if (msg.type === 'SUBMIT_MISSION_ITEM') {
+      if (msg.type === 'SUBMIT_MISSION_ITEM') { console.log('[SorarePilot Ext] SUBMIT_MISSION_ITEM received on', location.href, msg.item);
         window.dispatchEvent(
           new CustomEvent('SORAREPILOT_EXT_SUBMIT_ITEM', {
             detail: { flow: msg.flow, item: msg.item }
@@ -214,6 +214,42 @@
       .trim();
   }
 
+    function findInteractiveCardTarget(el) {
+    if (!el) return null;
+    if (el.matches('button:not([disabled]), [role="button"], [role="option"], a[href]')) return el;
+    const innerBtn = el.querySelector('button:not([disabled]), [role="button"], [role="option"]');
+    if (innerBtn) {
+      const r = innerBtn.getBoundingClientRect();
+      if (r.width >= 36 && r.height >= 28) return innerBtn;
+    }
+    const parentBtn = el.closest('button:not([disabled]), [role="button"], [role="option"], a[href]');
+    if (parentBtn) {
+      const pr = parentBtn.getBoundingClientRect();
+      if (pr.width >= 36 && pr.height >= 28 && pr.width <= 520 && pr.height <= 420) return parentBtn;
+    }
+    const rEl = el.getBoundingClientRect();
+    if (rEl.width >= 36 && rEl.height >= 28 && rEl.width <= 520 && rEl.height <= 320) return el;
+    return null;
+  }
+  function triggerRealClick(el) {
+    if (!el) return false;
+    const btn = el.matches('button, [role="button"], a, [role="option"]')
+      ? el
+      : (el.querySelector('button:not([disabled]), [role="button"]') || el.closest('button:not([disabled]), [role="button"], [role="option"], a') || el);
+    if (!btn) return false;
+    if (btn.tagName === 'BUTTON' && btn.disabled) return false;
+    try { btn.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch {}
+    const rect = btn.getBoundingClientRect();
+    const cx = Math.max(1, Math.round(rect.left + rect.width / 2));
+    const cy = Math.max(1, Math.round(rect.top + rect.height / 2));
+    const opts = { bubbles: true, cancelable: true, view: window, clientX: cx, clientY: cy };
+    try { btn.dispatchEvent(new PointerEvent('pointerdown', Object.assign({}, opts, { pointerId: 1, pointerType: 'mouse', isPrimary: true }))); } catch {}
+    try { btn.dispatchEvent(new MouseEvent('mousedown', opts)); } catch {}
+    try { btn.dispatchEvent(new PointerEvent('pointerup', Object.assign({}, opts, { pointerId: 1, pointerType: 'mouse', isPrimary: true }))); } catch {}
+    try { btn.dispatchEvent(new MouseEvent('mouseup', opts)); } catch {}
+    try { btn.click(); } catch {}
+    return true;
+  }
   function isVisibleEl(el) {
     if (!el || !el.isConnected) return false;
     const style = window.getComputedStyle(el);
@@ -329,8 +365,7 @@
           blockedCardKeys.add(key);
           continue;
         }
-        target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-        target.click();
+        triggerRealClick(target);
         clickedSet.add(key);
         lastClickedCardKey = key;
         newlySelected += 1;
@@ -453,8 +488,7 @@
       if (clickedSet.has(key) || blockedCardKeys.has(key) || alreadySamePlayer) continue;
       const target = el.closest('button, [role="button"], [role="option"]') || el;
       if (target.tagName === 'BUTTON' && target.disabled) continue;
-      target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-      target.click();
+      triggerRealClick(target);
       clickedSet.add(key);
       lastClickedCardKey = key;
       picked += 1;
@@ -553,8 +587,7 @@
         window.__sorareSlotStreak = 1;
       }
       if (window.__sorareSlotStreak > 6) return false;
-      target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-      target.click();
+      triggerRealClick(target);
       console.log('[SorarePilot Ext] clickNextEmptySlot ->', label, `(streak=${window.__sorareSlotStreak})`);
       return true;
     }
@@ -588,6 +621,55 @@
     const clickedCards = new Set();
     const desiredCount = Array.isArray(cards) && cards.length > 0 ? Math.min(cards.length, 3) : 3;
 
+  function clickMatchForDecisivePicker(targetCards, clickedSet) {
+    if (!location || !String(location.href || '').includes('decisivePlayerPicker')) return false;
+    const teamHints = (Array.isArray(targetCards) ? targetCards : [])
+      .map((c) => normText(c && (c.team || c.teamName || c.club || '')))
+      .filter((t) => t && t.length >= 2);
+    const playerHints = (Array.isArray(targetCards) ? targetCards : [])
+      .map((c) => normText(c && c.name ? c.name.split(/\s+/).slice(-1)[0] : ''))
+      .filter((p) => p && p.length >= 3);
+
+    const allEls = Array.from(document.querySelectorAll('button, [role="button"], a, div, li')).filter(isVisibleEl);
+    const matchContainers = allEls.filter((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.width < 120 || r.width > 540 || r.height < 65 || r.height > 260) return false;
+      const txt = normText(el.innerText || '');
+      if (!txt || txt.length > 260) return false;
+      const hasTimeOrVs = /\b\d{1,2}:\d{2}\b/.test(txt) || /\boggi\b/.test(txt) || (el.querySelectorAll('img').length >= 2 && txt.split('\n').length <= 8);
+      const isPlayerRow = /\b(gk|def|mid|fwd|por|dif|cen|att)\b/i.test(txt) && /\b\d{1,3}\b/.test(txt);
+      return hasTimeOrVs && !isPlayerRow;
+    });
+
+    if (matchContainers.length === 0) return false;
+
+    const scoreMatch = (el) => {
+      const txt = normText(el.innerText || '');
+      let s = 0;
+      for (const th of teamHints) {
+        if (th && txt.includes(th)) s += 50;
+      }
+      for (const ph of playerHints) {
+        if (ph && txt.includes(ph)) s += 30;
+      }
+      if (txt.includes('oggi')) s += 10;
+      return s;
+    };
+
+    matchContainers.sort((a, b) => scoreMatch(b) - scoreMatch(a));
+    const best = matchContainers[0];
+    const r = best.getBoundingClientRect();
+    const mKey = 'match_' + Math.round(r.left) + '_' + Math.round(r.top);
+    if (window.__sorareLastMatchKey === mKey && (window.__sorareMatchStreak || 0) >= 2) {
+      return false;
+    }
+    window.__sorareLastMatchKey = mKey;
+    window.__sorareMatchStreak = (window.__sorareLastMatchKey === mKey ? (window.__sorareMatchStreak || 0) : 0) + 1;
+    const clickTarget = (typeof findInteractiveCardTarget === 'function' ? findInteractiveCardTarget(best) : null) || best;
+    triggerRealClick(clickTarget);
+    console.log('[SorarePilot Ext] Step 1 partita cliccata su decisivePlayerPicker:', (best.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 80));
+    return true;
+  }
     const step = () => {
       attempts += 1;
       if (typeof window.__sorareMissionFinished !== 'boolean') {
@@ -662,7 +744,7 @@
         window.__sorareConfirmClickedOnce = true;
         window.__sorareMissionFinished = true;
         console.log('[SorarePilot Ext] click modalConfirm (once at end):', (modalConfirm.innerText || modalConfirm.textContent || '').trim());
-        modalConfirm.click();
+        triggerRealClick(modalConfirm);
         return;
       }
 
@@ -671,7 +753,7 @@
         window.__sorareConfirmClickedOnce = true;
         window.__sorareMissionFinished = true;
         console.log('[SorarePilot Ext] click submitBtn (once at end):', (submitBtn.innerText || submitBtn.textContent || '').trim());
-        submitBtn.click();
+        triggerRealClick(submitBtn);
         return;
       }
 
@@ -700,6 +782,11 @@
     setTimeout(step, 300);
   });
 })();
+
+
+
+
+
 
 
 
