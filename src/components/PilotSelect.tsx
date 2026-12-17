@@ -76,7 +76,7 @@ export const PilotSelect: React.FC<PilotSelectProps> = ({
       >
         <span className="truncate text-left">{displayLabel}</span>
         <span className="text-[10px] text-zinc-300 leading-none shrink-0">
-          {open ? '?' : '?'}
+          {open ? '▲' : '▼'}
         </span>
       </button>
 
@@ -85,7 +85,7 @@ export const PilotSelect: React.FC<PilotSelectProps> = ({
           role="listbox"
           className={`absolute ${
             align === 'right' ? 'right-0' : 'left-0'
-          } mt-2 min-w-full w-64 max-h-72 overflow-y-auto rounded-xl bg-[#181922] border border-[#2c2d3a] shadow-2xl py-2 z-50 ${menuClassName}`}
+          } mt-2 min-w-full w-64 max-h-72 overflow-y-auto rounded-xl bg-[#181922] border border-[#2c2d3a] shadow-2xl py-2 z-40 ${menuClassName}`}
         >
           {options.map((opt) => {
             const isSelected = opt.value === value;

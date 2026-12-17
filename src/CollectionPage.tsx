@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { PilotSelect } from './components/PilotSelect';
 
 interface Card {
   id: string;
@@ -140,31 +141,10 @@ export const CollectionPage: React.FC<CollectionPageProps> = ({
 
         <div className="flex gap-3">
           {/* Selettore Ruoli */}
-          <select
-            value={selectedRole}
-            onChange={(e) => setSelectedRole(e.target.value)}
-            className="bg-[#0b0e14] border border-[#1e2638] rounded-lg px-3 py-2 text-sm text-gray-300 focus:outline-none focus:border-[#10b981]"
-          >
-            <option value="all">Tutti i Ruoli</option>
-            <option value="keeper">Goalkeeper</option>
-            <option value="defender">Defender</option>
-            <option value="midfielder">Midfielder</option>
-            <option value="forward">Forward</option>
-          </select>
+          <PilotSelect value={selectedRole} onChange={(val) => setSelectedRole(val)} className="min-w-[170px]" options={[{ value: 'all', label: 'Tutti i Ruoli' }, { value: 'keeper', label: 'Goalkeeper' }, { value: 'defender', label: 'Defender' }, { value: 'midfielder', label: 'Midfielder' }, { value: 'forward', label: 'Forward' }]} />
 
           {/* Selettore Rarità con opzione SET */}
-          <select
-            value={selectedRarity}
-            onChange={(e) => setSelectedRarity(e.target.value)}
-            className="bg-[#0b0e14] border border-[#1e2638] rounded-lg px-3 py-2 text-sm text-gray-300 focus:outline-none focus:border-[#10b981]"
-          >
-            <option value="all">Tutte le Rarità</option>
-            <option value="custom">SET</option>
-            <option value="limited">Limited</option>
-            <option value="rare">Rare</option>
-            <option value="super_rare">Super Rare</option>
-            <option value="unique">Unique</option>
-          </select>
+          <PilotSelect value={selectedRarity} onChange={(val) => setSelectedRarity(val)} className="min-w-[175px]" options={[{ value: 'all', label: 'Tutte le Rarità' }, { value: 'custom', label: 'SET' }, { value: 'limited', label: 'Limited' }, { value: 'rare', label: 'Rare' }, { value: 'super_rare', label: 'Super Rare' }, { value: 'unique', label: 'Unique' }]} />
         </div>
       </div>
 

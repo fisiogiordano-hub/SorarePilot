@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useState, useEffect } from 'react';
+import { PilotSelect } from '../components/PilotSelect';
 import { getLocalCards } from '../lib/collection-service';
 import type { UserCard } from '../lib/collection-service';
 import {
@@ -90,20 +91,7 @@ function LineupsPage() {
           </div>
         ) : (
           <div className="mt-3">
-            <select
-              onChange={(e) => handleSelectCard(slotKey, e.target.value)}
-              defaultValue=""
-              className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-            >
-              <option value="" disabled>
-                + Schiera {label}
-              </option>
-              {availableForSlot.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.playerName} ({c.club}) - {calculateCardExpectedScore(c)} pts
-                </option>
-              ))}
-            </select>
+            <PilotSelect value="" placeholder={`+ Schiera ${label}`} onChange={(val) => { if (val) handleSelectCard(slotKey, val); }} className="w-full" buttonClassName="bg-background border-border px-2.5 py-1.5 text-xs text-muted-foreground" options={availableForSlot.map((c) => ({ value: String(c.id), label: `${c.playerName} (${c.club}) - ${calculateCardExpectedScore(c)} pts` }))} />
           </div>
         )}
       </div>

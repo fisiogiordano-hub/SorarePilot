@@ -1493,13 +1493,16 @@ async function loadFormattedMissionsCached(token = null) {
       ...(layoutError ? { warning: layoutError } : {})
     };
 
-    responseCache.set(cacheKey, payload, MISSIONS_CACHE_TTL_MS);
+        if (Array.isArray(payload.missions) && payload.missions.length > 0) {
+      responseCache.set(cacheKey, payload, MISSIONS_CACHE_TTL_MS);
+    }
     return payload;
   });
 }
 async function syncDailyMissionsFromSorare(forceRefresh = false, token = null) {
 if (forceRefresh) {
 responseCache.deleteByPrefix('missions:');
+  responseCache.deleteByPrefix('graphql:missions:');
 }
 const formatted = await loadFormattedMissionsCached(token);
 const missioni = (formatted.missions || []).map(m => ({

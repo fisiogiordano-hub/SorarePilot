@@ -1,0 +1,2608 @@
+﻿================================================================================
+### GIT STATUS & RECENT COMMITS
+================================================================================
+STATUS:
+ M sales-tracker.json
+
+LOG:
+5578377b Aggiorna flusso missioni ed estensione
+636c5bb2 Filtra missioni giornaliere solo su partite odierne e carte idonee
+e03ab6d1 Ottimizza payload e rendering durante sincronizzazione carte
+41d39aea chore: clean up tracked backup files and ignore local data directory
+a82ebc91 feat: add multi-currency card pricing across gallery, vault, scouting, selling and lineup builder
+
+
+================================================================================
+### EXTENSION MANIFEST.JSON
+================================================================================
+{
+  "manifest_version": 3,
+  "name": "SorarePilot Ext",
+  "version": "0.1.0",
+  "description": "Estensione Browser di SorarePilot - Il Copilota digitale per le tue attivitÃ  su Sorare",
+  "permissions": [
+    "storage",
+    "tabs"
+  ],
+  "host_permissions": [
+    "http://localhost:*/*",
+    "http://127.0.0.1:*/*",
+    "https://*.sorare.com/*",
+    "https://sorarepilot.onrender.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://localhost:*/*",
+        "http://127.0.0.1:*/*",
+        "https://sorarepilot.onrender.com/*"
+      ],
+      "js": [
+        "bridge-types.js",
+        "content-bridge.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.sorare.com/*"
+      ],
+      "js": [
+        "bridge-types.js",
+        "sorare-content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "SorarePilot Companion",
+    "default_icon": {
+      "16": "logo.png",
+      "32": "logo.png",
+      "48": "logo.png",
+      "128": "logo.png"
+    }
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "sorarepilot-companion@local.dev",
+      "strict_min_version": "112.0"
+    }
+  },
+  "icons": {
+    "16": "logo.png",
+    "32": "logo.png",
+    "48": "logo.png",
+    "128": "logo.png"
+  }
+}
+
+
+================================================================================
+### EXTENSION BACKGROUND.JS
+================================================================================
+importScripts('bridge-types.js');function noop(){}let queueState={mode:'idle',flow:null,currentItem:null,remainingCount:0,completedCount:0,totalCount:0,items:[],lastMessage:'Pronto'};let timerId=null;function syncState(msg){if(msg)queueState.lastMessage=msg;queueState.remainingCount=queueState.items.length;chrome.storage.local.set({sorareQueueState:queueState});chrome.runtime.sendMessage({type:'QUEUE_STATE_UPDATED',state:queueState}).catch(noop);chrome.tabs.query({url:['http://localhost:*/*','http://127.0.0.1:*/*','https://sorarepilot.onrender.com/*']},function(tabs){for(let i=0;i<tabs.length;i++){chrome.tabs.sendMessage(tabs[i].id,{type:'QUEUE_STATE_UPDATED',state:queueState}).catch(noop);}});}
+function sleep(ms){return new Promise(function(resolve){timerId=setTimeout(resolve,ms);});}function dispatchItemToSorareTab(item,flow){return new Promise(function(resolve){chrome.tabs.query({},function(allTabs){const tabs=(allTabs||[]).filter(function(t){return t&&typeof t.url==='string'&&t.url.indexOf('sorare.com')!==-1;});if(!tabs||tabs.length===0){resolve({ok:false,reason:'Nessuna scheda Sorare aperta'});return;}const missionTab=tabs.find(function(t){return t&&t.active&&typeof t.url==='string'&&t.url.indexOf('/missions/')!==-1;})||tabs.find(function(t){return typeof t.url==='string'&&t.url.indexOf('/missions/')!==-1;})||tabs.find(function(t){return t.active;})||tabs[0];chrome.tabs.update(missionTab.id,{active:true},function(){});console.log('[SorarePilot BG] Sending SUBMIT_MISSION_ITEM to tab:', missionTab.id, missionTab.url, 'item:', item && (item.label || item.id)); const trySend = function(attemptLeft){
+  chrome.tabs.sendMessage(missionTab.id,{type:'SUBMIT_MISSION_ITEM',flow:flow,item:item},function(resp){
+    if(chrome.runtime&&chrome.runtime.lastError){console.warn('[SorarePilot BG] sendMessage lastError:', chrome.runtime.lastError.message, 'left:', attemptLeft);
+      if(attemptLeft>0){setTimeout(function(){trySend(attemptLeft-1);},700);return;}
+      resolve({ok:false,reason:chrome.runtime.lastError.message});
+      return;
+    }
+    console.log('[SorarePilot BG] sendMessage resp:', resp); resolve(resp||{ok:true});
+  });
+};
+trySend(3);});});}
+async function processNext(){if(queueState.mode!=='running')return;if(queueState.items.length===0){queueState.mode='completed';queueState.currentItem=null;syncState('Coda completata');return;}const next=queueState.items.shift();queueState.currentItem=next;const name=next.label?next.label:(next.id?next.id:'elemento');syncState('In corso: '+name);const extRes=await dispatchItemToSorareTab(next,queueState.flow);if(extRes&&extRes.ok===false&&extRes.reason){syncState('Avviso: '+extRes.reason);}await sleep(randomHumanDelay() + 1000);if(queueState.mode==='stopped'){queueState.items.unshift(next);queueState.currentItem=null;syncState('Esecuzione fermata');return;}while(queueState.mode==='paused'){syncState('In pausa su: '+name);await sleep(600);}if(queueState.mode!=='running')return;queueState.completedCount+=1;queueState.currentItem=null;syncState('Completato ('+queueState.completedCount+'/'+queueState.totalCount+')');processNext();}
+function resolveBotBaseUrl(sender, cb){
+  const fromSender = sender && (sender.url || (sender.tab && sender.tab.url));
+  const pickBase = (u) => {
+    if (!u || typeof u !== 'string') return null;
+    try {
+      const parsed = new URL(u);
+      if (parsed.hostname === 'sorarepilot.onrender.com') return parsed.origin;
+      if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') return parsed.origin;
+    } catch (_) {}
+    return null;
+  };
+  const direct = pickBase(fromSender);
+  if (direct) { cb(direct); return; }
+  chrome.tabs.query({url:['https://sorarepilot.onrender.com/*','http://localhost:*/*','http://127.0.0.1:*/*']}, function(tabs){
+    const activeRender = (tabs||[]).find(t => t && t.active && t.url && t.url.indexOf('sorarepilot.onrender.com') !== -1);
+    const anyRender = (tabs||[]).find(t => t && t.url && t.url.indexOf('sorarepilot.onrender.com') !== -1);
+    const anyLocal = (tabs||[]).find(t => t && t.url && (t.url.indexOf('localhost') !== -1 || t.url.indexOf('127.0.0.1') !== -1));
+    const chosen = activeRender || anyRender || anyLocal;
+    cb(chosen ? pickBase(chosen.url) : 'https://sorarepilot.onrender.com');
+  });
+}
+chrome.runtime.onMessage.addListener(function(msg,sender,sendResponse){
+if(msg&&msg.type==='MISSIONS_SCRAPED'&&Array.isArray(msg.missioni)&&msg.missioni.length>0){resolveBotBaseUrl(sender,function(baseUrl){fetch(baseUrl+'/api/extension/missions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({missioni:msg.missioni,sourceUrl:msg.url||''})}).then(r=>r.json()).then(data=>{syncState('Missioni inviate al bot ('+msg.missioni.length+')');if(sendResponse)sendResponse({ok:true,data:data});}).catch(err=>{if(sendResponse)sendResponse({ok:false,error:err.message});});});return true;}if(msg&&msg.type==='SCRAPE_MISSIONS_NOW'){chrome.tabs.query({},function(allTabs){const tabs=(allTabs||[]).filter(function(t){return t&&typeof t.url==='string'&&t.url.indexOf('sorare.com')!==-1;});if(!tabs||tabs.length===0){if(sendResponse)sendResponse({ok:false,error:'Nessuna scheda Sorare aperta'});return;}const missionTab=tabs.find(function(t){return t&&typeof t.url==='string'&&t.url.indexOf('/missions/')!==-1;})||tabs[0];chrome.tabs.sendMessage(missionTab.id,{type:'SCRAPE_MISSIONS_NOW'},function(resp){if(chrome.runtime&&chrome.runtime.lastError){console.warn('[SorarePilot BG] sendMessage lastError:', chrome.runtime.lastError.message, 'left:', attemptLeft);if(sendResponse)sendResponse({ok:false,error:chrome.runtime.lastError.message});return;}if(!resp||!resp.ok||!Array.isArray(resp.missioni)||resp.missioni.length===0){if(sendResponse)sendResponse({ok:false,error:'Nessuna missione trovata nella scheda Sorare'});return;}resolveBotBaseUrl(sender,function(baseUrl){fetch(baseUrl+'/api/extension/missions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({missioni:resp.missioni,sourceUrl:missionTab.url||''})}).then(r=>r.json()).then(data=>{syncState('Missioni sincronizzate ('+resp.missioni.length+')');if(sendResponse)sendResponse({ok:true,data:data});}).catch(err=>{if(sendResponse)sendResponse({ok:false,error:err.message});});});});});return true;}if(!msg)return;if(msg.type==='GET_QUEUE_STATE'){sendResponse({state:queueState});return true;}if(msg.type==='START_FLOW'){console.log('[SorarePilot BG] START_FLOW received:', msg.flow, (msg.items||[]).length);clearTimeout(timerId);const items=Array.isArray(msg.items)?msg.items.slice():[];const flow=msg.flow?msg.flow:'lineups';queueState={mode:'running',flow:flow,currentItem:null,remainingCount:items.length,completedCount:0,totalCount:items.length,items:items,lastMessage:'Avviato '+flow};syncState();if(flow==='missions'||flow==='sales'){chrome.tabs.query({},function(allTabs){const tabs=(allTabs||[]).filter(function(t){return t&&typeof t.url==='string'&&t.url.indexOf('sorare.com')!==-1;});const u=flow==='sales'?'https://sorare.com/it/football/my-club/cards':'https://sorare.com/it/football/play/missions/play/limited';const waitTabReady=function(tabId){return new Promise(function(resolve){let done=false;const finish=function(){if(done)return;done=true;clearTimeout(t);chrome.tabs.onUpdated.removeListener(onUpd);setTimeout(resolve,1200);};const onUpd=function(id,info){if(id===tabId&&info.status==='complete')finish();};const t=setTimeout(finish,7000);chrome.tabs.onUpdated.addListener(onUpd);chrome.tabs.get(tabId,function(tab){if(chrome.runtime&&chrome.runtime.lastError){console.warn('[SorarePilot BG] sendMessage lastError:', chrome.runtime.lastError.message, 'left:', attemptLeft);finish();return;}if(tab&&tab.status==='complete')finish();});});};const existing=(tabs&&tabs.length>0)?(tabs.find(function(t){return t&&t.active&&typeof t.url==='string'&&t.url.indexOf('/missions/')!==-1;})||tabs.find(function(t){return typeof t.url==='string'&&t.url.indexOf('/missions/')!==-1;})||tabs.find(function(t){return t&&t.active;})||tabs[0]):null;if(existing){const alreadyOnTarget=existing.url&&existing.url.indexOf(flow==='sales'?'/my-club/cards':'/missions/')!==-1;if(alreadyOnTarget){chrome.tabs.update(existing.id,{active:true},function(){});setTimeout(function(){processNext();},400);}else{chrome.tabs.update(existing.id,{url:u,active:true},function(updatedTab){const tid=(updatedTab&&updatedTab.id)||existing.id;waitTabReady(tid).then(function(){processNext();});});}}else{/* tabs.create disabilitato */ (function(){}) || chrome.tabs.create({url:u,active:true},function(createdTab){const tid=createdTab&&createdTab.id;if(tid)waitTabReady(tid).then(function(){processNext();});else setTimeout(function(){processNext();},1800);});}});}else{processNext();}sendResponse({ok:true,state:queueState});return true;}if(msg.type==='PAUSE_QUEUE'){if(queueState.mode==='running'){queueState.mode='paused';syncState('Coda in pausa');}sendResponse({ok:true,state:queueState});return true;}if(msg.type==='RESUME_QUEUE'){if(queueState.mode==='paused'){queueState.mode='running';syncState('Coda ripresa');processNext();}sendResponse({ok:true,state:queueState});return true;}if(msg.type==='STOP_QUEUE'){clearTimeout(timerId);queueState.mode='stopped';queueState.currentItem=null;syncState('Coda interrotta');sendResponse({ok:true,state:queueState});return true;}});
+
+
+
+
+
+================================================================================
+### EXTENSION FILE: .\extension\bridge-types.js
+================================================================================
+const SORAREPILOT_FLOWS={MISSIONS:'missions',LINEUPS:'lineups',SALES:'sales'};const SORAREPILOT_QUEUE_MODES={IDLE:'idle',RUNNING:'running',PAUSED:'paused',STOPPED:'stopped',COMPLETED:'completed'};const HUMAN_PACE_MS={lineupMin:4500,lineupMax:9500,saleMin:5000,saleMax:11000};function randomHumanDelay(flow){const min=flow===SORAREPILOT_FLOWS.SALES?HUMAN_PACE_MS.saleMin:HUMAN_PACE_MS.lineupMin;const max=flow===SORAREPILOT_FLOWS.SALES?HUMAN_PACE_MS.saleMax:HUMAN_PACE_MS.lineupMax;return Math.floor(min+Math.random()*(max-min));}globalThis.SorarePilotBridge={SORAREPILOT_FLOWS,SORAREPILOT_QUEUE_MODES,HUMAN_PACE_MS,randomHumanDelay};
+
+================================================================================
+### EXTENSION FILE: .\extension\content-bridge.js
+================================================================================
+(function () {
+  if (window.__SORAREPILOT_BRIDGE_LOADED__) return;
+  window.__SORAREPILOT_BRIDGE_LOADED__ = true;
+
+  function isContextValid() {
+    try {
+      return Boolean(typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id);
+    } catch {
+      return false;
+    }
+  }
+
+  function safePostMessage(payload) {
+    try {
+      window.postMessage(payload, '*');
+    } catch {}
+  }
+
+  safePostMessage({ source: 'sorarepilot-ext', type: 'SORAREPILOT_EXT_READY', version: '0.1.0' });
+
+  window.addEventListener('message', function (ev) {
+    if (ev.source !== window || !ev.data) return;
+    const d = ev.data;
+    if (d.source !== 'sorarepilot-app') return;
+
+    if (d.type === 'SORAREPILOT_EXT_COMMAND') {
+      if (!isContextValid()) {
+        safePostMessage({
+          source: 'sorarepilot-ext',
+          type: 'SORAREPILOT_EXT_ACK',
+          requestId: d.requestId,
+          response: { ok: false, error: 'Extension context invalidated' }
+        });
+        return;
+      }
+      try {
+        chrome.runtime.sendMessage(d.payload, function (resp) {
+          if (!isContextValid()) return;
+          if (chrome.runtime && chrome.runtime.lastError) {
+            safePostMessage({
+              source: 'sorarepilot-ext',
+              type: 'SORAREPILOT_EXT_ACK',
+              requestId: d.requestId,
+              response: { ok: false, error: chrome.runtime.lastError.message }
+            });
+            return;
+          }
+          safePostMessage({
+            source: 'sorarepilot-ext',
+            type: 'SORAREPILOT_EXT_ACK',
+            requestId: d.requestId,
+            response: resp
+          });
+        });
+      } catch (err) {
+        safePostMessage({
+          source: 'sorarepilot-ext',
+          type: 'SORAREPILOT_EXT_ACK',
+          requestId: d.requestId,
+          response: { ok: false, error: err && err.message ? err.message : 'Bridge error' }
+        });
+      }
+    }
+  });
+
+  if (isContextValid() && chrome.runtime && chrome.runtime.onMessage) {
+    try {
+      chrome.runtime.onMessage.addListener(function (msg) {
+        if (!isContextValid() || !msg) return;
+        if (msg.type === 'QUEUE_STATE_UPDATED') {
+          safePostMessage({
+            source: 'sorarepilot-ext',
+            type: 'QUEUE_STATE_UPDATED',
+            state: msg.state
+          });
+        }
+      });
+    } catch {}
+  }
+})();
+
+
+================================================================================
+### EXTENSION FILE: .\extension\sorare-content.js
+================================================================================
+(function () {
+  if (window.__SORAREPILOT_CONTENT_LOADED__) return;
+  window.__SORAREPILOT_CONTENT_LOADED__ = true;
+
+  let timeoutId = null;
+  let intervalId = null;
+  let lastPayload = '';
+
+  function isContextValid() {
+    try {
+      return Boolean(typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id);
+    } catch {
+      return false;
+    }
+  }
+
+  function stopLoops() {
+    if (timeoutId !== null) { clearTimeout(timeoutId); timeoutId = null; }
+    if (intervalId !== null) { clearInterval(intervalId); intervalId = null; }
+  }
+
+  function safeSendMessage(payload, callback) {
+    if (!isContextValid()) {
+      stopLoops();
+      return false;
+    }
+    try {
+      if (typeof callback === 'function') {
+        chrome.runtime.sendMessage(payload, (resp) => {
+          if (!isContextValid()) { stopLoops(); return; }
+          if (chrome.runtime && chrome.runtime.lastError) {
+            callback({ ok: false, error: chrome.runtime.lastError.message });
+            return;
+          }
+          callback(resp);
+        });
+      } else {
+        const p = chrome.runtime.sendMessage(payload);
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+      return true;
+    } catch {
+      stopLoops();
+      return false;
+    }
+  }
+
+  function isNoiseLine(line) {
+    const s = String(line || '').trim();
+    if (!s || s.length <= 2) return true;
+    if (/^[0-9.,]+$/.test(s)) return true;
+    if (/^[?+\-]+$/.test(s)) return true;
+    if (/^(LIMITED|RARE|SUPER\s*RARE|UNIQUE|COMMON|GIOCA|PLAY|GIORNALIERO|DAILY|SERIE|SERIES|SETTIMANALE|WEEKLY)$/i.test(s)) return true;
+    if (/^(Ottieni premi|Claim rewards?|Seleziona|Select|Formazioni|Il mio club|Scouting|Vendite|Crafting|Home|Missioni|Missioni giornaliere|Missioni di collezione)$/i.test(s)) return true;
+    if (/^\d+([.,]\d+)?\s*(ETH|EUR|USD|\$|\u20AC|pts?|punti|giorni(\s+rimasti)?|ore|minuti)?$/i.test(s.trim())) return true;
+    if (/\b(eth|eur|usd|giorni\s+rimasti|sostituisci\s+slot|incompleta|completata|connesso|live)\b/i.test(s)) return true;
+    if (/^(MLS|K League 1|J1 League)(\s+(Limited|Rare|Super Rare|Unique|Common))?$/i.test(s)) return true;
+    if (/^(Premio|Crea\s+formazione|Mancata\b.*)$/i.test(s)) return true;
+    return false;
+  }
+
+  function looksLikeMissionText(txt) {
+    const t = String(txt || '').trim();
+    if (t.length < 4 || t.length > 240) return false;
+    if (/^\d+([.,]\d+)?\s*(eth|eur|usd|giorni|ore|min)/i.test(t)) return false;
+    return true;
+  }
+
+  function isOfficialMissionPair(title, desc) {
+    const t = String(title || '').trim();
+    const d = String(desc || '').trim();
+    if (!t || !d || t.length < 4 || t.length > 80 || d.length < 18) return false;
+    if (/^[A-Z0-9_-]{2,8}$/.test(t)) return false;
+    if (/^(premio|crea\s+formazione|richiesto|incompleta|completata|mancata)$/i.test(t)) return false;
+    if (/^(mancata|richiesto|incompleta|completata)\b/i.test(d)) return false;
+    const hasTitleStructure =
+      /\s+-\s+/.test(t) ||
+      /[a-z].*\s+.*[a-z]/.test(t);
+    const hasMissionMechanics =
+      /\b(classic|scegli\s+un\s+giocatore|select|pick|earn|vinci|essence|shard|esp|xp|clues|punti|points|partite|matches|intercett\w*|assist\w*|tackle\w*|dribbling\w*|decisive)\b/i.test(d);
+    return hasTitleStructure && hasMissionMechanics;
+  }
+  function isOtherSectionOrCompetitionLine(line) {
+    const s = String(line || '').trim();
+    if (!s) return false;
+    if (/^(settimanale|weekly)(\s+missions?)?$/i.test(s)) return true;
+    if (/^(missioni\s+di\s+collezione|collection\s+missions?|competizioni?\s+speciali?|special\s+competitions?)$/i.test(s)) return true;
+    if (/\b(competizione\s+speciale|special\s+competition|totalizza\s+\d+|nella\s+mls\s+limited|k-league\s+1\s+limited|fr\s+richiesto|richiesto)\b/i.test(s)) return true;
+    if (/^[A-Z0-9_-]{2,8}(\s+[A-Z0-9_-]{2,12}){1,4}$/.test(s)) return true;
+    return false;
+  }
+
+  function cleanMissionDescription(desc) {
+    let d = String(desc || '').replace(/\s+/g, ' ').trim();
+    if (!d) return '';
+    // Taglia eventuali frasi o badge concatenati provenienti dal resto della pagina
+    d = d.replace(/\s+(?:Totalizza\s+\d+.*|Competizione\s+Speciale\s+.*|Special\s+Competition\s+.*|FR\s+RICHIESTO\b.*|\bESDE\b.*)$/i, '').trim();
+    d = d.replace(/(?:\s+\b[A-Z]{2,6}\b){2,}$/, '').trim();
+    return d;
+  }
+
+  function extractFromLines(lines) {
+    const missions = [];
+    const seen = new Set();
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (isOtherSectionOrCompetitionLine(line)) break;
+      if (isNoiseLine(line)) continue;
+      const next = lines[i + 1] || '';
+      if (isOtherSectionOrCompetitionLine(next)) continue;
+
+      const isShortTitle =
+        line.length >= 3 &&
+        line.length <= 80 &&
+        !/[.!?:]$/.test(line) &&
+        !/^(earn|vinci|scegli|select|pick|classic|totalizza|gioca|play|ottieni premi|claim)\b/i.test(line);
+
+      if (isShortTitle && next.length >= 6 && !isNoiseLine(next) && looksLikeMissionText(next) && isOfficialMissionPair(line, next)) {
+        const key = line.toLowerCase();
+        const cleanedDesc = cleanMissionDescription(next);
+        if (!seen.has(key) && cleanedDesc) {
+          seen.add(key);
+          missions.push({ titolo: line, descrizione: cleanedDesc });
+        }
+        i += 1;
+      }
+      // Non concateniamo righe successive non appartenenti direttamente alla descrizione iniziale della missione
+      // per evitare di trascinare dentro requisiti di altre competizioni o blocchi sottostanti.
+    }
+    return missions;
+  }
+
+  function scrapeDailyMissions() {
+    if (!document.body) return [];
+    if (/\/(oauth|authorize|login|signin)\b/i.test(location.pathname || '') || /desidera accedere al tuo account sorare|wants to access your sorare account/i.test(document.body.innerText || '')) {
+      return [];
+    }
+    const bodyText = document.body.innerText || '';
+    if (!bodyText) return [];
+
+    const rawLines = bodyText
+      .split(/\r?\n/)
+      .map((l) => l.replace(/\s+/g, ' ').trim())
+      .filter(Boolean);
+
+    const startIdx = rawLines.findIndex((l) => /^(giornaliero|daily(\s+missions?)?|missioni\s+giornaliere)$/i.test(l));
+    const afterStart = startIdx >= 0 ? rawLines.slice(startIdx + 1) : rawLines;
+    const endRelIdx = afterStart.findIndex((l) =>
+      /^(settimanale|weekly)(\s+missions?)?$/i.test(l) ||
+      /^(missioni\s+di\s+collezione|collection\s+missions?|competizioni?\s+speciali?|special\s+competitions?)$/i.test(l)
+    );
+    const sectionLines = (endRelIdx === -1 ? afterStart : afterStart.slice(0, endRelIdx)).filter(
+      (l) => !isNoiseLine(l) && !isOtherSectionOrCompetitionLine(l)
+    );
+
+    return extractFromLines(sectionLines);
+  }
+
+  function pushMissions(force = false, emitEvent = true) {
+    if (!isContextValid()) {
+      stopLoops();
+      return [];
+    }
+    const missioni = scrapeDailyMissions();
+    const serialized = JSON.stringify(missioni);
+    if (missioni.length > 0 && (force || serialized !== lastPayload)) {
+      lastPayload = serialized;
+      if (emitEvent) {
+        safeSendMessage({
+          type: 'MISSIONS_SCRAPED',
+          url: location.href,
+          missioni
+        });
+      }
+    }
+    return missioni;
+  }
+
+  timeoutId = setTimeout(() => pushMissions(false, true), 1500);
+  intervalId = setInterval(() => {
+    if (!isContextValid()) { stopLoops(); return; }
+    pushMissions(false, true);
+  }, 5000);
+
+  if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
+    chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+      if (!isContextValid()) { stopLoops(); return; }
+      if (!msg) return;
+
+      if (msg.type === 'SCRAPE_MISSIONS_NOW') {
+        const missioni = pushMissions(true, false);
+        sendResponse({ ok: true, missioni });
+        return true;
+      }
+
+      if (msg.type === 'SUBMIT_MISSION_ITEM') { console.log('[SorarePilot Ext] SUBMIT_MISSION_ITEM received on', location.href, msg.item);
+        window.dispatchEvent(
+          new CustomEvent('SORAREPILOT_EXT_SUBMIT_ITEM', {
+            detail: { flow: msg.flow, item: msg.item }
+          })
+        );
+        sendResponse({ ok: true, dispatched: true, url: location.href });
+        return true;
+      }
+    });
+  }
+
+  function normText(v) {
+    return String(v || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+    function findInteractiveCardTarget(el) {
+    if (!el) return null;
+    if (el.matches('button:not([disabled]), [role="button"], [role="option"], a[href]')) return el;
+    const innerBtn = el.querySelector('button:not([disabled]), [role="button"], [role="option"]');
+    if (innerBtn) {
+      const r = innerBtn.getBoundingClientRect();
+      if (r.width >= 36 && r.height >= 28) return innerBtn;
+    }
+    const parentBtn = el.closest('button:not([disabled]), [role="button"], [role="option"], a[href]');
+    if (parentBtn) {
+      const pr = parentBtn.getBoundingClientRect();
+      if (pr.width >= 36 && pr.height >= 28 && pr.width <= 520 && pr.height <= 420) return parentBtn;
+    }
+    const rEl = el.getBoundingClientRect();
+    if (rEl.width >= 36 && rEl.height >= 28 && rEl.width <= 520 && rEl.height <= 320) return el;
+    return null;
+  }
+  function triggerRealClick(el) {
+    if (!el) return false;
+    const btn = el.matches('button, [role="button"], a, [role="option"]')
+      ? el
+      : (el.querySelector('button:not([disabled]), [role="button"]') || el.closest('button:not([disabled]), [role="button"], [role="option"], a') || el);
+    if (!btn) return false;
+    if (btn.tagName === 'BUTTON' && btn.disabled) return false;
+    try { btn.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch {}
+    const rect = btn.getBoundingClientRect();
+    const cx = Math.max(1, Math.round(rect.left + rect.width / 2));
+    const cy = Math.max(1, Math.round(rect.top + rect.height / 2));
+    const opts = { bubbles: true, cancelable: true, view: window, clientX: cx, clientY: cy };
+    try { btn.dispatchEvent(new PointerEvent('pointerdown', Object.assign({}, opts, { pointerId: 1, pointerType: 'mouse', isPrimary: true }))); } catch {}
+    try { btn.dispatchEvent(new MouseEvent('mousedown', opts)); } catch {}
+    try { btn.dispatchEvent(new PointerEvent('pointerup', Object.assign({}, opts, { pointerId: 1, pointerType: 'mouse', isPrimary: true }))); } catch {}
+    try { btn.dispatchEvent(new MouseEvent('mouseup', opts)); } catch {}
+    try { btn.click(); } catch {}
+    return true;
+  }
+  function isVisibleEl(el) {
+    if (!el || !el.isConnected) return false;
+    const style = window.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return false;
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+  }
+
+  function isSeriesOrCompetitionBlock(textNorm) {
+    if (!textNorm) return false;
+    return /\b(hot streak|serie della gw|competizione speciale|special competition|mls limited|k league 1 limited|j1 league limited)\b/.test(textNorm);
+  }
+
+  function findMissionTrigger(missionTitle) {
+    const targetNorm = normText(missionTitle);
+    if (!targetNorm) return null;
+
+    const nodes = Array.from(document.querySelectorAll('h1, h2, h3, h4, span, div, button, [role="button"], a'));
+    for (const el of nodes) {
+      if (!isVisibleEl(el)) continue;
+      const txt = normText(el.innerText || '');
+      if (!txt || txt.length > 220) continue;
+      if (isSeriesOrCompetitionBlock(txt)) continue;
+
+      if (txt === targetNorm || txt.includes(targetNorm)) {
+        const cardRoot = el.closest('article, li, [role="region"], section') || el.parentElement && el.parentElement.parentElement;
+        const cardTxt = normText((cardRoot && cardRoot.innerText) || '');
+        if (cardTxt && cardTxt.length < 700 && isSeriesOrCompetitionBlock(cardTxt)) continue;
+
+        const clickableAncestor = el.closest('button:not([disabled]), [role="button"], a[href*="/missions/"]');
+        if (clickableAncestor && isVisibleEl(clickableAncestor)) {
+          const ancTxt = normText(clickableAncestor.innerText || '');
+          if (!isSeriesOrCompetitionBlock(ancTxt)) return clickableAncestor;
+        }
+
+        if (cardRoot) {
+          const innerBtn = Array.from(cardRoot.querySelectorAll('button:not([disabled]), [role="button"], a')).find((b) => {
+            if (!isVisibleEl(b)) return false;
+            const bTxt = normText(b.innerText || b.getAttribute('aria-label') || '');
+            if (isSeriesOrCompetitionBlock(bTxt)) return false;
+            return /^(1|2|3|\+|slot\s*[1-5]|crea formazione|seleziona|select|gioca|play|sostituisci slot)$/i.test(bTxt) || (!bTxt && Boolean(b.querySelector('svg')));
+          });
+          if (innerBtn) return innerBtn;
+        }
+
+        if (el.tagName === 'BUTTON' || el.getAttribute('role') === 'button' || el.tagName === 'A') {
+          return el;
+        }
+      }
+    }
+    return null;
+  }
+
+  const blockedCardKeys = new Set();
+  let lastClickedCardKey = null;
+
+  function selectTargetPlayers(cards, clickedSet) {
+    if (!Array.isArray(cards) || cards.length === 0) return 0;
+
+    const bodyText = normText((document.body && document.body.innerText) || '');
+    const pickerConflict =
+      bodyText.includes("can't pick a card used in a picker") ||
+      bodyText.includes('cant pick a card used in a picker') ||
+      bodyText.includes('used in a picker') ||
+      bodyText.includes('utilizzato in una missi');
+
+    if (pickerConflict && lastClickedCardKey) {
+      blockedCardKeys.add(lastClickedCardKey);
+      clickedSet.delete(lastClickedCardKey);
+      lastClickedCardKey = null;
+    }
+
+    let newlySelected = 0;
+    const modals = Array.from(document.querySelectorAll('[role="dialog"], .modal, [aria-modal="true"]')).filter(isVisibleEl);
+    const scope = modals.length > 0 ? modals[modals.length - 1] : document;
+    const candidates = Array.from(scope.querySelectorAll('button, [role="button"], [role="option"], tr, li, a, div'));
+
+    for (const c of cards) {
+      if (clickedSet.size >= 3) break;
+      const key = normText((c && (c.id || c.slug || c.name)) || '');
+      if (!key || clickedSet.has(key) || blockedCardKeys.has(key)) continue;
+
+      const nameNorm = normText(c && c.name);
+      const nameParts = nameNorm ? nameNorm.split(' ').filter((p) => p.length >= 3) : [];
+      const lastNameNorm = nameParts.length > 1 ? nameParts[nameParts.length - 1] : '';
+      const slugNorm = normText(c && c.slug);
+      const idNorm = normText(c && c.id);
+      if (!nameNorm && !slugNorm && !idNorm) continue;
+
+      const matchEl = candidates.find((el) => {
+        if (!isVisibleEl(el)) return false;
+        if (el.tagName === 'BUTTON' && el.disabled) return false;
+        if (String(el.getAttribute('aria-disabled') || '').toLowerCase() === 'true') return false;
+        const rect = el.getBoundingClientRect();
+        if (rect.width < 50 || rect.width > 520 || rect.height < 40 || rect.height > 540) return false;
+        const txt = normText(el.innerText || '');
+        if (txt.includes('used in a picker') || txt.includes('utilizzato in una missi')) return false;
+        const imgsAlt = normText(Array.from(el.querySelectorAll('img')).map((im) => im.getAttribute('alt') || '').join(' '));
+        const aria = normText(el.getAttribute('aria-label') || el.getAttribute('title') || '');
+        const href = normText(el.getAttribute('href') || '');
+        const dataId = normText(el.getAttribute('data-testid') || el.getAttribute('data-card-id') || '');
+        const combinedTxt = (txt + ' ' + imgsAlt + ' ' + aria).trim();
+        const hitName = nameNorm && combinedTxt.includes(nameNorm) && combinedTxt.length < 320;
+        const hitLastName = lastNameNorm && combinedTxt.includes(lastNameNorm) && combinedTxt.length < 240 && Boolean(el.querySelector('img'));
+        const hitSlug = slugNorm && (href.includes(slugNorm) || combinedTxt.includes(slugNorm));
+        const hitId = idNorm && (dataId.includes(idNorm) || href.includes(idNorm));
+        return Boolean(hitName || hitLastName || hitSlug || hitId);
+      });
+
+      if (matchEl) {
+        const target = matchEl.closest('button, [role="button"], [role="option"], a') || matchEl;
+        if (target.tagName === 'BUTTON' && target.disabled) {
+          blockedCardKeys.add(key);
+          continue;
+        }
+        triggerRealClick(target);
+        clickedSet.add(key);
+        lastClickedCardKey = key;
+        newlySelected += 1;
+        console.log('[SorarePilot Ext] Selezionata carta target:', c.name || key);
+        break;
+      }
+    }
+    return newlySelected;
+  }
+
+  function selectFallbackCards(clickedSet, maxPick = 3) {
+    if (!clickedSet || clickedSet.size >= maxPick) return 0;
+    const modals = Array.from(document.querySelectorAll('[role="dialog"], .modal, [aria-modal="true"]')).filter(isVisibleEl);
+    const scope = modals.length > 0 ? modals[modals.length - 1] : document;
+    const rawEls = Array.from(scope.querySelectorAll('button, [role="button"], [role="option"], [class*="card"], [class*="Card"], li, div'));
+
+    const mTypeRaw = String((typeof missionObj !== 'undefined' && missionObj && missionObj.type) || (typeof item !== 'undefined' && item && item.type) || (typeof d !== 'undefined' && d && d.type) || '').toUpperCase();
+    const mContextText = normText(String((typeof missionTitle !== 'undefined' ? missionTitle : '') + ' ' + ((typeof missionObj !== 'undefined' && missionObj && (missionObj.description || missionObj.descrizione)) || '')));
+    const missionKind =
+      mTypeRaw.includes('GOAL') || /\b(gol|goal|scoring|marcat)\b/.test(mContextText) ? 'GOALS' :
+      mTypeRaw.includes('PASS') || /\b(passagg|pass)\b/.test(mContextText) ? 'PASSES' :
+      mTypeRaw.includes('TACKL') || /\b(tackle|contrasti|intercett)\b/.test(mContextText) ? 'TACKLES' :
+      'DECISIVE';
+
+    const parseStat = (txt, re) => {
+      const m = txt.match(re);
+      return m ? parseFloat(String(m[1]).replace(',', '.')) || 0 : 0;
+    };
+
+    const isOtherDayExplicit = (txt) => {
+      if (/\b(ieri|yesterday|domani|tomorrow)\b/.test(txt)) return true;
+      const isoDates = txt.match(/\b202\d-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])\b/g) || [];
+      if (isoDates.some((dt) => dt !== '2026-12-07')) return true;
+      const slashDates = txt.match(/\b(?:0?[1-9]|[12]\d|3[01])\/(?:0?[1-9]|1[0-2])\/202\d\b/g) || [];
+      if (slashDates.some((dt) => {
+        const parts = dt.split('/').map((x) => parseInt(x, 10));
+        return !(parts[0] === 7 && parts[1] === 12 && parts[2] === 2026);
+      })) return true;
+      return false;
+    };
+
+    const scoreCardEl = (el) => {
+      const rawTxt = String(el.innerText || '');
+      const txt = normText(rawTxt);
+      let pos = '';
+      if (/\b(forward|attaccante|fwd|st|fw)\b/.test(txt)) pos = 'Forward';
+      else if (/\b(midfielder|centrocampista|mid|cm|cam|cdm)\b/.test(txt)) pos = 'Midfielder';
+      else if (/\b(defender|difensore|def|cb|lb|rb)\b/.test(txt)) pos = 'Defender';
+      else if (/\b(goalkeeper|portiere|gk)\b/.test(txt)) pos = 'Goalkeeper';
+
+      const l5 = parseStat(txt, /\bl\s*5\b[^0-9]*([0-9]+(?:[.,][0-9]+)?)/);
+      const l10 = parseStat(txt, /\bl\s*10\b[^0-9]*([0-9]+(?:[.,][0-9]+)?)/);
+      const ds = parseStat(txt, /\bds\b[^0-9]*([0-9]+(?:[.,][0-9]+)?)/);
+      const pct = parseStat(txt, /([0-9]+(?:[.,][0-9]+)?)\s*%/);
+      const isHome = /\b(casa|home|vs\.?)\b/.test(txt) && !/\b(trasferta|away)\b/.test(txt);
+      const hasToday = /\b(oggi|today|2026-12-07|07\/12\/2026)\b/.test(txt) || /\b[012]?\d:[0-5]\d\b/.test(txt);
+
+      let score = 0;
+      if (isHome) score += 30;
+      if (hasToday) score += 25;
+
+      if (missionKind === 'GOALS') {
+        if (pos === 'Forward') score += 100;
+        else if (pos === 'Midfielder') score += 40;
+        else if (pos === 'Goalkeeper') score -= 200;
+      } else if (missionKind === 'PASSES') {
+        if (pos === 'Defender') score += 100;
+        else if (pos === 'Midfielder') score += 40;
+      } else if (missionKind === 'TACKLES') {
+        if (pos === 'Defender' || pos === 'Midfielder') score += 90;
+        else score += 10;
+      } else {
+        score += (l5 > 0 ? l5 : pct) * 2;
+      }
+
+      score += l10 * 0.4 + l5 * 0.6 + ds * 0.5 + pct * 0.3;
+      return { score, l5: l5 || pct || ds };
+    };
+
+    const cardEls = rawEls.filter((el) => {
+      if (!isVisibleEl(el)) return false;
+      if (el.tagName === 'BUTTON' && el.disabled) return false;
+      if (String(el.getAttribute('aria-disabled') || '').toLowerCase() === 'true') return false;
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 70 || rect.width > 380 || rect.height < 100 || rect.height > 500) return false;
+      const txt = normText(el.innerText || '');
+      if (!txt || txt.length > 260) return false;
+      if (isOtherDayExplicit(txt)) return false;
+      if (txt.includes('used in a picker') || txt.includes('utilizzato in una missi')) return false;
+      if (/^(conferma|confirm|annulla|cancel|chiudi|close|cerca|search|filtra|filter)$/.test(txt)) return false;
+      const hasImg = Boolean(el.querySelector('img'));
+      const hasStats = /\b(ds|l\d+|limited|rare|super rare|unique)\b/.test(txt) || /%/.test(txt) || /\b[012]?\d:[0-5]\d\b/.test(txt);
+      return hasImg && hasStats;
+    });
+
+    const dedupedMap = new Map();
+    for (const el of cardEls) {
+      const r = el.getBoundingClientRect();
+      const lines = (el.innerText || '').split('\n').map(s => s.trim()).filter(Boolean);
+      const nameCandidate = lines.find(l => !/^\.{2,}$/.test(l) && !/^(ds|l\d+|\d+%|\d{1,2}:\d{2})$/i.test(l)) || lines[0] || '';
+      const posKey = Math.round(r.left / 25) + '_' + Math.round(r.top / 25);
+      const meta = scoreCardEl(el);
+      const prev = dedupedMap.get(posKey);
+      if (!prev || meta.score > prev.meta.score) {
+        dedupedMap.set(posKey, { el, meta, nameCandidate });
+      }
+    }
+
+    const scoredCards = Array.from(dedupedMap.values())
+      .sort((a, b) => b.meta.score !== a.meta.score ? b.meta.score - a.meta.score : b.meta.l5 - a.meta.l5);
+
+    let picked = 0;
+    for (const entry of scoredCards) {
+      if (clickedSet.size >= maxPick) break;
+      const el = entry.el;
+      const label = normText(entry.nameCandidate);
+      const r = el.getBoundingClientRect();
+      const key = (label ? label + '_' : '') + Math.round(r.left) + '_' + Math.round(r.top);
+      const alreadySamePlayer = label && Array.from(clickedSet).some(k => k.startsWith(label + '_'));
+      if (clickedSet.has(key) || blockedCardKeys.has(key) || alreadySamePlayer) continue;
+      const target = el.closest('button, [role="button"], [role="option"]') || el;
+      if (target.tagName === 'BUTTON' && target.disabled) continue;
+      triggerRealClick(target);
+      clickedSet.add(key);
+      lastClickedCardKey = key;
+      picked += 1;
+      console.log('[SorarePilot Ext] Fallback cliccata carta:', key, 'score:', entry.meta.score.toFixed(1));
+      break;
+    }
+    if (picked === 0 && clickedSet.size < maxPick) {
+      for (const k of Array.from(clickedSet)) {
+        if (String(k).startsWith('fb_') || /^\d+_/.test(String(k)) || /\d+_\d+$/.test(String(k))) {
+          clickedSet.delete(k);
+          break;
+        }
+      }
+    }
+    return picked;
+  }
+
+  function findSubmitButton(flow) {
+    const openModals = Array.from(document.querySelectorAll('[role="dialog"], .modal, [aria-modal="true"]')).filter(isVisibleEl);
+    if (openModals.length > 0) return null;
+
+    const btns = Array.from(document.querySelectorAll('button, [role="button"]')).filter((b) => {
+      if (!isVisibleEl(b)) return false;
+      if (b.tagName === 'BUTTON' && b.disabled) return false;
+      if (b.getAttribute('aria-disabled') === 'true') return false;
+      if (b.closest('[role="dialog"], .modal, [aria-modal="true"]')) return false;
+      return true;
+    });
+    const pattern =
+      flow === 'sales'
+        ? /^(sell|list|relist|vendi|rimetti in vendita|metti in vendita|submit|confirm|invia|salva|conferma)$/i
+        : /^(submit|confirm|invia|salva|conferma|gioca|play|invia formazione|conferma squadra|salva missione|conferma selezione)(\b.*)?$/i;
+    return (
+      btns.find((b) => {
+        const label = ((b.innerText || b.getAttribute('aria-label') || '')).trim();
+        return pattern.test(label);
+      }) || null
+    );
+  }
+
+    function findModalConfirmButton() {
+    const modals = Array.from(document.querySelectorAll('[role="dialog"], .modal, [aria-modal="true"]')).filter(isVisibleEl);
+    const scope = modals.length > 0 ? modals[modals.length - 1] : document;
+    const btns = Array.from(scope.querySelectorAll('button, [role="button"]')).filter((b) => {
+      if (!isVisibleEl(b)) return false;
+      if (b.tagName === 'BUTTON' && b.disabled) return false;
+      if (String(b.getAttribute('aria-disabled') || '').toLowerCase() === 'true') return false;
+      return true;
+    });
+    return (
+      btns.find((b) => /^(conferma|confirm|select|scegli)$/i.test(((b.innerText || b.getAttribute('aria-label') || '')).trim())) ||
+      null
+    );
+  }
+
+  function clickNextEmptySlot() {
+    if (typeof window.__sorareSlotStreak !== 'number') window.__sorareSlotStreak = 0;
+    if (typeof window.__sorareLastSlotKey !== 'string') window.__sorareLastSlotKey = '';
+    if (window.__sorareSlotStreak >= 6) return false;
+
+    const candidates = Array.from(document.querySelectorAll('button, [role="button"], a, div')).filter((el) => {
+      if (!isVisibleEl(el)) return false;
+      if (el.tagName === 'BUTTON' && el.disabled) return false;
+      if (String(el.getAttribute('aria-disabled') || '').toLowerCase() === 'true') return false;
+      if (el.closest('[role="dialog"], .modal, [aria-modal="true"]')) return false;
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 16 || rect.width > 360 || rect.height < 16 || rect.height > 360) return false;
+      const txt = ((el.innerText || el.getAttribute('aria-label') || '')).trim();
+      if (/^(conferma|confirm|annulla|cancel|chiudi|close|gioca|play|[1-5])$/i.test(txt)) return false;
+      if (/^\+$/.test(txt)) return true;
+      if (/\+\s*(sostituisci\s*slot|aggiungi\s*slot|slot\s*[1-5])/i.test(txt)) return true;
+      if (/slot\s*[1-5]|add\s*player|aggiungi\s*giocatore|pick\s*player|seleziona/i.test(txt)) return true;
+      if (!txt && rect.width >= 20 && rect.width <= 260 && rect.height >= 20 && rect.height <= 260 && el.querySelector('svg')) return true;
+      return false;
+    });
+
+    candidates.sort((a, b) => {
+      const ta = ((a.innerText || a.getAttribute('aria-label') || '')).trim();
+      const tb = ((b.innerText || b.getAttribute('aria-label') || '')).trim();
+      const sa = /^\+$/.test(ta) ? 0 : (/add\s*player|aggiungi|slot|seleziona/i.test(ta) ? 1 : 2);
+      const sb = /^\+$/.test(tb) ? 0 : (/add\s*player|aggiungi|slot|seleziona/i.test(tb) ? 1 : 2);
+      return sa - sb;
+    });
+
+    for (const s of candidates) {
+      const target = s.closest('button, [role="button"], a') || s;
+      if (!target || (target.tagName === 'BUTTON' && target.disabled)) continue;
+      if (target.closest('[role="dialog"], .modal, [aria-modal="true"]')) continue;
+      const label = ((target.innerText || target.getAttribute('aria-label') || 'slot-svg').trim() || 'slot-svg');
+      const r = target.getBoundingClientRect();
+      const key = `${label}|${Math.round(r.left)}|${Math.round(r.top)}`;
+      if (key === window.__sorareLastSlotKey) {
+        window.__sorareSlotStreak += 1;
+      } else {
+        window.__sorareLastSlotKey = key;
+        window.__sorareSlotStreak = 1;
+      }
+      if (window.__sorareSlotStreak > 6) return false;
+      triggerRealClick(target);
+      console.log('[SorarePilot Ext] clickNextEmptySlot ->', label, `(streak=${window.__sorareSlotStreak})`);
+      return true;
+    }
+    return false;
+  }
+
+  window.addEventListener('SORAREPILOT_EXT_SUBMIT_ITEM', (ev) => {
+    blockedCardKeys.clear();
+    lastClickedCardKey = null;
+    const d = ev && ev.detail ? ev.detail : {};
+    const item = d.item || {};
+    const missionObj = item && typeof item === 'object' && item.mission ? item.mission : item;
+    const missionTitle = (missionObj && missionObj.title) || item.label || '';
+    const rawCards =
+      (Array.isArray(missionObj && missionObj.cards) && missionObj.cards) ||
+      (Array.isArray(item && item.cards) && item.cards) ||
+      (Array.isArray(d && d.cards) && d.cards) ||
+      [];
+    const cards = rawCards;
+    const itemLabel =
+      typeof d.item === 'string'
+        ? d.item
+        : missionTitle || (item && (item.name || item.slug || item.id)) || JSON.stringify(d.item || {});
+
+    const missionsListUrl = 'https://sorare.com/it/football/play/missions/play/limited';
+    const onMissionsPage = typeof location !== 'undefined' && location.href && location.href.indexOf('/missions/play/limited') !== -1;
+    let triggerClicked = false;
+    let attempts = 0;
+    const maxAttempts = 40;
+    window.__sorareConfirmClickedOnce = false;
+    const clickedCards = new Set();
+    const desiredCount = Array.isArray(cards) && cards.length > 0 ? Math.min(cards.length, 3) : 3;
+
+  function clickMatchForDecisivePicker(targetCards, clickedSet) {
+    if (!location || !String(location.href || '').includes('decisivePlayerPicker')) return false;
+    const teamHints = (Array.isArray(targetCards) ? targetCards : [])
+      .map((c) => normText(c && (c.team || c.teamName || c.club || '')))
+      .filter((t) => t && t.length >= 2);
+    const playerHints = (Array.isArray(targetCards) ? targetCards : [])
+      .map((c) => normText(c && c.name ? c.name.split(/\s+/).slice(-1)[0] : ''))
+      .filter((p) => p && p.length >= 3);
+
+    const allEls = Array.from(document.querySelectorAll('button, [role="button"], a, div, li')).filter(isVisibleEl);
+    const matchContainers = allEls.filter((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.width < 120 || r.width > 540 || r.height < 65 || r.height > 260) return false;
+      const txt = normText(el.innerText || '');
+      if (!txt || txt.length > 260) return false;
+      const hasTimeOrVs = /\b\d{1,2}:\d{2}\b/.test(txt) || /\boggi\b/.test(txt) || (el.querySelectorAll('img').length >= 2 && txt.split('\n').length <= 8);
+      const isPlayerRow = /\b(gk|def|mid|fwd|por|dif|cen|att)\b/i.test(txt) && /\b\d{1,3}\b/.test(txt);
+      return hasTimeOrVs && !isPlayerRow;
+    });
+
+    if (matchContainers.length === 0) return false;
+
+    const scoreMatch = (el) => {
+      const txt = normText(el.innerText || '');
+      let s = 0;
+      for (const th of teamHints) {
+        if (th && txt.includes(th)) s += 50;
+      }
+      for (const ph of playerHints) {
+        if (ph && txt.includes(ph)) s += 30;
+      }
+      if (txt.includes('oggi')) s += 10;
+      return s;
+    };
+
+    matchContainers.sort((a, b) => scoreMatch(b) - scoreMatch(a));
+    const best = matchContainers[0];
+    const r = best.getBoundingClientRect();
+    const mKey = 'match_' + Math.round(r.left) + '_' + Math.round(r.top);
+    if (window.__sorareLastMatchKey === mKey && (window.__sorareMatchStreak || 0) >= 2) {
+      return false;
+    }
+    window.__sorareLastMatchKey = mKey;
+    window.__sorareMatchStreak = (window.__sorareLastMatchKey === mKey ? (window.__sorareMatchStreak || 0) : 0) + 1;
+    const clickTarget = (typeof findInteractiveCardTarget === 'function' ? findInteractiveCardTarget(best) : null) || best;
+    triggerRealClick(clickTarget);
+    console.log('[SorarePilot Ext] Step 1 partita cliccata su decisivePlayerPicker:', (best.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 80));
+    return true;
+  }
+    const step = () => {
+      attempts += 1;
+      if (typeof window.__sorareMissionFinished !== 'boolean') {
+        window.__sorareMissionFinished = false;
+      }
+      if (typeof window.__sorareConfirmClickedOnce !== 'boolean') {
+        window.__sorareConfirmClickedOnce = false;
+      }
+      if (typeof window.__sorareNoMoreCards !== 'boolean') {
+        window.__sorareNoMoreCards = false;
+      }
+
+      if (window.__sorareMissionFinished) {
+        return;
+      }
+
+      if (attempts === 1 || attempts === 4) {
+        console.log('[SorarePilot Ext] step', { attempts, url: location.href, missionTitle, triggerClicked, clicked: clickedCards.size });
+      }
+
+      if (!triggerClicked) {
+        const trigger = findMissionTrigger(missionTitle);
+        if (trigger) {
+          trigger.click();
+          triggerClicked = true;
+          setTimeout(step, 1400);
+          return;
+        } else if (!onMissionsPage && attempts === 1) {
+          location.href = missionsListUrl;
+          return;
+        }
+      }
+
+      const openModalsNow = Array.from(document.querySelectorAll('[role="dialog"], .modal, [aria-modal="true"]')).filter(isVisibleEl);
+
+      let selectedNow = 0;
+      if (!window.__sorareNoMoreCards && (openModalsNow.length > 0 || clickedCards.size === 0)) {
+        selectedNow = typeof selectFallbackCards === 'function' ? selectFallbackCards(clickedCards, desiredCount) : (typeof selectTargetPlayers === 'function' ? selectTargetPlayers(cards, clickedCards) : 0);
+        if (selectedNow === 0 && clickedCards.size < desiredCount && openModalsNow.length > 0 && attempts >= 2 && typeof selectFallbackCards === 'function') {
+          selectedNow = selectFallbackCards(clickedCards, desiredCount);
+        }
+        if (selectedNow > 0) {
+          setTimeout(step, 1100);
+          return;
+        }
+        if (selectedNow === 0 && openModalsNow.length > 0 && attempts >= 10) {
+          window.__sorareNoMoreCards = true;
+        }
+      }
+
+      const canSelectMore = clickedCards.size < desiredCount && !window.__sorareNoMoreCards && attempts < Math.max(12, maxAttempts - 3);
+
+      if (canSelectMore) {
+        if (openModalsNow.length === 0) {
+          window.__sorareSlotStreak = 0;
+          window.__sorareLastSlotKey = '';
+          const openedSlot = typeof clickNextEmptySlot === 'function' ? clickNextEmptySlot() : false;
+          if (!openedSlot && attempts >= 9) {
+            window.__sorareNoMoreCards = true;
+          } else {
+            setTimeout(step, openedSlot ? 1500 : 1000);
+            return;
+          }
+        } else {
+          setTimeout(step, 950);
+          return;
+        }
+      }
+
+      const modalConfirm = typeof findModalConfirmButton === 'function' ? findModalConfirmButton() : null;
+      if (modalConfirm && !window.__sorareConfirmClickedOnce) {
+        window.__sorareConfirmClickedOnce = true;
+        window.__sorareMissionFinished = true;
+        console.log('[SorarePilot Ext] click modalConfirm (once at end):', (modalConfirm.innerText || modalConfirm.textContent || '').trim());
+        triggerRealClick(modalConfirm);
+        return;
+      }
+
+      const submitBtn = typeof findSubmitButton === 'function' ? findSubmitButton(d.flow) : null;
+      if (submitBtn && !window.__sorareConfirmClickedOnce) {
+        window.__sorareConfirmClickedOnce = true;
+        window.__sorareMissionFinished = true;
+        console.log('[SorarePilot Ext] click submitBtn (once at end):', (submitBtn.innerText || submitBtn.textContent || '').trim());
+        triggerRealClick(submitBtn);
+        return;
+      }
+
+      if (attempts >= maxAttempts || (window.__sorareNoMoreCards && attempts >= 10)) {
+        window.__sorareMissionFinished = true;
+        console.log(
+          '[SorarePilot Ext] Missione:',
+          itemLabel,
+          '| tentativi:',
+          attempts,
+          '| triggerClicked:',
+          triggerClicked,
+          '| carte disp:',
+          Array.isArray(cards) ? cards.length : 0,
+          '| carte cliccate:',
+          clickedCards.size,
+          '| submitBtn:',
+          Boolean(submitBtn)
+        );
+        return;
+      }
+
+      setTimeout(step, 900);
+    };
+
+    setTimeout(step, 300);
+  });
+})();
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+================================================================================
+### SERVER.CJS - MISSIONI & EXTENSION ENDPOINTS
+================================================================================
+
+  server.cjs:1404:  );
+  server.cjs:1405:  if (looksLikeMission) {
+  server.cjs:1406:    out.push({
+  server.cjs:1407:      id: node.id || node.slug || `mission-${out.length + 1}`,
+  server.cjs:1408:      title: titleCandidate.trim(),
+  server.cjs:1409:      description: typeof descCandidate === 'string' ? 
+descCandidate.trim() : '',
+  server.cjs:1410:      type: node.type || node.missionType || node.taskType || 'LIMITED'
+  server.cjs:1411:    });
+  server.cjs:1412:  }
+  server.cjs:1413:  for (const val of Object.values(node)) {
+  server.cjs:1414:    if (val && typeof val === 'object') extractMissionsFromLayoutData(val, 
+out);
+  server.cjs:1415:  }
+  server.cjs:1416:  return out;
+  server.cjs:1417:}
+  server.cjs:1418:
+> server.cjs:1419:async function loadFormattedMissionsCached(token = null) {
+  server.cjs:1420:  const effectiveToken = String(token || process.env.SORARE_TOKEN || 
+'').trim() || null;
+  server.cjs:1421:  const tokenScope = effectiveToken
+  server.cjs:1422:    ? (typeof getUserScope === 'function'
+  server.cjs:1423:      ? getUserScope(effectiveToken)
+  server.cjs:1424:      : 
+require('crypto').createHash('sha256').update(effectiveToken).digest('hex').slice(0, 12))
+  server.cjs:1425:    : 'public';
+  server.cjs:1426:  const cacheKey = `missions:daily:${tokenScope}`;
+  server.cjs:1427:  const cached = responseCache.get(cacheKey);
+  server.cjs:1428:  if (cached) {
+  server.cjs:1429:    return cached;
+  server.cjs:1430:  }
+  server.cjs:1431:
+  server.cjs:1432:  return dedupeInFlight(cacheKey, async () => {
+  server.cjs:1433:    const again = responseCache.get(cacheKey);
+  server.cjs:1434:    if (again) return again;
+  server.cjs:1435:
+  server.cjs:1436:    const diskMissions = typeof readExtensionMissionsFromDisk === 
+'function' ? readExtensionMissionsFromDisk() : [];
+  server.cjs:1437:    if (diskMissions.length > 0) {
+  server.cjs:1438:      const extPayload = {
+  server.cjs:1439:        success: true,
+  server.cjs:1474:
+  server.cjs:1475:    const extractedEntries = Array.isArray(gqlData && 
+gqlData.dailyMissions) ? gqlData.dailyMissions : [];
+  server.cjs:1476:    const layoutMissions = gqlData ? 
+extractMissionsFromLayoutData(gqlData) : [];
+  server.cjs:1477:    const uniqueMissions = [];
+  server.cjs:1478:    const seenTitles = new Set();
+  server.cjs:1479:    for (const m of [...mapRawMissionEntries(extractedEntries), 
+...layoutMissions]) {
+  server.cjs:1480:      const key = `${m.id}|${m.title}`.toLowerCase();
+  server.cjs:1481:      if (!seenTitles.has(key)) {
+  server.cjs:1482:        seenTitles.add(key);
+  server.cjs:1483:        uniqueMissions.push(m);
+  server.cjs:1484:      }
+  server.cjs:1485:    }
+  server.cjs:1486:
+  server.cjs:1487:    const payload = {
+  server.cjs:1488:      success: true,
+> server.cjs:1489:      source: usedAuth ? 'graphql-layout-auth' : 'graphql-layout',
+  server.cjs:1490:      missions: uniqueMissions,
+  server.cjs:1491:      total: uniqueMissions.length,
+  server.cjs:1492:      date: new Date().toISOString(),
+  server.cjs:1493:      ...(layoutError ? { warning: layoutError } : {})
+  server.cjs:1494:    };
+  server.cjs:1495:
+  server.cjs:1496:    responseCache.set(cacheKey, payload, MISSIONS_CACHE_TTL_MS);
+  server.cjs:1497:    return payload;
+  server.cjs:1498:  });
+  server.cjs:1499:}
+> server.cjs:1500:async function syncDailyMissionsFromSorare(forceRefresh = false, token = 
+null) {
+  server.cjs:1501:if (forceRefresh) {
+  server.cjs:1502:responseCache.deleteByPrefix('missions:');
+  server.cjs:1503:}
+> server.cjs:1504:const formatted = await loadFormattedMissionsCached(token);
+  server.cjs:1505:const missioni = (formatted.missions || []).map(m => ({
+  server.cjs:1506:id: m.id,
+  server.cjs:1507:titolo: m.title,
+  server.cjs:1508:descrizione: m.description,
+  server.cjs:1509:tipo: m.type
+  server.cjs:1510:}));
+  server.cjs:1511:return {
+  server.cjs:1512:data: formatted.date || new Date().toISOString(),
+  server.cjs:1513:totale: missioni.length,
+  server.cjs:1514:missioni
+  server.cjs:1515:};
+  server.cjs:1516:}
+  server.cjs:1517:const EXTENSION_MISSIONS_FILE = require('path').join(__dirname, 'data', 
+'missions-extension.json');
+  server.cjs:1518:
+> server.cjs:1519:function sanitizeDailyMissionDescription(rawDesc) {
+  server.cjs:1520:  let d = String(rawDesc || '').replace(/\s+/g, ' ').trim();
+  server.cjs:1521:  if (!d) return '';
+  server.cjs:1522:  d = d
+  server.cjs:1523:    .replace(/\s+(?:Totalizza\s+\d+.*|Competizione\s+Speciale\s+.*|Special\
+s+Competition\s+.*|Missioni\s+di\s+Collezione\s+.*|Collection\s+Missions?\s+.*|FR\s+RICHIESTO
+\b.*|\bESDE\b.*)$/i, '')
+  server.cjs:1524:    .trim();
+  server.cjs:1525:  d = d.replace(/(?:\s+\b[A-Z]{2,6}\b){2,}$/, '').trim();
+  server.cjs:1526:  return d;
+  server.cjs:1527:}
+  server.cjs:1528:
+> server.cjs:1529:function saveExtensionMissionsToDisk(missions, sourceUrl = '') {
+  server.cjs:1530:  const dir = require('path').dirname(EXTENSION_MISSIONS_FILE);
+  server.cjs:1531:  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  server.cjs:1532:  const payload = {
+  server.cjs:1533:    updatedAt: new Date().toISOString(),
+  server.cjs:1534:    sourceUrl,
+  server.cjs:1535:    missions: missions.map((m, idx) => ({
+  server.cjs:1536:      id: m.id || `ext-mission-${idx + 1}`,
+  server.cjs:1537:      title: String(m.titolo || m.title || '').trim(),
+> server.cjs:1538:      description: sanitizeDailyMissionDescription(m.descrizione || 
+m.description || ''),
+  server.cjs:1539:      type: m.tipo || m.type || 'LIMITED'
+  server.cjs:1540:    }))
+  server.cjs:1541:  };
+  server.cjs:1542:  fs.writeFileSync(EXTENSION_MISSIONS_FILE, JSON.stringify(payload, null, 
+2), 'utf8');
+  server.cjs:1543:  return payload;
+  server.cjs:1544:}
+  server.cjs:1545:
+  server.cjs:1546:function readExtensionMissionsFromDisk() {
+  server.cjs:1547:  try {
+  server.cjs:1548:    if (!fs.existsSync(EXTENSION_MISSIONS_FILE)) return [];
+  server.cjs:1549:    const parsed = JSON.parse(fs.readFileSync(EXTENSION_MISSIONS_FILE, 
+'utf8'));
+  server.cjs:1550:    const list = Array.isArray(parsed && parsed.missions) ? 
+parsed.missions : [];
+  server.cjs:1551:    return list
+  server.cjs:1552:      .filter((m) => {
+  server.cjs:1553:        if (!m || typeof m !== 'object') return false;
+  server.cjs:1554:        const title = String(m.title || m.titolo || '').trim();
+  server.cjs:1555:        if (!title) return false;
+  server.cjs:1556:        if (m.completed === true || m.aasmState === 'started' || m.status 
+=== 'completed' || m.status === 'expired') return false;
+  server.cjs:1557:        return true;
+  server.cjs:1558:      })
+  server.cjs:1559:      .map((m) => ({
+  server.cjs:1560:        ...m,
+> server.cjs:1561:        description: sanitizeDailyMissionDescription(m.description || 
+m.descrizione || '')
+  server.cjs:1562:      }));
+  server.cjs:1563:  } catch (_) {
+  server.cjs:1564:    return [];
+  server.cjs:1565:  }
+  server.cjs:1566:}
+  server.cjs:1567:
+> server.cjs:1568:app.post('/api/extension/missions', async (req, res) => {
+  server.cjs:1569:try {
+  server.cjs:1570:const body = req.body || {};
+  server.cjs:1571:const rawList = Array.isArray(body.missioni) ? body.missioni : 
+(Array.isArray(body.missions) ? body.missions : []);
+  server.cjs:1572:const isJunkMission = (t, d) => {
+  server.cjs:1573:  const s = `${t} ${d}`.trim();
+  server.cjs:1574:  if (!t || t.length < 3 || t.length > 90) return true;
+  server.cjs:1575:  if (/^[0-9.,]+$/.test(t.trim())) return true;
+  server.cjs:1576:  if (/^\d+([.,]\d+)?\s*(ETH|EUR|USD|\$|\u20AC|%|XP|giorni(\s+rimasti)?|ore
+|min(uti)?)$/i.test(t.trim())) return true;
+  server.cjs:1577:  if (/^(premio|crea\s+formazione)$/i.test(t.trim())) return true;
+  server.cjs:1578:  if (/^mancata\b/i.test(d.trim())) return true;
+  server.cjs:1579:  if (!/[a-zA-Z0-9]{2,}/.test(d.trim())) return true;
+  server.cjs:1580:  if (/\b(eth|eur|usd|giorni\s+rimasti|sostituisci\s+slot|incompleta|comple
+tata|formazioni|scouting|vendite|crafting|il mio club)\b/i.test(s)) return true;
+  server.cjs:1581:  return false;
+  server.cjs:1582:};
+  server.cjs:1583:const normalized = rawList
+  server.cjs:1584:  .map(m => ({
+  server.cjs:1585:    titolo: String((m && (m.titolo || m.title)) || '').trim(),
+> server.cjs:1586:    descrizione: sanitizeDailyMissionDescription(String((m && 
+(m.descrizione || m.description)) || '').trim())
+  server.cjs:1587:  }))
+  server.cjs:1588:  .filter(m => {
+  server.cjs:1589:    if (isJunkMission(m.titolo, m.descrizione)) return false;
+  server.cjs:1590:    if (/^[A-Z0-9_-]{2,8}$/.test(m.titolo)) return false;
+  server.cjs:1591:    if 
+(/^(premio|crea\s+formazione|richiesto|incompleta|completata|mancata)$/i.test(m.titolo)) 
+return false;
+  server.cjs:1592:    if 
+(/^(mancata|richiesto|incompleta|completata)\b/i.test(m.descrizione)) return false;
+  server.cjs:1593:    return /\b(classic|scegli\s+un\s+giocatore|select|pick|earn|vinci|essen
+ce|shard|esp|xp|clues|punti|points|partite|matches|intercett\w*|assist\w*|tackle\w*|dribbling
+\w*|decisive)\b/i.test(m.descrizione);
+  server.cjs:1594:  });
+  server.cjs:1595:if (normalized.length === 0) {
+  server.cjs:1596:  return res.status(400).json({ success: false, error: 'Nessuna missione 
+valida ricevuta dall estensione.' });
+  server.cjs:1597:}
+  server.cjs:1598:const authHeader = String((req.headers && (req.headers.authorization || 
+req.headers['x-sorare-token'])) || '').trim();
+  server.cjs:1599:const bearerToken = authHeader.replace(/^Bearer\s+/i, '').trim() || 
+String(body.token || '').trim() || null;
+  server.cjs:1600:responseCache.deleteByPrefix('missions:');
+> server.cjs:1601:const savedExt = saveExtensionMissionsToDisk(normalized, 
+String(body.sourceUrl || '').trim());
+> server.cjs:1602:const formatted = await loadFormattedMissionsCached(bearerToken);
+  server.cjs:1603:return res.json({ success: true, total: normalized.length, ...formatted });
+  server.cjs:1604:} catch (err) {
+  server.cjs:1605:return res.status(500).json({ success: false, error: err.message });
+  server.cjs:1606:}
+  server.cjs:1607:});
+> server.cjs:1608:app.post('/api/fetch-missions', async (req, res) => {
+  server.cjs:1609:try {
+  server.cjs:1610:const body = req.body || {};
+  server.cjs:1611:const forceRefresh = Boolean(body.forceRefresh || body.refresh);
+  server.cjs:1612:const authHeader = String((req.headers && (req.headers.authorization || 
+req.headers['x-sorare-token'])) || '').trim();
+  server.cjs:1613:const token = authHeader.replace(/^Bearer\s+/i, '').trim() || 
+String(body.token || '').trim() || null;
+> server.cjs:1614:await syncDailyMissionsFromSorare(forceRefresh, token);
+> server.cjs:1615:const payload = await loadFormattedMissionsCached(token);
+  server.cjs:1616:return res.json(payload);
+  server.cjs:1617:} catch (error) {
+  server.cjs:1618:if (error.statusCode === 400) return res.status(400).json({ success: 
+false, error: error.message });
+  server.cjs:1619:console.error('Errore recupero missioni:', error);
+  server.cjs:1620:return res.status(500).json({ success: false, error: `Errore durante il 
+recupero delle missioni: ${error.message}` });
+  server.cjs:1621:}
+  server.cjs:1622:});
+  server.cjs:1623:// -------------------------------------------------------------
+  server.cjs:1624:// SINCRONIZZAZIONE CARTE UTENTE (CACHE + DEDUPLICA + TRACKER)
+  server.cjs:1625:// -------------------------------------------------------------
+  server.cjs:1626:
+  server.cjs:1627:const CARDS_QUERY_FULL = `
+  server.cjs:1628:  query GetCurrentUserData($after: String) {
+  server.cjs:1629:    currentUser {
+  server.cjs:1630:      id
+  server.cjs:1631:      nickname
+  server.cjs:1632:      slug
+  server.cjs:1633:      cards(after: $after, first: 50) {
+  server.cjs:1634:        pageInfo {
+  server.cjs:1635:          hasNextPage
+
+
+
+
+================================================================================
+### FRONTEND SRC - RIFERIMENTI MISSIONI & ESTENSIONE
+================================================================================
+
+  src\App.tsx:196: Hourglass
+  src\App.tsx:197:} from 'lucide-react';
+  src\App.tsx:198:import { getLocalGameWeeks, getCurrentGameWeek, saveLocalGameWeeks, 
+fetchOfficialGameWeeksFromGraphQL, fetchFixtureGamesFromGraphQL } from 
+'./lib/gameweek-service';
+  src\App.tsx:199:
+  src\App.tsx:200:import LineupBuilder from './LineupBuilder';
+> src\App.tsx:201:import ExtensionBar from './ExtensionBar';
+> src\App.tsx:202:import { startMissionsFlow } from './extension-client';
+  src\App.tsx:203:import { sounds } from './soundEffects';
+  src\App.tsx:204:import { translations } from './translations';
+  src\App.tsx:205:import './vg-transitions.css';
+  src\App.tsx:206:
+  src\App.tsx:207:export interface SorareCard {
+  src\App.tsx:208: id: string;
+  src\App.tsx:209: name: string;
+  src\App.tsx:210: position: 'Goalkeeper' | 'Defender' | 'Midfielder' | 'Forward';
+  src\App.tsx:233: sealed?: boolean;
+  src\App.tsx:234: inSeason?: boolean;
+  src\App.tsx:235: isInLineup?: boolean;
+  src\App.tsx:236:}
+  src\App.tsx:237:
+> src\App.tsx:238:export type PilotTab = 'HOME' | 'SET' | 'MY_CLUB' | 'MISSIONS' | 
+'SCOUTING' | 'ARENA' | 'CALENDAR' | 'SELLING' | 'CRAFT' | 'LIVE' | 'COMMUNITY' | 
+'ASSISTENZA' | 'SETTING';
+  src\App.tsx:239:export type MissionType = 'DECISIVE' | 'GOALS' | 'PASSES' | 
+'ATTACK_PASSES' | 'TACKLES';
+  src\App.tsx:240:
+  src\App.tsx:241:interface DailyMission {
+  src\App.tsx:242: id: string;
+  src\App.tsx:243: title: string;
+  src\App.tsx:244: type: MissionType;
+  src\App.tsx:245: description: string;
+  src\App.tsx:246: reward: string;
+  src\App.tsx:693: <div>
+  src\App.tsx:694: <h2 className="text-2xl font-bold">{t('settings') || 'Impostazioni'}</h2>
+  src\App.tsx:695: <p className="text-xs text-zinc-400 mt-0.5">{t('settingsSubtitle') || 
+"Gestisci le preferenze dell'applicazione, l'audio, la lingua e i tuoi dati personali 
+(GDPR)."}</p>
+  src\App.tsx:696: </div>
+  src\App.tsx:697: </div>
+> src\App.tsx:698: <ExtensionBar />
+  src\App.tsx:699:
+  src\App.tsx:700: <div className="bg-[#16161a] border border-[#2a2a32] p-6 rounded-2xl 
+space-y-4 shadow-md">
+  src\App.tsx:701: <div className="flex items-center space-x-3">
+  src\App.tsx:702: <div className="w-10 h-10 rounded-xl bg-cyan-500/20 text-cyan-400 border 
+border-cyan-500/30 flex items-center justify-center">
+  src\App.tsx:703: <Globe className="h-5 w-5" />
+  src\App.tsx:704: </div>
+  src\App.tsx:705: <div>
+  src\App.tsx:706: <h3 className="text-base font-bold text-white">{t('language') || 
+'Lingua'}</h3>
+  src\App.tsx:1388: type="button"
+  src\App.tsx:1389: onMouseEnter={() => { if (audioActive && accountName) 
+sounds.playHover(); }}
+  src\App.tsx:1390: onClick={() => {
+  src\App.tsx:1391: if (!accountName) return;
+  src\App.tsx:1392: if (audioActive) sounds.playClick();
+> src\App.tsx:1393: setActiveTab('MISSIONS');
+  src\App.tsx:1394: }}
+  src\App.tsx:1395: style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
+  src\App.tsx:1396: className={`absolute -top-30 sm:-top-38 group flex flex-col items-center 
+transition-all z-20 pointer-events-auto ${accountName ? 'hover:scale-110' : 'opacity-40'}`}
+  src\App.tsx:1397: >
+  src\App.tsx:1398: <div className="w-14 h-14 sm:w-18 sm:h-18 rounded-2xl bg-[#16161a] 
+border border-[#2a2a32] flex items-center justify-center shadow-2xl 
+group-hover:border-[#00bfff]">
+  src\App.tsx:1399: <Target strokeWidth={2.8} className="h-7 w-7 sm:h-9 sm:w-9 
+text-[#00bfff]" style={{ filter: 'drop-shadow(0 0 12px rgba(0, 191, 255, 0.95)) 
+drop-shadow(0 0 22px rgba(0, 191, 255, 0.65))' }} />
+  src\App.tsx:1400: </div>
+  src\App.tsx:1401: <span className="text-[11px] font-black text-white mt-1 uppercase 
+tracking-wider bg-black/80 px-2 py-0.5 rounded-md border border-white/10 shadow">
+> src\App.tsx:1402: {accountName ? (t('missions') || 'Missioni') : (t('locked') || 
+'Bloccato')}
+  src\App.tsx:1403: </span>
+  src\App.tsx:1404: </button>
+  src\App.tsx:1405:
+  src\App.tsx:1406: <button
+  src\App.tsx:1407: type="button"
+  src\App.tsx:1408: onMouseEnter={() => { if (audioActive && accountName) 
+sounds.playHover(); }}
+  src\App.tsx:1409: onClick={() => {
+  src\App.tsx:1410: if (!accountName) return;
+  src\App.tsx:1509:
+  src\App.tsx:1510: // Sezioni in cui deve comparire SOLAMENTE il tasto Home (SET, 
+Community, Assistenza e Impostazioni)
+  src\App.tsx:1511: const isUtilitySection = (['SET', 'COMMUNITY', 'ASSISTENZA', 'SETTING'] 
+as PilotTab[]).includes(activeTab);
+  src\App.tsx:1512: 
+  src\App.tsx:1513: // Sezioni in cui compaiono tutti i menu PRO completi
+> src\App.tsx:1514: const isProSection = ['MISSIONS', 'SCOUTING', 'ARENA', 'CALENDAR', 
+'SELLING', 'CRAFT', 'MY_CLUB', 'LIVE'].includes(activeTab);
+  src\App.tsx:1515:
+  src\App.tsx:1516: // In Home nessuno dei due · selezionato. Nelle altre pagine si accende 
+quello giusto.
+  src\App.tsx:1517: const isSetSelected = activeTab === 'SET';
+  src\App.tsx:1518: const isProSelected = isProSection; // Acceso solo nelle sezioni PRO 
+(spento in HOME)
+  src\App.tsx:1519:
+  src\App.tsx:1520: return (
+  src\App.tsx:1521: <aside className="w-68 bg-[#0a0a0c] border-r border-[#222228] flex 
+flex-col justify-between shrink-0 h-screen sticky top-0 p-4 select-none z-30 overflow-y-auto 
+custom-scrollbar">
+  src\App.tsx:1522: <div className="space-y-1.5">
+  src\App.tsx:1582: type="button" 
+  src\App.tsx:1583: onMouseEnter={() => { if (audioActive && accountName && !isProSelected) 
+sounds.playHover(); }}
+  src\App.tsx:1584: onClick={() => {
+  src\App.tsx:1585: if (!accountName || isProSelected) return;
+  src\App.tsx:1586: if (audioActive) sounds.playClick();
+> src\App.tsx:1587: setActiveTab('MISSIONS');
+  src\App.tsx:1588: }}
+  src\App.tsx:1589: style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
+  src\App.tsx:1590: className={`w-1/2 py-1.5 rounded-lg text-center font-extrabold shadow 
+flex items-center justify-center space-x-1.5 transition-all ${
+  src\App.tsx:1591: !accountName ? 'opacity-40' : ''
+  src\App.tsx:1592: } ${isProSelected ? 'bg-[#1c1c24] text-white opacity-100' : 
+'hover:text-white opacity-70 bg-transparent shadow-none'}`}
+  src\App.tsx:1593: >
+  src\App.tsx:1594: <span className="text-[8px] bg-white text-black px-1.5 py-0.5 rounded 
+font-black leading-tight">PRO</span>
+  src\App.tsx:1595: <span>PRO</span>
+  src\App.tsx:1652: type="button"
+  src\App.tsx:1653: onMouseEnter={() => { if (audioActive && accountName) 
+sounds.playHover(); }}
+  src\App.tsx:1654: onClick={() => {
+  src\App.tsx:1655: if (!accountName) return;
+  src\App.tsx:1656: if (audioActive) sounds.playClick();
+> src\App.tsx:1657: handleRestrictedTab('MISSIONS');
+  src\App.tsx:1658: }}
+  src\App.tsx:1659: style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
+  src\App.tsx:1660: className={`w-full px-4 py-3 rounded-xl flex items-center space-x-3.5 
+transition-all group ${
+  src\App.tsx:1661: !accountName ? 'opacity-40' : ''
+> src\App.tsx:1662: } ${getItemStyle('MISSIONS')}`}
+  src\App.tsx:1663: >
+  src\App.tsx:1664: <Target strokeWidth={2.8} className="h-5 w-5 shrink-0 text-[#00bfff] 
+transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px rgba(0, 191, 
+255, 0.95)) drop-shadow(0 0 22px rgba(0, 191, 255, 0.65))' }} />
+> src\App.tsx:1665: <span>{t('missions') || 'Missions'}</span>
+  src\App.tsx:1666: {!accountName && <Lock className="h-4 w-4 ml-auto text-zinc-500" />}
+  src\App.tsx:1667: </button>
+  src\App.tsx:1668:
+  src\App.tsx:1669: <button
+  src\App.tsx:1670: type="button"
+  src\App.tsx:1671: onMouseEnter={() => { if (audioActive && accountName) 
+sounds.playHover(); }}
+  src\App.tsx:1672: onClick={() => {
+  src\App.tsx:1673: if (!accountName) return;
+  src\App.tsx:2185: )}
+  src\App.tsx:2186: </div>
+  src\App.tsx:2187: );
+  src\App.tsx:2188:};
+  src\App.tsx:2189:
+> src\App.tsx:2190:interface DailyMissionsModuleProps {
+  src\App.tsx:2191: cards: SorareCard[];
+> src\App.tsx:2192: missions: DailyMission[];
+> src\App.tsx:2193: setMissions: React.Dispatch<React.SetStateAction<DailyMission[]>>;
+  src\App.tsx:2194: token: string;
+  src\App.tsx:2195: audioActive: boolean;
+  src\App.tsx:2196: notifications: AppNotification[];
+  src\App.tsx:2197: onClearNotifications: () => void;
+  src\App.tsx:2198: currentLang?: 'IT' | 'EN' | 'FR' | 'ES';
+  src\App.tsx:2199:}
+  src\App.tsx:2200:
+> src\App.tsx:2201:const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({ 
+  src\App.tsx:2202: cards, 
+> src\App.tsx:2203: missions, 
+> src\App.tsx:2204: setMissions, 
+  src\App.tsx:2205: token, 
+  src\App.tsx:2206: audioActive, 
+  src\App.tsx:2207: notifications, 
+  src\App.tsx:2208: onClearNotifications,
+  src\App.tsx:2209: currentLang = 'IT'
+  src\App.tsx:2210:}) => {
+  src\App.tsx:2211: void audioActive; void notifications; void onClearNotifications;
+  src\App.tsx:2212: const t = (key: string) => translations[currentLang]?.[key] || 
+translations['IT']?.[key] || key;
+  src\App.tsx:2213:
+  src\App.tsx:2214: const [activeSubTab, setActiveSubTab] = useState<'DAILY' | 
+'COLLECTION'>('DAILY');
+> src\App.tsx:2215: const [replacingSlot, setReplacingSlot] = useState<{ missionId: string; 
+slotIndex: number } | null>(null);
+  src\App.tsx:2216: const [searchQuery, setSearchQuery] = useState('');
+  src\App.tsx:2217: const [isSubmitting, setIsSubmitting] = useState(false);
+  src\App.tsx:2218: const [submitStatus, setSubmitStatus] = useState<string | null>(null);
+  src\App.tsx:2219:
+  src\App.tsx:2220: const proCards = cards.filter((c) => {
+  src\App.tsx:2221: const r = (c.rarity || '').toUpperCase();
+  src\App.tsx:2222: return r !== 'SET' && r !== 'COMMON';
+  src\App.tsx:2223: });
+  src\App.tsx:2248:    if (card.isInOffer) return false;
+  src\App.tsx:2249:    if (alreadyUsedIds.has(card.id)) return false;
+  src\App.tsx:2250:    return true;
+  src\App.tsx:2251:  };
+  src\App.tsx:2252:
+> src\App.tsx:2253: const calculateAdvancedMissionScore = (card: SorareCard, type: 
+MissionType): number => {
+  src\App.tsx:2254: let score = 0;
+  src\App.tsx:2255: if (card.isHome) score += 30;
+  src\App.tsx:2256:
+  src\App.tsx:2257: if (type === 'GOALS') {
+  src\App.tsx:2258: if (card.position === 'Forward') score += 100;
+  src\App.tsx:2259: else if (card.position === 'Midfielder') score += 40;
+  src\App.tsx:2260: else if (card.position === 'Defender') score += 0;
+  src\App.tsx:2261: else if (card.position === 'Goalkeeper') score -= 200;
+  src\App.tsx:2277:
+  src\App.tsx:2278: return score;
+  src\App.tsx:2279: };
+  src\App.tsx:2280:
+  src\App.tsx:2281: const executeAutoFill = (): DailyMission[] => {
+> src\App.tsx:2282: if (proCards.length === 0 || missions.length === 0) return missions;
+  src\App.tsx:2283: const usedCardIds = new Set<string>();
+  src\App.tsx:2284:
+> src\App.tsx:2285: return missions.map((mission) => {
+  src\App.tsx:2286: const state = (mission as any).aasmState;
+  src\App.tsx:2287: if (mission.completed || state === 'started') {
+  src\App.tsx:2288: return mission;
+  src\App.tsx:2289: }
+  src\App.tsx:2290:
+  src\App.tsx:2291: const eligible = proCards.filter((c) => isCardFreeAndAvailable(c, 
+usedCardIds));
+  src\App.tsx:2292: 
+  src\App.tsx:2293: eligible.sort((a, b) => {
+> src\App.tsx:2294: const scoreA = calculateAdvancedMissionScore(a, mission.type);
+> src\App.tsx:2295: const scoreB = calculateAdvancedMissionScore(b, mission.type);
+  src\App.tsx:2296: if (scoreB !== scoreA) return scoreB - scoreA;
+  src\App.tsx:2297: return b.l5Average - a.l5Average;
+  src\App.tsx:2298: });
+  src\App.tsx:2299:
+  src\App.tsx:2300: const selected: (SorareCard | null)[] = [null, null, null];
+  src\App.tsx:2301: for (let i = 0; i < 3; i++) {
+  src\App.tsx:2302: if (eligible[i]) {
+  src\App.tsx:2303: selected[i] = eligible[i];
+  src\App.tsx:2312: completed: filledCount === 3,
+  src\App.tsx:2313: };
+  src\App.tsx:2314: });
+  src\App.tsx:2315: };
+  src\App.tsx:2316:
+> src\App.tsx:2317: const handleRefreshMissions = async () => {
+> src\App.tsx:2318: setSubmitStatus(t('syncingMissions'));
+  src\App.tsx:2319:
+  src\App.tsx:2320: try {
+  src\App.tsx:2321:      await new Promise((resolve) => {
+  src\App.tsx:2322:        const requestId = 
+`scrape-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  src\App.tsx:2323:        const timer = setTimeout(() => {
+  src\App.tsx:2324:          window.removeEventListener('message', onMsg);
+  src\App.tsx:2325:          resolve(null);
+  src\App.tsx:2326:        }, 4500);
+  src\App.tsx:2327:        function onMsg(ev: MessageEvent) {
+  src\App.tsx:2328:          if (ev.source !== window || !ev.data) return;
+> src\App.tsx:2329:          if (ev.data.source === 'sorarepilot-ext' && ev.data.type === 
+'SORAREPILOT_EXT_ACK' && ev.data.requestId === requestId) {
+  src\App.tsx:2330:            clearTimeout(timer);
+  src\App.tsx:2331:            window.removeEventListener('message', onMsg);
+  src\App.tsx:2332:            resolve(ev.data.response || null);
+  src\App.tsx:2333:          }
+  src\App.tsx:2334:        }
+  src\App.tsx:2335:        window.addEventListener('message', onMsg);
+  src\App.tsx:2336:        window.postMessage({
+  src\App.tsx:2337:          source: 'sorarepilot-app',
+> src\App.tsx:2338:          type: 'SORAREPILOT_EXT_COMMAND',
+  src\App.tsx:2339:          requestId,
+> src\App.tsx:2340:          payload: { type: 'SCRAPE_MISSIONS_NOW' }
+  src\App.tsx:2341:        }, '*');
+  src\App.tsx:2342:      });
+  src\App.tsx:2343:
+> src\App.tsx:2344: const response: Response = await 
+fetch(`${API_BASE_URL}/api/fetch-missions`, {
+  src\App.tsx:2345: method: 'POST',
+  src\App.tsx:2346: headers: { 'Content-Type': 'application/json' },
+  src\App.tsx:2347: body: JSON.stringify({ token: token, forceRefresh: true }),
+  src\App.tsx:2348: });
+  src\App.tsx:2349:
+  src\App.tsx:2350: const text = await response.text();
+  src\App.tsx:2351: if (!text) throw new Error('Empty response');
+  src\App.tsx:2352:
+  src\App.tsx:2353: let data = JSON.parse(text);
+  src\App.tsx:2354: if (!response.ok) throw new Error(data.error || 'Error');
+  src\App.tsx:2355:
+> src\App.tsx:2356: const rawFetched = Array.isArray(data?.missions) ? data.missions : 
+(Array.isArray(data) ? data : []);
+  src\App.tsx:2357:      const fetchedList = rawFetched.filter((m: any) => {
+  src\App.tsx:2358:        if (!m || typeof m !== 'object') return false;
+  src\App.tsx:2359:        const titleStr = String(m.title || m.titolo || '').trim();
+  src\App.tsx:2360:        if (!titleStr) return false;
+  src\App.tsx:2361:        if (m.completed === true || m.aasmState === 'started' || m.status 
+=== 'completed' || m.status === 'expired') return false;
+  src\App.tsx:2362:        return true;
+  src\App.tsx:2363:      });
+  src\App.tsx:2364:      if (fetchedList.length === 0) {
+> src\App.tsx:2365:        setMissions([]);
+> src\App.tsx:2366:        setSubmitStatus('Non ci sono missioni disponibili fino 
+all\x27arrivo delle nuove missioni del giorno successivo.');
+  src\App.tsx:2367:        return;
+  src\App.tsx:2368:      }
+  src\App.tsx:2369: if (Array.isArray(fetchedList)) {
+> src\App.tsx:2370: const formattedMissions = fetchedList.map((m: any) => ({
+  src\App.tsx:2371: id: m.id || (m.titolo || m.title || 
+'missione').toLowerCase().replace(/\s+/g, '-'),
+  src\App.tsx:2372: title: m.title || m.titolo || 'Mission',
+  src\App.tsx:2373: type: m.type || 'DECISIVE',
+  src\App.tsx:2374: description: m.description || m.descrizione || '',
+  src\App.tsx:2375: reward: m.reward || 'Reward',
+  src\App.tsx:2376: requiredCount: 3,
+  src\App.tsx:2377: selectedCards: m.selectedCards || [null, null, null],
+  src\App.tsx:2378: completed: m.completed || false,
+  src\App.tsx:2380: gameWeek: m.gameWeek ?? null,
+  src\App.tsx:2381: aasmState: m.aasmState || null,
+  src\App.tsx:2382: endDate: m.endDate || null
+  src\App.tsx:2383: }));
+  src\App.tsx:2384:
+> src\App.tsx:2385: setMissions(formattedMissions);
+> src\App.tsx:2386: setSubmitStatus(`${formattedMissions.length} 
+${t('missionsUpdatedSuccess')}`);
+  src\App.tsx:2387: }
+  src\App.tsx:2388: } catch (error: any) {
+  src\App.tsx:2389: setSubmitStatus(`? ${error.message}`);
+  src\App.tsx:2390: }
+  src\App.tsx:2391: };
+  src\App.tsx:2392:
+  src\App.tsx:2393: const handleSelectAndSubmit = async () => {
+  src\App.tsx:2394: if (proCards.length === 0) return;
+> src\App.tsx:2395: if (missions.length === 0) return;
+  src\App.tsx:2396: const elig = proCards.filter((c) => c.isAvailable && c.hasUpcomingGame 
+=== true && isGameToday(c) && !(c as any).hasX);
+  src\App.tsx:2397: if (elig.length < 3) { setSubmitStatus(t('noCardsAvailableForMission')); 
+return; }
+  src\App.tsx:2398: setIsSubmitting(true); setSubmitStatus(null);
+> src\App.tsx:2399: const nextM = executeAutoFill(); setMissions(nextM);
+> src\App.tsx:2400: const payload = nextM.filter((m: any) => m.aasmState !== 'started' && 
+Array.isArray(m.selectedCards) && m.selectedCards.some(Boolean)).map((m: any) => { const 
+rawCards = m.selectedCards ? m.selectedCards : []; const ch = rawCards.filter(Boolean) as 
+SorareCard[]; return { missionId: m.id, title: m.title, type: m.type, fixtureSlug: 
+m.fixtureSlug || null, gameWeek: m.gameWeek ?? null, aasmState: m.aasmState || null, 
+cardIds: ch.map((c) => c.id), cards: ch.map((c) => ({ id: c.id, name: c.name, slug: c.slug 
+|| null, team: c.team || null, position: c.position || null, rarity: c.rarity || null })) }; 
+});
+  src\App.tsx:2401: if (payload.length === 0) { setSubmitStatus(t('noEligibleCardsToSend')); 
+setIsSubmitting(false); return; }
+  src\App.tsx:2402: try {
+  src\App.tsx:2403: const h: Record<string, string> = { 'Content-Type': 'application/json' };
+  src\App.tsx:2404: if (token) h.Authorization = 'Bearer ' + token;
+> src\App.tsx:2405: const r = await fetch(API_BASE_URL + '/api/submit-missions', { method: 
+'POST', headers: h, body: JSON.stringify({ token: token, submissions: payload }) });
+  src\App.tsx:2406: const out = await r.json();
+  src\App.tsx:2407: if (!r.ok) throw new Error(out.error ? out.error : 'Error');
+> src\App.tsx:2408: startMissionsFlow(payload.map((m, idx) => ({ id: String(idx), label: 
+m.title ? m.title : ('Missione #' + (idx + 1)), mission: m })));
+> src\App.tsx:2409: playInsertCoinReady(audioActive); 
+setSubmitStatus(formatInsertCoinReady('Missioni inviate sull app'));
+  src\App.tsx:2410: } catch (err: any) { setSubmitStatus('Error: ' + err.message); } finally 
+{ setIsSubmitting(false); }
+  src\App.tsx:2411: };
+> src\App.tsx:2412: const handleClearAllMissions = () => {
+  src\App.tsx:2413: void audioActive;
+> src\App.tsx:2414: setMissions((prev) =>
+  src\App.tsx:2415: prev.map((mission) => ({
+  src\App.tsx:2416: ...mission,
+  src\App.tsx:2417: selectedCards: [null, null, null],
+  src\App.tsx:2418: completed: false,
+  src\App.tsx:2419: }))
+  src\App.tsx:2420: );
+> src\App.tsx:2421: setSubmitStatus(t('missionsCleared'));
+  src\App.tsx:2422: };
+  src\App.tsx:2423:
+  src\App.tsx:2424: const handleSelectReplacementCard = (card: SorareCard) => {
+  src\App.tsx:2425: if (!replacingSlot) return;
+  src\App.tsx:2426:
+> src\App.tsx:2427: setMissions((prev) =>
+  src\App.tsx:2428: prev.map((mission) => {
+> src\App.tsx:2429: if (mission.id !== replacingSlot.missionId) return mission;
+  src\App.tsx:2430: const safeCards = mission.selectedCards || [null, null, null];
+  src\App.tsx:2431: const newSelected = [...safeCards];
+  src\App.tsx:2432: newSelected[replacingSlot.slotIndex] = card;
+  src\App.tsx:2433: const filledCount = newSelected.filter(Boolean).length;
+  src\App.tsx:2434:
+  src\App.tsx:2435: return {
+  src\App.tsx:2436: ...mission,
+  src\App.tsx:2437: selectedCards: newSelected,
+  src\App.tsx:2455: };
+  src\App.tsx:2456:
+  src\App.tsx:2457: const getAvailableReplacementCards = (): SorareCard[] => {
+  src\App.tsx:2458: if (!replacingSlot) return [];
+  src\App.tsx:2459: const usedCardIds = new Set<string>();
+> src\App.tsx:2460: missions.forEach((m) => {
+  src\App.tsx:2461: const safeCards = m.selectedCards || [];
+  src\App.tsx:2462: safeCards.forEach((c, idx) => {
+> src\App.tsx:2463: if (c && !(m.id === replacingSlot.missionId && idx === 
+replacingSlot.slotIndex)) {
+  src\App.tsx:2464: usedCardIds.add(c.id);
+  src\App.tsx:2465: }
+  src\App.tsx:2466: });
+  src\App.tsx:2467: });
+  src\App.tsx:2468:
+  src\App.tsx:2469: return proCards
+  src\App.tsx:2470: .filter((c) => isCardFreeAndAvailable(c, usedCardIds))
+  src\App.tsx:2471: .filter((c) => c.name.toLowerCase().includes(searchQuery.toLowerCase()) 
+|| c.team.toLowerCase().includes(searchQuery.toLowerCase()))
+  src\App.tsx:2480: <div className="flex items-center space-x-4">
+  src\App.tsx:2481: <div className="w-14 h-14 rounded-2xl bg-[#16161a] border 
+border-[#2a2a32] flex items-center justify-center shadow-xl shrink-0">
+  src\App.tsx:2482: <Target strokeWidth={2.8} className="h-7 w-7 text-[#00bfff]" style={{ 
+filter: 'drop-shadow(0 0 12px rgba(0, 191, 255, 0.95)) drop-shadow(0 0 22px rgba(0, 191, 
+255, 0.65))' }} />
+  src\App.tsx:2483: </div>
+  src\App.tsx:2484: <div>
+> src\App.tsx:2485: <h2 className="text-2xl font-bold text-white">{t('missionsManager')}</h2>
+> src\App.tsx:2486: <p className="text-xs text-zinc-400 
+mt-1">{t('missionsManagerSubtitle')}</p>
+  src\App.tsx:2487: </div>
+  src\App.tsx:2488: </div>
+  src\App.tsx:2489:
+  src\App.tsx:2490: <div className="flex items-center space-x-3 flex-wrap gap-2">
+  src\App.tsx:2491: <button
+  src\App.tsx:2492: type="button"
+  src\App.tsx:2493: onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
+> src\App.tsx:2494: onClick={() => { if (audioActive) sounds.playClick(); 
+handleRefreshMissions(); }}
+  src\App.tsx:2495: className="bg-indigo-600 hover:bg-indigo-500 text-white font-black px-4 
+py-3 rounded-xl flex items-center space-x-2 transition-all text-xs uppercase tracking-wider 
+shadow cursor-pointer"
+  src\App.tsx:2496: >
+  src\App.tsx:2497: <RefreshCw className="h-4 w-4" />
+> src\App.tsx:2498: <span>{t('refreshMissions')}</span>
+  src\App.tsx:2499: </button>
+  src\App.tsx:2500:
+  src\App.tsx:2501: <button
+  src\App.tsx:2502: type="button"
+  src\App.tsx:2503: onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
+  src\App.tsx:2504: onClick={() => { if (audioActive) sounds.playClick(); 
+handleSelectAndSubmit(); }}
+> src\App.tsx:2505: disabled={proCards.length === 0 || missions.length === 0 || isSubmitting}
+  src\App.tsx:2506: className="bg-emerald-500 hover:bg-emerald-400 text-black font-black 
+px-6 py-3 rounded-xl flex items-center space-x-2 transition-all text-xs uppercase 
+tracking-wider disabled:opacity-55 shadow cursor-pointer"
+  src\App.tsx:2507: >
+  src\App.tsx:2508: {isSubmitting ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Zap 
+className="h-4 w-4 fill-current text-black" />}
+  src\App.tsx:2509: <span>{isSubmitting ? t('processing') : t('selectAndSubmit')}</span>
+  src\App.tsx:2510: </button>
+  src\App.tsx:2511:
+  src\App.tsx:2512: <button
+  src\App.tsx:2513: type="button"
+  src\App.tsx:2514: onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
+> src\App.tsx:2515: onClick={() => { if (audioActive) sounds.playClick(); 
+handleClearAllMissions(); }}
+> src\App.tsx:2516: disabled={missions.length === 0}
+  src\App.tsx:2517: className="bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 
+text-red-400 font-bold px-4 py-3 rounded-xl flex items-center space-x-2 transition-all 
+text-xs uppercase tracking-wider shadow cursor-pointer"
+  src\App.tsx:2518: >
+  src\App.tsx:2519: <X className="h-4 w-4" />
+  src\App.tsx:2520: <span>{t('clearAll')}</span>
+  src\App.tsx:2521: </button>
+  src\App.tsx:2522: </div>
+  src\App.tsx:2523: </div>
+  src\App.tsx:2524:
+  src\App.tsx:2529: onClick={() => { if (audioActive) sounds.playClick(); 
+setActiveSubTab('DAILY'); }}
+  src\App.tsx:2530: className={`px-6 py-2.5 rounded-lg text-xs font-black uppercase 
+tracking-wider transition-all cursor-pointer ${
+  src\App.tsx:2531: activeSubTab === 'DAILY' ? 'bg-[#1c1c24] text-white shadow' : 
+'text-zinc-400 hover:text-white'
+  src\App.tsx:2532: }`}
+  src\App.tsx:2533: >
+> src\App.tsx:2534: {t('dailyMissionsTab')}
+  src\App.tsx:2535: </button>
+  src\App.tsx:2536: <button
+  src\App.tsx:2537: type="button"
+  src\App.tsx:2538: onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
+  src\App.tsx:2539: onClick={() => { if (audioActive) sounds.playClick(); 
+setActiveSubTab('COLLECTION'); }}
+  src\App.tsx:2540: className={`px-6 py-2.5 rounded-lg text-xs font-black uppercase 
+tracking-wider transition-all cursor-pointer ${
+  src\App.tsx:2541: activeSubTab === 'COLLECTION' ? 'bg-[#1c1c24] text-white shadow' : 
+'text-zinc-400 hover:text-white'
+  src\App.tsx:2542: }`}
+  src\App.tsx:2543: >
+> src\App.tsx:2544: {t('collectionMissionsTab')}
+  src\App.tsx:2545: </button>
+  src\App.tsx:2546: </div>
+  src\App.tsx:2547:
+  src\App.tsx:2548: {activeSubTab === 'COLLECTION' ? (
+  src\App.tsx:2549: <div className="bg-[#16161a] border border-[#2a2a32] p-16 rounded-2xl 
+flex flex-col items-center justify-center text-center shadow-md space-y-3">
+  src\App.tsx:2550: <div className="w-16 h-16 rounded-2xl bg-indigo-500/20 text-indigo-400 
+border border-indigo-500/30 flex items-center justify-center text-2xl font-black 
+shadow-[0_0_3px_rgba(99,102,241,0.4)]">
+  src\App.tsx:2551: ?
+  src\App.tsx:2552: </div>
+> src\App.tsx:2553: <h3 className="text-xl font-black text-white uppercase 
+tracking-wider">{t('collectionMissionsTab')}</h3>
+  src\App.tsx:2554: <p className="text-sm font-bold text-indigo-400 uppercase 
+tracking-widest bg-indigo-500/10 px-4 py-1.5 rounded-full border border-indigo-500/20">
+  src\App.tsx:2555: {t('comingSoon')}
+  src\App.tsx:2556: </p>
+  src\App.tsx:2557: </div>
+  src\App.tsx:2558: ) : (
+  src\App.tsx:2559: <>
+  src\App.tsx:2560: {submitStatus && (
+  src\App.tsx:2561: <div className="p-4 rounded-xl border text-xs font-bold 
+bg-emerald-500/10 border-emerald-500/30 text-emerald-400">
+  src\App.tsx:2569: <span>{t('noLimitedCardsWarning')}</span>
+  src\App.tsx:2570: </div>
+  src\App.tsx:2571: )}
+  src\App.tsx:2572:
+  src\App.tsx:2573: <div className="space-y-4">
+> src\App.tsx:2574: {missions.length === 0 ? (
+  src\App.tsx:2575: <div className="bg-[#16161a] border border-[#2a2a32] p-8 rounded-2xl 
+text-center text-zinc-400 text-sm font-bold uppercase">
+> src\App.tsx:2576: {t('noMissionsSynced')}
+  src\App.tsx:2577: </div>
+  src\App.tsx:2578: ) : (
+> src\App.tsx:2579: missions.map((mission) => {
+  src\App.tsx:2580: const safeSelectedCards = mission.selectedCards || [null, null, null];
+  src\App.tsx:2581: const filledCount = safeSelectedCards.filter(Boolean).length;
+  src\App.tsx:2582:
+  src\App.tsx:2583: return (
+  src\App.tsx:2584: <div key={mission.id} className={`bg-[#16161a] border rounded-2xl p-6 
+transition-all space-y-4 shadow-md ${mission.completed ? 'border-emerald-500/40' : 
+'border-[#2a2a32]'}`}>
+  src\App.tsx:2585: <div className="flex flex-col sm:flex-row justify-between items-start 
+sm:items-center gap-2">
+  src\App.tsx:2586: <div>
+  src\App.tsx:2587: <div className="flex items-center space-x-2">
+  src\App.tsx:2633: {card.rarity}
+  src\App.tsx:2634: </span>
+  src\App.tsx:2635: <button
+  src\App.tsx:2636: type="button"
+  src\App.tsx:2637: onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
+> src\App.tsx:2638: onClick={() => { if (audioActive) sounds.playClick(); setReplacingSlot({ 
+missionId: mission.id, slotIndex: index }); }}
+  src\App.tsx:2639: className="text-xs font-bold text-zinc-200 hover:text-white bg-[#282834] 
+hover:bg-[#323242] px-2.5 py-1 rounded-lg border border-[#3a3a4c] flex items-center 
+space-x-1 transition-all cursor-pointer"
+  src\App.tsx:2640: >
+  src\App.tsx:2641: <Edit3 className="h-3 w-3" />
+  src\App.tsx:2642: <span>{t('change')}</span>
+  src\App.tsx:2643: </button>
+  src\App.tsx:2644: </div>
+  src\App.tsx:2645:
+  src\App.tsx:2646: <h4 className="font-black text-white text-sm truncate 
+leading-snug">{card.name}</h4>
+  src\App.tsx:2667: </div>
+  src\App.tsx:2668: ) : (
+  src\App.tsx:2669: <button
+  src\App.tsx:2670: type="button"
+  src\App.tsx:2671: onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
+> src\App.tsx:2672: onClick={() => { if (audioActive) sounds.playClick(); setReplacingSlot({ 
+missionId: mission.id, slotIndex: index }); }}
+  src\App.tsx:2673: className="flex flex-col items-center justify-center text-zinc-400 
+hover:text-white text-xs font-bold uppercase space-y-1.5 w-full h-full py-4 cursor-pointer"
+  src\App.tsx:2674: >
+  src\App.tsx:2675: <Lock className="h-6 w-6 opacity-40" />
+  src\App.tsx:2676: <span>{t('replaceSlot').replace('{slot}', String(index + 1))}</span>
+  src\App.tsx:2677: </button>
+  src\App.tsx:2678: )}
+  src\App.tsx:2679: </div>
+  src\App.tsx:2680: );
+  src\App.tsx:4567: const [cards, setCards] = useState<SorareCard[]>(() => {
+  src\App.tsx:4568: const saved = localStorage.getItem('sorare_cards');
+  src\App.tsx:4569:  return saved ? JSON.parse(saved).filter(isFootballOnlyCard) : [];
+  src\App.tsx:4570: });
+  src\App.tsx:4571:
+> src\App.tsx:4572: const [missions, setMissions] = useState<DailyMission[]>([]);
+  src\App.tsx:4573:
+  src\App.tsx:4574: useEffect(() => {
+  src\App.tsx:4575: localStorage.setItem('sorare_audio', String(audioActive));
+  src\App.tsx:4576: }, [audioActive]);
+  src\App.tsx:4577:
+  src\App.tsx:4578: useEffect(() => {
+  src\App.tsx:4579: localStorage.setItem('sorare_music', String(musicActive));
+  src\App.tsx:4580: }, [musicActive]);
+  src\App.tsx:6630: );
+  src\App.tsx:6631: })()}
+  src\App.tsx:6632: </div>
+  src\App.tsx:6633: );
+  src\App.tsx:6634: })()}
+> src\App.tsx:6635: {activeTab === 'MISSIONS' && (
+> src\App.tsx:6636: <DailyMissionsModule 
+  src\App.tsx:6637: cards={cards} 
+> src\App.tsx:6638: missions={missions} 
+> src\App.tsx:6639: setMissions={setMissions} 
+  src\App.tsx:6640: token={token} 
+  src\App.tsx:6641: audioActive={audioActive} 
+  src\App.tsx:6642: notifications={notifications}
+  src\App.tsx:6643: onClearNotifications={handleClearNotifications}
+  src\App.tsx:6644: currentLang={currentLang}
+  src\App.tsx:6645: />
+  src\App.tsx:6646: )}
+  src\App.tsx:6647: {activeTab === 'SCOUTING' && (
+> src\extension-client.d.ts:1:export interface 
+QueueItem{id?:string;label?:string;[k:string]:unknown;}export interface QueueState{mode:strin
+g;flow:string|null;currentItem:QueueItem|null;remainingCount:number;completedCount:number;tot
+alCount:number;items:QueueItem[];lastMessage:string;}export type 
+ExtEvent={type:"ready";version?:string}|{type:"state";state:QueueState};export function 
+isExtensionReady():boolean;export function requestQueueState():void;export function 
+subscribeExtension(fn:(ev:ExtEvent)=>void):()=>void;export function 
+startMissionsFlow(items:QueueItem[]):void;export function 
+startLineupsFlow(items:QueueItem[]):void;export function 
+startSalesFlow(items:QueueItem[]):void;export function pauseQueue():void;export function 
+resumeQueue():void;export function stopQueue():void;
+  src\extension-client.js:9:window.addEventListener("message", function(e) {
+  src\extension-client.js:10:  if (e.source !== window) return;
+  src\extension-client.js:11:  var d = e.data;
+  src\extension-client.js:12:  if (!d) return;
+  src\extension-client.js:13:  if (d.source !== "sorarepilot-ext") return;
+> src\extension-client.js:14:  if (d.type === "SORAREPILOT_EXT_READY") {
+  src\extension-client.js:15:    extReady = true;
+  src\extension-client.js:16:    notify({ type: "ready", version: d.version });
+  src\extension-client.js:17:    requestQueueState();
+  src\extension-client.js:18:  }
+  src\extension-client.js:19:  if (d.type === "QUEUE_STATE_UPDATED") {
+  src\extension-client.js:20:    extReady = true;
+  src\extension-client.js:21:    notify({ type: "state", state: d.state });
+  src\extension-client.js:22:  }
+> src\extension-client.js:23:  if (d.type === "SORAREPILOT_EXT_ACK" && d.requestId === 
+pendingStateReq) {
+  src\extension-client.js:24:    pendingStateReq = null;
+  src\extension-client.js:25:    if (d.response && d.response.state) {
+  src\extension-client.js:26:      extReady = true;
+  src\extension-client.js:27:      notify({ type: "ready" });
+  src\extension-client.js:28:      notify({ type: "state", state: d.response.state });
+  src\extension-client.js:29:    }
+  src\extension-client.js:30:  }
+  src\extension-client.js:31:});
+  src\extension-client.js:32:function sendCmd(payload) {
+  src\extension-client.js:33:  var reqId = "req-" + Date.now() + "-" + 
+Math.random().toString(36).slice(2, 7);
+> src\extension-client.js:34:  window.postMessage({ source: "sorarepilot-app", type: 
+"SORAREPILOT_EXT_COMMAND", requestId: reqId, payload: payload }, "*");
+  src\extension-client.js:35:  return reqId;
+  src\extension-client.js:36:}
+> src\extension-client.js:37:export function isExtensionReady() {
+  src\extension-client.js:38:  return extReady;
+  src\extension-client.js:39:}
+  src\extension-client.js:40:export function requestQueueState() {
+  src\extension-client.js:41:  pendingStateReq = sendCmd({ type: "GET_QUEUE_STATE" });
+  src\extension-client.js:42:}
+> src\extension-client.js:43:export function subscribeExtension(fn) {
+  src\extension-client.js:44:  listeners.push(fn);
+  src\extension-client.js:45:  return function() {
+  src\extension-client.js:46:    var idx = listeners.indexOf(fn);
+  src\extension-client.js:47:    if (idx > -1) listeners.splice(idx, 1);
+  src\extension-client.js:48:  };
+  src\extension-client.js:49:}
+> src\extension-client.js:50:export function startMissionsFlow(items) {
+> src\extension-client.js:51:  sendCmd({ type: "START_FLOW", flow: "missions", items: items 
+});
+  src\extension-client.js:52:}
+  src\extension-client.js:53:export function startLineupsFlow(items) {
+  src\extension-client.js:54:  sendCmd({ type: "START_FLOW", flow: "lineups", items: items 
+});
+  src\extension-client.js:55:}
+  src\extension-client.js:56:export function startSalesFlow(items) {
+  src\extension-client.js:57:  sendCmd({ type: "START_FLOW", flow: "sales", items: items });
+  src\extension-client.js:58:}
+  src\extension-client.js:59:export function pauseQueue() {
+  src\ExtensionBar.tsx:1:import { useEffect, useState } from "react";
+  src\ExtensionBar.tsx:2:import { RefreshCw, Pause, Play, Square, ExternalLink, Download } 
+from "lucide-react";
+> src\ExtensionBar.tsx:3:import { isExtensionReady, requestQueueState, subscribeExtension, 
+pauseQueue, resumeQueue, stopQueue } from "./extension-client";
+> src\ExtensionBar.tsx:4:import type { QueueState } from "./extension-client";
+  src\ExtensionBar.tsx:5:
+> src\ExtensionBar.tsx:6:const STORE_URL = (import.meta as { env?: Record<string, string> 
+}).env?.VITE_EXTENSION_STORE_URL || "https://microsoftedge.microsoft.com/addons";
+  src\ExtensionBar.tsx:7:
+> src\ExtensionBar.tsx:8:export type SorareFlowKind = "missions" | "lineups" | "sales" | 
+"home";
+  src\ExtensionBar.tsx:9:
+> src\ExtensionBar.tsx:10:interface ExtensionBarProps {
+  src\ExtensionBar.tsx:11:  activeFlow?: SorareFlowKind;
+  src\ExtensionBar.tsx:12:  showSorareGuide?: boolean;
+  src\ExtensionBar.tsx:13:}
+  src\ExtensionBar.tsx:14:
+  src\ExtensionBar.tsx:15:function getSorareTargetUrl(flow: SorareFlowKind): { url: string; 
+label: string } {
+  src\ExtensionBar.tsx:16:  switch (flow) {
+> src\ExtensionBar.tsx:17:    case "missions": return { url: 
+"https://sorare.com/football/play", label: "Apri Missioni Sorare" };
+  src\ExtensionBar.tsx:18:    case "lineups": return { url: 
+"https://sorare.com/football/play", label: "Apri Formazioni Sorare" };
+  src\ExtensionBar.tsx:19:    case "sales": return { url: 
+"https://sorare.com/football/my-club/cards", label: "Apri Carte / Vendite Sorare" };
+  src\ExtensionBar.tsx:20:    default: return { url: "https://sorare.com", label: "Apri 
+Sorare" };
+  src\ExtensionBar.tsx:21:  }
+  src\ExtensionBar.tsx:22:}
+  src\ExtensionBar.tsx:23:
+  src\ExtensionBar.tsx:24:const emptyState: QueueState = { mode: "idle", flow: null, 
+currentItem: null, remainingCount: 0, completedCount: 0, totalCount: 0, items: [], 
+lastMessage: "" };
+  src\ExtensionBar.tsx:25:
+> src\ExtensionBar.tsx:26:export function ExtensionBar({ activeFlow = "home", 
+showSorareGuide = true }: ExtensionBarProps) {
+> src\ExtensionBar.tsx:27:  const [ready, setReady] = useState<boolean>(() => 
+isExtensionReady());
+  src\ExtensionBar.tsx:28:  const [qState, setQState] = useState<QueueState>(emptyState);
+  src\ExtensionBar.tsx:29:  const [selectedFlow, setSelectedFlow] = 
+useState<SorareFlowKind>(activeFlow);
+  src\ExtensionBar.tsx:30:  useEffect(() => { setSelectedFlow(activeFlow); }, [activeFlow]);
+  src\ExtensionBar.tsx:31:  useEffect(() => {
+> src\ExtensionBar.tsx:32:    setReady(isExtensionReady()); requestQueueState();
+> src\ExtensionBar.tsx:33:    const unsub = subscribeExtension((ev) => { if (ev.type === 
+"ready") { setReady(true); requestQueueState(); } else if (ev.type === "state") { 
+setReady(true); setQState(ev.state); } });
+  src\ExtensionBar.tsx:34:    const onFlowStarted = (e: Event) => { const fl = (e as 
+CustomEvent<{ flow?: SorareFlowKind }>).detail?.flow; if (fl) setSelectedFlow(fl); };
+  src\ExtensionBar.tsx:35:    window.addEventListener("sorarepilot:flow-started", 
+onFlowStarted);
+  src\ExtensionBar.tsx:36:    return () => { unsub(); 
+window.removeEventListener("sorarepilot:flow-started", onFlowStarted); };
+  src\ExtensionBar.tsx:37:  }, []);
+  src\ExtensionBar.tsx:38:  const effectiveFlow: SorareFlowKind = (qState.flow as 
+SorareFlowKind) || selectedFlow;
+  src\ExtensionBar.tsx:39:  const target = getSorareTargetUrl(effectiveFlow);
+  src\ExtensionBar.tsx:40:  const openSorarePage = () => window.open(target.url, "_blank", 
+"noopener,noreferrer");
+  src\ExtensionBar.tsx:41:  const openStorePage = () => window.open(STORE_URL, "_blank", 
+"noopener,noreferrer");
+  src\ExtensionBar.tsx:42:  return (
+  src\ExtensionBar.tsx:43:    <div className="bg-[#16161a] border border-[#2a2a32] p-6 
+rounded-2xl space-y-4 shadow-md text-white">
+  src\ExtensionBar.tsx:44:      <div className="flex flex-wrap items-center justify-between 
+gap-4">
+  src\ExtensionBar.tsx:45:        <div className="flex items-center space-x-3">
+> src\ExtensionBar.tsx:46:          <div className="w-10 h-10 rounded-xl bg-[#0e0e14] border 
+border-indigo-400/40 flex items-center justify-center overflow-hidden shrink-0 shadow"><img 
+src="/extension-logo.png" alt="SorarePilot Ext" className="w-full h-full object-cover" 
+/></div>
+  src\ExtensionBar.tsx:47:          <div>
+  src\ExtensionBar.tsx:48:            <h3 className="text-base font-bold text-white">{ready 
+? "Estensione attiva - SorarePilot Ext" : "Estensione non rilevata - SorarePilot Ext"}</h3>
+  src\ExtensionBar.tsx:49:            <p className="text-xs text-zinc-400">Stato: 
+{qState.mode} - {qState.completedCount}/{qState.totalCount}{qState.lastMessage ? " - " + 
+qState.lastMessage : ""}</p>
+  src\ExtensionBar.tsx:50:          </div>
+  src\ExtensionBar.tsx:51:        </div>
+  src\ExtensionBar.tsx:52:        <div className="flex flex-wrap items-center gap-2">
+  src\ExtensionBar.tsx:53:          {!ready && (<button type="button" 
+onClick={openStorePage} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl 
+text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white border border-blue-500/40 
+transition-colors cursor-pointer"><Download className="h-3.5 w-3.5" />Installa 
+estensione</button>)}
+> src\ExtensionBar.tsx:54:          <button type="button" onClick={() => { 
+requestQueueState(); setReady(isExtensionReady()); }} className="inline-flex items-center 
+gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[#1e1e26] hover:bg-[#272732] 
+text-zinc-200 border border-[#2f2f3a] transition-colors cursor-pointer"><RefreshCw 
+className="h-3.5 w-3.5" />Verifica stato</button>
+  src\ExtensionBar.tsx:55:          <button type="button" onClick={() => pauseQueue()} 
+className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold 
+bg-[#1e1e26] hover:bg-[#272732] text-zinc-200 border border-[#2f2f3a] transition-colors 
+cursor-pointer"><Pause className="h-3.5 w-3.5" />Pausa</button>
+  src\ExtensionBar.tsx:56:          <button type="button" onClick={() => resumeQueue()} 
+className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold 
+bg-[#1e1e26] hover:bg-[#272732] text-zinc-200 border border-[#2f2f3a] transition-colors 
+cursor-pointer"><Play className="h-3.5 w-3.5" />Riprendi</button>
+  src\ExtensionBar.tsx:57:          <button type="button" onClick={() => stopQueue()} 
+className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold 
+bg-red-950/70 hover:bg-red-900/70 text-red-200 border border-red-800/60 transition-colors 
+cursor-pointer"><Square className="h-3.5 w-3.5" />Stop</button>
+  src\ExtensionBar.tsx:58:        </div>
+  src\ExtensionBar.tsx:59:      </div>
+  src\ExtensionBar.tsx:60:      {showSorareGuide && (
+  src\ExtensionBar.tsx:61:        <div className="bg-[#0e0e12] border border-[#282834] px-4 
+py-3 rounded-xl flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-300">
+  src\ExtensionBar.tsx:62:          <span>Tieni sempre aperta e loggata una scheda di Sorare 
+in un altra pagina.</span>
+  src\ExtensionBar.tsx:65:      )}
+  src\ExtensionBar.tsx:66:    </div>
+  src\ExtensionBar.tsx:67:  );
+  src\ExtensionBar.tsx:68:}
+  src\ExtensionBar.tsx:69:
+> src\ExtensionBar.tsx:70:export default ExtensionBar;
+  src\translations.ts:4:  IT: {
+  src\translations.ts:5:    setFootballTab: "Calcio",
+  src\translations.ts:6:    setNbaTab: "NBA",
+  src\translations.ts:7:    // Sidebar & Navigation
+  src\translations.ts:8:    home: "Home",
+> src\translations.ts:9:    missions: "Missioni",
+  src\translations.ts:10:    scouting: "Scouting",
+  src\translations.ts:11:    lineups: "Formazioni",
+  src\translations.ts:12:    selling: "Vendite",
+  src\translations.ts:13:    crafting: "Crafting",
+  src\translations.ts:14:    live: "LIVE",
+  src\translations.ts:15:    myClub: "Il Mio Club",
+  src\translations.ts:16:    syncAccount: "Sincronizza account",
+  src\translations.ts:17:    connected: "Connesso",
+  src\translations.ts:28:    assistance: "Assistenza",
+  src\translations.ts:29:    support: "Assistenza",
+  src\translations.ts:30:    settings: "Impostazioni",
+  src\translations.ts:31:    
+  src\translations.ts:32:    // Moduli e pulsanti della Home
+> src\translations.ts:33:    MISSIONS: "MISSIONI",
+  src\translations.ts:34:    SCOUTING: "SCOUTING",
+  src\translations.ts:35:    LINEUPS: "FORMAZIONI",
+  src\translations.ts:36:    SELLING: "VENDITE",
+  src\translations.ts:37:    CRAFTING: "CRAFTING",
+  src\translations.ts:38:    MY_CLUB: "IL MIO CLUB",
+  src\translations.ts:39:    
+  src\translations.ts:40:    // Impostazioni (SettingModule)
+  src\translations.ts:41:    settingsSubtitle: "Gestisci le preferenze dell'applicazione, 
+l'audio, la lingua e i tuoi dati personali (GDPR).",
+  src\translations.ts:94:    scoutingManager: "Scouting Manager",
+  src\translations.ts:95:    scoutingSubtitle: "Cerca nuovi talenti e monitora il mercato.",
+  src\translations.ts:96:    craftingManager: "Crafting",
+  src\translations.ts:97:    craftingSubtitle: "Gestisci il crafting e le ricompense 
+speciali.",
+  src\translations.ts:98:
+> src\translations.ts:99:    // Missions (DailyMissionsModule)
+> src\translations.ts:100:    missionsManager: "Gestione Missioni",
+> src\translations.ts:101:    missionsManagerSubtitle: "Gestisci le tue missioni giornaliere 
+e di collezione.",
+> src\translations.ts:102:    refreshMissions: "Aggiorna Missioni",
+  src\translations.ts:103:    selectAndSubmit: "Seleziona e invia",
+  src\translations.ts:104:    clearAll: "Cancella tutto",
+> src\translations.ts:105:    dailyMissionsTab: "Missioni Giornaliere",
+> src\translations.ts:106:    collectionMissionsTab: "Missioni di Collezione",
+> src\translations.ts:107:    noLimitedCardsWarning: "Nessuna carta Limited trovata per le 
+missioni. Le carte Set/Common sono isolate nella sezione Set.",
+> src\translations.ts:108:    noMissionsSynced: "Nessuna missione sincronizzata. Clicca su 
+\"Aggiorna Missioni\".",
+  src\translations.ts:109:    completedSlot: "Completata",
+  src\translations.ts:110:    incompleteSlot: "Incompleta",
+  src\translations.ts:111:    change: "Cambia",
+  src\translations.ts:112:    homeVs: "Casa vs",
+  src\translations.ts:113:    awayVs: "Trasferta vs",
+  src\translations.ts:114:    freeCard: "Libera",
+  src\translations.ts:115:    replaceSlot: "+ Sostituisci Slot {slot}",
+  src\translations.ts:116:    selectReplacementCardTitle: "Seleziona Carta Limited Libera 
+per lo Slot {slot}",
+  src\translations.ts:117:    searchPlayerOrTeam: "Cerca calciatore o squadra...",
+  src\translations.ts:118:    noEligibleFreeCards: "Nessuna carta Limited idonea e libera 
+trovata.",
+> src\translations.ts:119:    syncingMissions: "🔄 Sincronizzazione missioni in corso...",
+> src\translations.ts:120:    missionsUpdatedSuccess: "missioni aggiornate correttamente!",
+  src\translations.ts:121:    noCardsAvailableForMission: "❌ Nessuna carta disponibile con 
+partite in programma oggi per questa missione (o tentativo già esaurito).",
+  src\translations.ts:122:    noEligibleCardsToSend: "❌ Errore: Nessuna carta idonea trovata 
+da inviare.",
+> src\translations.ts:123:    missionsSentSuccess: "🚀 Missioni con carte idonee selezionate 
+e inviate con successo a Sorare!",
+> src\translations.ts:124:    missionsCleared: "🗑️ Tutte le carte sono state rimosse dalle 
+missioni.",
+  src\translations.ts:125:    processing: "Elaborazione...",
+  src\translations.ts:126:    
+  src\translations.ts:127:    // Lineups & Selling aggiuntive
+  src\translations.ts:128:    lineupsSubtitle: "Costruisci e ottimizza le tue formazioni per 
+i tornei.",
+  src\translations.ts:129:    calendar: "Calendario",
+  src\translations.ts:130:    bestMatchups: "BEST MATCH-UPS",
+  src\translations.ts:131:    autoSellRunning: "🔄 Auto-Sell attivo: rimetto in vendita le 
+carte scadute allo stesso prezzo...",
+  src\translations.ts:132:    autoSellSuccess: "🚀 Auto-Sell completato: {count} carte 
+rimesse in vendita.",
+  src\translations.ts:158:  },
+  src\translations.ts:159:  EN: {
+  src\translations.ts:160:    setFootballTab: "Football",
+  src\translations.ts:161:    setNbaTab: "NBA",
+  src\translations.ts:162:    home: "Home",
+> src\translations.ts:163:    missions: "Missions",
+  src\translations.ts:164:    scouting: "Scouting",
+  src\translations.ts:165:    lineups: "Lineups",
+  src\translations.ts:166:    selling: "Selling",
+  src\translations.ts:167:    crafting: "Crafting",
+  src\translations.ts:168:    live: "LIVE",
+  src\translations.ts:169:    myClub: "My Club",
+  src\translations.ts:170:    syncAccount: "Sync Account",
+  src\translations.ts:171:    connected: "Connected",
+  src\translations.ts:180:    community: "Community",
+  src\translations.ts:181:    assistance: "Support",
+  src\translations.ts:182:    support: "Support",
+  src\translations.ts:183:    settings: "Settings",
+  src\translations.ts:184:
+> src\translations.ts:185:    MISSIONS: "MISSIONS",
+  src\translations.ts:186:    SCOUTING: "SCOUTING",
+  src\translations.ts:187:    LINEUPS: "LINEUPS",
+  src\translations.ts:188:    SELLING: "SELLING",
+  src\translations.ts:189:    CRAFTING: "CRAFTING",
+  src\translations.ts:190:    MY_CLUB: "MY CLUB",
+  src\translations.ts:191:    
+  src\translations.ts:192:    settingsSubtitle: "Manage application preferences, audio, 
+language and your personal data (GDPR).",
+  src\translations.ts:193:    language: "Language",
+  src\translations.ts:240:    scoutingManager: "Scouting Manager",
+  src\translations.ts:241:    scoutingSubtitle: "Search for new talents and monitor the 
+market.",
+  src\translations.ts:242:    craftingManager: "Crafting",
+  src\translations.ts:243:    craftingSubtitle: "Manage crafting and special rewards.",
+  src\translations.ts:244:
+> src\translations.ts:245:    missionsManager: "Missions Manager",
+> src\translations.ts:246:    missionsManagerSubtitle: "Manage your daily and collection 
+missions.",
+> src\translations.ts:247:    refreshMissions: "Refresh Missions",
+  src\translations.ts:248:    selectAndSubmit: "Select and Submit",
+  src\translations.ts:249:    clearAll: "Clear All",
+> src\translations.ts:250:    dailyMissionsTab: "Daily Missions",
+> src\translations.ts:251:    collectionMissionsTab: "Collection Missions",
+> src\translations.ts:252:    noLimitedCardsWarning: "No Limited cards found for missions. 
+Set/Common cards are isolated in the Set section.",
+> src\translations.ts:253:    noMissionsSynced: "No missions synced. Click \"Refresh 
+Missions\".",
+  src\translations.ts:254:    completedSlot: "Completed",
+  src\translations.ts:255:    incompleteSlot: "Incomplete",
+  src\translations.ts:256:    change: "Change",
+  src\translations.ts:257:    homeVs: "Home vs",
+  src\translations.ts:258:    awayVs: "Away vs",
+  src\translations.ts:259:    freeCard: "Free",
+  src\translations.ts:260:    replaceSlot: "+ Replace Slot {slot}",
+  src\translations.ts:261:    selectReplacementCardTitle: "Select Free Limited Card for Slot 
+{slot}",
+  src\translations.ts:262:    searchPlayerOrTeam: "Search player or team...",
+  src\translations.ts:263:    noEligibleFreeCards: "No eligible and free Limited cards 
+found.",
+> src\translations.ts:264:    syncingMissions: "🔄 Syncing missions...",
+> src\translations.ts:265:    missionsUpdatedSuccess: "missions successfully updated!",
+  src\translations.ts:266:    noCardsAvailableForMission: "❌ No available cards with 
+upcoming games today for this mission (or attempt already used).",
+  src\translations.ts:267:    noEligibleCardsToSend: "❌ Error: No eligible cards found to 
+send.",
+> src\translations.ts:268:    missionsSentSuccess: "🚀 Missions with eligible cards selected 
+and successfully submitted to Sorare!",
+> src\translations.ts:269:    missionsCleared: "🗑️ All cards have been removed from 
+missions.",
+  src\translations.ts:270:    processing: "Processing...",
+  src\translations.ts:271:
+  src\translations.ts:272:    // Lineups & Selling aggiuntive
+  src\translations.ts:273:    lineupsSubtitle: "Build and optimize your lineups for 
+tournaments.",
+  src\translations.ts:274:    calendar: "Calendar",
+  src\translations.ts:275:    bestMatchups: "BEST MATCH-UPS",
+  src\translations.ts:276:    autoSellRunning: "🔄 Auto-Sell active: relisting expired cards 
+at the same price...",
+  src\translations.ts:277:    autoSellSuccess: "🚀 Auto-Sell completed: {count} cards 
+relisted.",
+  src\translations.ts:303:  },
+  src\translations.ts:304:  FR: {
+  src\translations.ts:305:    setFootballTab: "Football",
+  src\translations.ts:306:    setNbaTab: "NBA",
+  src\translations.ts:307:    home: "Accueil",
+> src\translations.ts:308:    missions: "Missions",
+  src\translations.ts:309:    scouting: "Scouting",
+  src\translations.ts:310:    lineups: "Compositions",
+  src\translations.ts:311:    selling: "Vente",
+  src\translations.ts:312:    crafting: "Artisanat",
+  src\translations.ts:313:    live: "DIRECT",
+  src\translations.ts:314:    myClub: "Mon Club",
+  src\translations.ts:315:    syncAccount: "Synchroniser",
+  src\translations.ts:316:    connected: "Connecté",
+  src\translations.ts:325:    community: "Communauté",
+  src\translations.ts:326:    assistance: "Assistance",
+  src\translations.ts:327:    support: "Assistance",
+  src\translations.ts:328:    settings: "Paramètres",
+  src\translations.ts:329:
+> src\translations.ts:330:    MISSIONS: "MISSIONS",
+  src\translations.ts:331:    SCOUTING: "SCOUTING",
+  src\translations.ts:332:    LINEUPS: "COMPOSITIONS",
+  src\translations.ts:333:    SELLING: "VENTE",
+  src\translations.ts:334:    CRAFTING: "ARTISANAT",
+  src\translations.ts:335:    MY_CLUB: "MON CLUB",
+  src\translations.ts:336:    
+  src\translations.ts:337:    settingsSubtitle: "Gérez les préférences de l'application, 
+l'audio, la langue et vos données personnelles (RGPD).",
+  src\translations.ts:338:    language: "Langue",
+  src\translations.ts:385:    scoutingManager: "Scouting Manager",
+  src\translations.ts:386:    scoutingSubtitle: "Recherchez de nouveaux talents et 
+surveillez le marché.",
+  src\translations.ts:387:    craftingManager: "Artisanat",
+  src\translations.ts:388:    craftingSubtitle: "Gérez l'artisanat et les récompenses 
+spéciales.",
+  src\translations.ts:389:
+> src\translations.ts:390:    missionsManager: "Gestion des Missions",
+> src\translations.ts:391:    missionsManagerSubtitle: "Gérez vos missions quotidiennes et 
+de collection.",
+> src\translations.ts:392:    refreshMissions: "Actualiser les missions",
+  src\translations.ts:393:    selectAndSubmit: "Sélectionner et envoyer",
+  src\translations.ts:394:    clearAll: "Tout effacer",
+> src\translations.ts:395:    dailyMissionsTab: "Missions Quotidiennes",
+> src\translations.ts:396:    collectionMissionsTab: "Missions de Collection",
+> src\translations.ts:397:    noLimitedCardsWarning: "Aucune carte Limited trouvée pour les 
+missions. Les cartes Set/Common sont isolées dans la section Set.",
+> src\translations.ts:398:    noMissionsSynced: "Aucune mission synchronisée. Cliquez sur 
+\"Actualiser les missions\".",
+  src\translations.ts:399:    completedSlot: "Terminée",
+  src\translations.ts:400:    incompleteSlot: "Incomplète",
+  src\translations.ts:401:    change: "Modifier",
+  src\translations.ts:402:    homeVs: "Domicile vs",
+  src\translations.ts:403:    awayVs: "Extérieur vs",
+  src\translations.ts:404:    freeCard: "Libre",
+  src\translations.ts:405:    replaceSlot: "+ Remplacer l'emplacement {slot}",
+  src\translations.ts:406:    selectReplacementCardTitle: "Sélectionner une carte Limited 
+libre pour l'emplacement {slot}",
+  src\translations.ts:407:    searchPlayerOrTeam: "Rechercher un joueur ou une équipe...",
+  src\translations.ts:408:    noEligibleFreeCards: "Aucune carte Limited éligible et libre 
+trouvée.",
+> src\translations.ts:409:    syncingMissions: "🔄 Synchronisation des missions en cours...",
+> src\translations.ts:410:    missionsUpdatedSuccess: "missions mises à jour avec succès !",
+  src\translations.ts:411:    noCardsAvailableForMission: "❌ Aucune carte disponible avec 
+des matchs prévus aujourd'hui pour cette mission (ou tentative déjà épuisée).",
+  src\translations.ts:412:    noEligibleCardsToSend: "❌ Erreur : Aucune carte éligible 
+trouvée à envoyer.",
+> src\translations.ts:413:    missionsSentSuccess: "🚀 Missions avec cartes éligibles 
+sélectionnées et envoyées avec succès à Sorare !",
+> src\translations.ts:414:    missionsCleared: "🗑️ Toutes les cartes ont été retirées des 
+missions.",
+  src\translations.ts:415:    processing: "Traitement...",
+  src\translations.ts:416:
+  src\translations.ts:417:    // Lineups & Selling aggiuntive
+  src\translations.ts:418:    lineupsSubtitle: "Construisez et optimisez vos compositions 
+pour les tournois.",
+  src\translations.ts:419:    calendar: "Calendrier",
+  src\translations.ts:420:    bestMatchups: "MEILLEURS MATCHS",
+  src\translations.ts:421:    autoSellRunning: "🔄 Auto-Sell actif : remise en vente des 
+cartes expirées...",
+  src\translations.ts:422:    autoSellSuccess: "🚀 Auto-Sell terminé : {count} cartes 
+remises en vente.",
+  src\translations.ts:448:  },
+  src\translations.ts:449:  ES: {
+  src\translations.ts:450:    setFootballTab: "Fútbol",
+  src\translations.ts:451:    setNbaTab: "NBA",
+  src\translations.ts:452:    home: "Inicio",
+> src\translations.ts:453:    missions: "Misiones",
+  src\translations.ts:454:    scouting: "Scouting",
+  src\translations.ts:455:    lineups: "Alineaciones",
+  src\translations.ts:456:    selling: "Ventas",
+  src\translations.ts:457:    crafting: "Crafting",
+  src\translations.ts:458:    live: "EN VIVO",
+  src\translations.ts:459:    myClub: "Mi Club",
+  src\translations.ts:460:    syncAccount: "Sincronizar cuenta",
+  src\translations.ts:461:    connected: "Conectado",
+  src\translations.ts:470:    community: "Comunidad",
+  src\translations.ts:471:    assistance: "Asistencia",
+  src\translations.ts:472:    support: "Asistencia",
+  src\translations.ts:473:    settings: "Configuración",
+  src\translations.ts:474:
+> src\translations.ts:475:    MISSIONS: "MISIONES",
+  src\translations.ts:476:    SCOUTING: "SCOUTING",
+  src\translations.ts:477:    LINEUPS: "ALINEACIONES",
+  src\translations.ts:478:    SELLING: "VENTAS",
+  src\translations.ts:479:    CRAFTING: "CRAFTING",
+  src\translations.ts:480:    MY_CLUB: "MI CLUB",
+  src\translations.ts:481:    
+  src\translations.ts:482:    settingsSubtitle: "Administra las preferencias de la 
+aplicación, audio, idioma y tus datos personales (RGPD).",
+  src\translations.ts:483:    language: "Idioma",
+  src\translations.ts:530:    scoutingManager: "Scouting Manager",
+  src\translations.ts:531:    scoutingSubtitle: "Busca nuevos talentos y supervisa el 
+mercado.",
+  src\translations.ts:532:    craftingManager: "Crafting",
+  src\translations.ts:533:    craftingSubtitle: "Gestiona el crafting y las recompensas 
+especiales.",
+  src\translations.ts:534:
+> src\translations.ts:535:    missionsManager: "Gestión de Misiones",
+> src\translations.ts:536:    missionsManagerSubtitle: "Gestiona tus misions diarias y de 
+colección.",
+> src\translations.ts:537:    refreshMissions: "Actualizar Misiones",
+  src\translations.ts:538:    selectAndSubmit: "Seleccionar y enviar",
+  src\translations.ts:539:    clearAll: "Borrar todo",
+> src\translations.ts:540:    dailyMissionsTab: "Misiones Diarias",
+> src\translations.ts:541:    collectionMissionsTab: "Misiones de Colección",
+  src\translations.ts:542:    noLimitedCardsWarning: "No se encontraron tarjetas Limited 
+para las misiones. Las tarjetas Set/Common están aisladas en la sección Set.",
+> src\translations.ts:543:    noMissionsSynced: "No hay misiones sincronizadas. Haz clic en 
+\"Actualizar Misiones\".",
+  src\translations.ts:544:    completedSlot: "Completada",
+  src\translations.ts:545:    incompleteSlot: "Incompleta",
+  src\translations.ts:546:    change: "Cambiar",
+  src\translations.ts:547:    homeVs: "Casa vs",
+  src\translations.ts:548:    awayVs: "Fuera vs",
+  src\translations.ts:549:    freeCard: "Libre",
+  src\translations.ts:550:    replaceSlot: "+ Reemplazar Slot {slot}",
+  src\translations.ts:551:    selectReplacementCardTitle: "Seleccionar tarjeta Limited libre 
+para el Slot {slot}",
+  src\translations.ts:552:    searchPlayerOrTeam: "Buscar jugador o equipo...",
+  src\translations.ts:553:    noEligibleFreeCards: "No se encontraron tarjetas Limited 
+elegibles y libres.",
+> src\translations.ts:554:    syncingMissions: "🔄 Sincronizando misiones...",
+> src\translations.ts:555:    missionsUpdatedSuccess: "¡misiones actualizadas con éxito!",
+  src\translations.ts:556:    noCardsAvailableForMission: "❌ No hay tarjetas disponibles con 
+partidos programados hoy para esta misión (o intento ya agotado).",
+  src\translations.ts:557:    noEligibleCardsToSend: "❌ Error: No se encontraron tarjetas 
+elegibles para enviar.",
+> src\translations.ts:558:    missionsSentSuccess: "🚀 ¡Misiones con tarjetas elegibles 
+seleccionadas y enviadas con éxito a Sorare!",
+> src\translations.ts:559:    missionsCleared: "🗑️ Se han eliminado todas las tarjetas de 
+las misiones.",
+  src\translations.ts:560:    processing: "Procesando...",
+  src\translations.ts:561:
+  src\translations.ts:562:    // Lineups & Selling aggiuntive
+  src\translations.ts:563:    lineupsSubtitle: "Construye y optimiza tus alineaciones para 
+los torneos.",
+  src\translations.ts:564:    calendar: "Calendario",
+  src\translations.ts:565:    bestMatchups: "MEJORES PARTIDOS",
+  src\translations.ts:566:    autoSellRunning: "🔄 Auto-Sell activo: volviendo a poner a la 
+venta las cartas caducadas...",
+  src\translations.ts:567:    autoSellSuccess: "🚀 Auto-Sell completado: {count} cartas 
+puestas a la venta.",
+
+
+
+
+================================================================================
+### FILE MISSIONI / ESTENSIONE SU DISCO
+================================================================================
+
+FullName                                                                                     
+--------                                                                                     
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsAuthConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsAuthConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsAuthConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsAuthConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\DailyMissionsLiveConte...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission.latest.json
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\graphql\SubmitMission_2026-12-...
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\data\missions-extension.json          
+C:\Users\fisio\OneDrive\Desktop\SORARE BOT\SorarePilot\missioni-oggi.json                    
+
+
+
+
+

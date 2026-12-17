@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
   if (window.__SORAREPILOT_CONTENT_LOADED__) return;
   window.__SORAREPILOT_CONTENT_LOADED__ = true;
 
@@ -52,7 +52,7 @@
     if (/^[?+\-]+$/.test(s)) return true;
     if (/^(LIMITED|RARE|SUPER\s*RARE|UNIQUE|COMMON|GIOCA|PLAY|GIORNALIERO|DAILY|SERIE|SERIES|SETTIMANALE|WEEKLY)$/i.test(s)) return true;
     if (/^(Ottieni premi|Claim rewards?|Seleziona|Select|Formazioni|Il mio club|Scouting|Vendite|Crafting|Home|Missioni|Missioni giornaliere|Missioni di collezione)$/i.test(s)) return true;
-    if (/^\d+([.,]\d+)?\s*(ETH|EUR|USD|\$|\u20AC|pts?|punti|giorni(\s+rimasti)?|ore|minuti)?$/i.test(s.trim())) return true;
+    if (/^\d+([.,]\d+)?\s*(ETH|EUR|USD|\$|\u20AC|giorni\s+rimasti)$/i.test(s.trim())) return true;
     if (/\b(eth|eur|usd|giorni\s+rimasti|sostituisci\s+slot|incompleta|completata|connesso|live)\b/i.test(s)) return true;
     if (/^(MLS|K League 1|J1 League)(\s+(Limited|Rare|Super Rare|Unique|Common))?$/i.test(s)) return true;
     if (/^(Premio|Crea\s+formazione|Mancata\b.*)$/i.test(s)) return true;
@@ -61,7 +61,7 @@
 
   function looksLikeMissionText(txt) {
     const t = String(txt || '').trim();
-    if (t.length < 4 || t.length > 240) return false;
+    if (t.length < 4 || t.length > 300) return false;
     if (/^\d+([.,]\d+)?\s*(eth|eur|usd|giorni|ore|min)/i.test(t)) return false;
     return true;
   }
@@ -69,16 +69,11 @@
   function isOfficialMissionPair(title, desc) {
     const t = String(title || '').trim();
     const d = String(desc || '').trim();
-    if (!t || !d || t.length < 4 || t.length > 80 || d.length < 18) return false;
+    if (!t || !d || t.length < 3 || t.length > 100 || d.length < 6) return false;
     if (/^[A-Z0-9_-]{2,8}$/.test(t)) return false;
     if (/^(premio|crea\s+formazione|richiesto|incompleta|completata|mancata)$/i.test(t)) return false;
     if (/^(mancata|richiesto|incompleta|completata)\b/i.test(d)) return false;
-    const hasTitleStructure =
-      /\s+-\s+/.test(t) ||
-      /[a-z].*\s+.*[a-z]/.test(t);
-    const hasMissionMechanics =
-      /\b(classic|scegli\s+un\s+giocatore|select|pick|earn|vinci|essence|shard|esp|xp|clues|punti|points|partite|matches|intercett\w*|assist\w*|tackle\w*|dribbling\w*|decisive)\b/i.test(d);
-    return hasTitleStructure && hasMissionMechanics;
+    return true;
   }
   function isOtherSectionOrCompetitionLine(line) {
     const s = String(line || '').trim();
@@ -104,7 +99,7 @@
     const seen = new Set();
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
-      if (isOtherSectionOrCompetitionLine(line)) break;
+      if (isOtherSectionOrCompetitionLine(line)) continue;
       if (isNoiseLine(line)) continue;
       const next = lines[i + 1] || '';
       if (isOtherSectionOrCompetitionLine(next)) continue;
@@ -153,6 +148,7 @@
       (l) => !isNoiseLine(l) && !isOtherSectionOrCompetitionLine(l)
     );
 
+    console.log('[SorarePilot Scrape]', { startIdx, endRelIdx, sectionSample: sectionLines.slice(0, 12) });
     return extractFromLines(sectionLines);
   }
 

@@ -1,5 +1,6 @@
 import { playInsertCoinReady, formatInsertCoinReady } from './retroCue';
 import { useState, useMemo, useEffect } from 'react';
+import { PilotSelect } from './components/PilotSelect';
 import { translations } from './translations';
 import type { Lang } from './translations';
 
@@ -216,7 +217,7 @@ const ARENA_ROOMS: ArenaRoom[] = [
   },
   {
     id: 'super-lig-arena',
-    name: 'SÃ¼per Lig Arena',
+    name: 'Süper Lig Arena',
     cap: 260,
     rarity: 'LIMITED',
     entryFee: 300,
@@ -718,7 +719,7 @@ export default function LineupBuilder({
       setExtra(fallbackLowestLineup.extra);
       setManualCaptainId(null);
       setSuggestNotice(
-        `Nessuna combinazione idonea per "${selectedRoom.name}" nella prossima GW entra nel Cap ${selectedRoom.cap}: inserita la combinazione a somma L10 piÃ¹ bassa (${lowestSum}).`
+        `Nessuna combinazione idonea per "${selectedRoom.name}" nella prossima GW entra nel Cap ${selectedRoom.cap}: inserita la combinazione a somma L10 più bassa (${lowestSum}).`
       );
     } else {
       setSuggestNotice(
@@ -788,29 +789,13 @@ export default function LineupBuilder({
 
         <div className="flex items-center gap-3">
           <label className="text-sm text-gray-300 font-medium">{t('roomLabel') || 'Stanza:'}</label>
-          <select
-            value={selectedRoom.id}
-            onChange={(e) => {
-              const room = ARENA_ROOMS.find(r => r.id === e.target.value);
-              if (room) {
-                setSelectedRoom(room);
-                handleClearLineup();
-              }
-            }}
-            className="bg-gray-950 border border-gray-800 rounded-lg px-4 py-2 text-[#ffea00] font-semibold focus:outline-none focus:border-[#ffea00]"
-          >
-            {ARENA_ROOMS.map(r => (
-              <option key={r.id} value={r.id}>
-                {r.name} {r.cap > 0 ? `(Cap ${r.cap})` : '(No Cap)'} {r.entryFee ? `[${r.entryFee} Essence]` : ''}
-              </option>
-            ))}
-          </select>
+          <PilotSelect value={selectedRoom.id} onChange={(val) => { const room = ARENA_ROOMS.find(r => r.id === val); if (room) { setSelectedRoom(room); handleClearLineup(); } }} className="min-w-[230px]" buttonClassName="text-[#ffea00]" options={ARENA_ROOMS.map(r => ({ value: r.id, label: `${r.name} ${r.cap > 0 ? `(Cap ${r.cap})` : '(No Cap)'} ${r.entryFee ? `[${r.entryFee} Essence]` : ''}` }))} />
 
           <button
             onClick={handleAutoSuggest}
             className="bg-[#ffea00] hover:bg-[#e6d200] font-bold px-5 py-2.5 rounded-lg text-gray-950 transition-all shadow-lg cursor-pointer"
           >
-            âš¡ {t('suggestLineup') || 'Suggerisci Formazione'}
+            ⚡ {t('suggestLineup') || 'Suggerisci Formazione'}
           </button>
         </div>
       </div>

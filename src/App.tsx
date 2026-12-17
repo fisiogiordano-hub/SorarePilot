@@ -1,4 +1,4 @@
-﻿
+
 const SORARE_DB_NAME = 'sorare_pilot_cards_db';
 const SORARE_STORE_NAME = 'cards_store';
 const SORARE_CARDS_KEY = 'synced_cards_v1';
@@ -130,6 +130,7 @@ const savePersistedCards = (rawNextCards: SorareCard[]): Promise<void> => {
 };
 
 const sortFixturesByDate = (list: any[]) => [...(list || [])].sort((a: any, b: any) => (Date.parse(a?.date || 0) || 0) - (Date.parse(b?.date || 0) || 0));
+import { PilotSelect } from './components/PilotSelect';
 import { playInsertCoinReady, formatInsertCoinReady } from './retroCue';
 import React, {useMemo, useState, useEffect, useRef} from 'react';
 import { fetchOfficialFloorPricesBySlugs, applyFloorPricesToCards } from './lib/sorare-floor-prices';
@@ -1139,25 +1140,25 @@ const [accountFlash, setAccountFlash] = useState(false);
  currentLang={currentLang}
  />{/* Tasto Sincronizza a icona */}
  {accountName && (
- <div className="inline-flex items-center space-x-2">
- <button
- type="button"
- onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
- onClick={handleSyncClick}
- disabled={isSyncing}
- className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all shadow-sm relative group bg-[#16161a] hover:bg-[#202028] border-2 border-zinc-700 hover:border-indigo-500 cursor-pointer disabled:opacity-55 ${(() => { try { const n = Number(localStorage.getItem(`sorarepilot_last_sync_click_${accountName || 'default'}`) || 0); return n > 0 && (Date.now() - n) >= 43200000; } catch { return false; } })() ? 'animate-pulse border-amber-400 shadow-[0_0_18px_rgba(251,191,36,0.85)]' : ''}`}
- title={t('syncAccount') || 'Sincronizza account'}
- >
- <RefreshCw className={`h-5 w-5 text-indigo-400 transition-transform ${isSyncing ? 'animate-spin' : 'group-hover:scale-110'}`} />
- </button>
- {showSyncSuccess && (
- <span className="inline-flex items-center space-x-1.5 bg-emerald-950/90 border border-emerald-500/60 px-3 py-1.5 rounded-xl text-xs font-black text-emerald-300 tracking-wide whitespace-nowrap">
- <CheckCircle2 className="h-4 w-4 text-emerald-400" />
- <span>Sincronizzazione completata</span>
- </span>
- )}
- </div>
- )}
+  <div className="relative inline-flex flex-col items-center">
+  <button
+  type="button"
+  onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
+  onClick={handleSyncClick}
+  disabled={isSyncing}
+  className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all shadow-sm relative group bg-[#16161a] hover:bg-[#202028] border-2 border-zinc-700 hover:border-indigo-500 cursor-pointer disabled:opacity-55 ${(() => { try { const n = Number(localStorage.getItem(`sorarepilot_last_sync_click_${accountName || 'default'}`) || 0); return n > 0 && (Date.now() - n) >= 43200000; } catch { return false; } })() ? 'animate-pulse border-amber-400 shadow-[0_0_18px_rgba(251,191,36,0.85)]' : ''}`}
+  title={t('syncAccount') || 'Sincronizza account'}
+  >
+  <RefreshCw className={`h-5 w-5 text-indigo-400 transition-transform ${isSyncing ? 'animate-spin' : 'group-hover:scale-110'}`} />
+  </button>
+  {showSyncSuccess && (
+  <span className="pointer-events-none absolute top-full mt-1.5 left-1/2 -translate-x-1/2 z-30 inline-flex items-center space-x-1.5 bg-emerald-950/95 border border-emerald-500/60 px-3 py-1.5 rounded-xl text-xs font-black text-emerald-300 tracking-wide whitespace-nowrap shadow-lg">
+  <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+  <span>Sincronizzazione completata</span>
+  </span>
+  )}
+  </div>
+  )}
 
 
  {accountName && (
@@ -1345,13 +1346,16 @@ const [accountFlash, setAccountFlash] = useState(false);
  src="/logo.png" 
  alt="SorarePilot Logo" 
  className="w-full h-full object-cover scale-105 pointer-events-none"
- style={{ filter: 'drop-shadow(0 0 18px rgba(99, 102, 241, 0.65)) brightness(1.1) contrast(1.05)' }}
+ style={{ filter: 'drop-shadow(0 0 18px rgba(99, 102, 241, 0.65)) brightness(1.05) contrast(1.2)' }}
  onError={(e) => { e.currentTarget.style.display = 'none'; }}
  />
  </a>
  </div>
  
- <div className="relative z-10 -mt-45 sm:-mt-63 flex justify-center px-3 py-1 pointer-events-none">
+ <div
+ className="relative z-10 -mt-45 sm:-mt-63 w-full flex justify-center pointer-events-none"
+ style={{ filter: 'drop-shadow(0 6px 3px rgba(0, 0, 0, 0.98)) drop-shadow(0 12px 14px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 14px rgba(99, 102, 241, 0.65))' }}
+ >
  <a
  href="https://www.youtube.com/@sorare.avatar"
  target="_blank"
@@ -1366,7 +1370,6 @@ const [accountFlash, setAccountFlash] = useState(false);
  style={{
  transform: isCircleHovered ? 'scale(1.05)' : 'scale(1)',
  transition: 'transform 300ms ease',
- filter: 'drop-shadow(0 0 22px rgba(99, 102, 241, 0.8)) brightness(1.05)',
  cursor: "url('/red-cursor.png') 0 0, auto",
  }}
  onMouseEnter={() => setIsTitleHovered(true)} onMouseLeave={() => setIsTitleHovered(false)} className="relative inline-flex justify-center pointer-events-auto"
@@ -1377,7 +1380,7 @@ const [accountFlash, setAccountFlash] = useState(false);
  src="/title.png" 
  alt="SorarePilot Title" 
  className="max-w-[650px] sm:max-w-[850px] object-contain h-auto relative z-10 pointer-events-none"
- style={{ imageRendering: "auto", filter: "brightness(1.5) contrast(1.1)" }}
+ style={{ imageRendering: 'auto', filter: 'brightness(1.5) contrast(1.1)' }}
  onError={(e) => { e.currentTarget.style.display = 'none'; }}
  />
  </a>
@@ -1534,7 +1537,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  {/* Cerchio con bordo bianco/argento e glow identico alla Home */}
  <div 
  className="w-24 h-24 rounded-full overflow-hidden shrink-0 flex items-center justify-center bg-[#0a0a0c] border-[3px] border-zinc-200"
- style={{ filter: 'drop-shadow(0 0 18px rgba(99, 102, 241, 0.65)) brightness(1.1) contrast(1.05)' }}
+ style={{ filter: 'drop-shadow(0 0 0px rgba(99, 102, 241, 0.65)) brightness(1.1) contrast(1.05)' }}
  >
  <img 
  src="/logo.png" 
@@ -1547,7 +1550,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  {/* Scritta SorarePilot allargata e sovrapposta al bordo inferiore */}
  <div 
  className="relative z-10 -mt-16 w-full flex justify-center" 
- style={{ filter: 'drop-shadow(0 4px 12px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 14px rgba(99, 102, 241, 0.65))' }}
+ style={{ filter: 'drop-shadow(0 4px 1px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 14px rgba(99, 102, 241, 0.65))' }}
  >
  <img 
  src="/title.png" 
@@ -2022,7 +2025,7 @@ const SetModule: React.FC<{
       {setSortBy === 'L10_DESC' && 'Punteggio medio massimo'}
       {setSortBy === 'PLAYER_NAME' && 'Nome del giocatore'}
     </span>
-    <span className="text-[10px] text-zinc-300 leading-none">{sortMenuOpen ? '▴' : '▾'}</span>
+    <span className="text-[10px] text-zinc-300 leading-none">{sortMenuOpen ? '▲' : '▼'}</span>
   </button>
 
   {sortMenuOpen && (
@@ -2077,17 +2080,7 @@ const SetModule: React.FC<{
       className="flex-1 bg-[#0e0e12] border border-[#282834] focus:border-zinc-500 rounded-xl px-4 py-2.5 text-xs text-white placeholder-zinc-500 outline-none"
     />
     <div className="flex flex-wrap items-center gap-2">
-      <select
-        value={positionFilter}
-        onChange={(e) => { if (audioActive) sounds.playClick(); setPositionFilter(e.target.value); }}
-        className="bg-[#0e0e12] border border-[#282834] focus:border-zinc-500 rounded-xl px-3.5 py-2.5 text-xs font-black uppercase tracking-wider text-zinc-200 outline-none cursor-pointer"
-      >
-        <option value="ALL">TUTTE LE POSIZIONI</option>
-        <option value="Goalkeeper">PORTIERE</option>
-        <option value="Defender">DIFENSORE</option>
-        <option value="Midfielder">CENTROCAMPISTA</option>
-        <option value="Forward">ATTACCANTE</option>
-      </select>
+      <PilotSelect value={positionFilter} onChange={(val) => { if (audioActive) sounds.playClick(); setPositionFilter(val as any); }} className="min-w-[185px]" buttonClassName="bg-[#0e0e12] border-[#282834] focus:border-zinc-500 rounded-xl px-3.5 py-2.5 text-xs font-black uppercase tracking-wider text-zinc-200" options={[{ value: 'ALL', label: 'TUTTE LE POSIZIONI' }, { value: 'Goalkeeper', label: 'PORTIERE' }, { value: 'Defender', label: 'DIFENSORE' }, { value: 'Midfielder', label: 'CENTROCAMPISTA' }, { value: 'Forward', label: 'ATTACCANTE' }]} />
       <button
         type="button"
         onClick={() => {
@@ -2318,7 +2311,7 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
  setSubmitStatus(t('syncingMissions'));
 
  try {
-      await new Promise((resolve) => {
+      const extResp: any = await new Promise((resolve) => {
         const requestId = `scrape-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
         const timer = setTimeout(() => {
           window.removeEventListener('message', onMsg);
@@ -2340,6 +2333,19 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
           payload: { type: 'SCRAPE_MISSIONS_NOW' }
         }, '*');
       });
+      if (extResp && extResp.ok && Array.isArray(extResp.missioni) && extResp.missioni.length > 0) {
+        const extHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (token) extHeaders.Authorization = 'Bearer ' + token;
+        await fetch(`${API_BASE_URL}/api/extension/missions`, {
+          method: 'POST',
+          headers: extHeaders,
+          body: JSON.stringify({
+            token,
+            missioni: extResp.missioni,
+            sourceUrl: window.location.href
+          })
+        }).catch(() => {});
+      }
 
  const response: Response = await fetch(`${API_BASE_URL}/api/fetch-missions`, {
  method: 'POST',
@@ -3404,39 +3410,12 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  <label htmlFor="sell-category-select" className="text-xs font-black text-zinc-300 uppercase tracking-wider shrink-0">
  Carte da mettere in vendita
  </label>
- <select
- id="sell-category-select"
- value={sellCategory}
- onChange={(e) => {
- if (audioActive) sounds.playClick();
- setSellCategory(e.target.value as SellFilterCategory);
- setSelectedCardIds([]);
- }}
- className="bg-[#0e0e12] border border-[#2e2e3a] focus:border-[#ff003c] text-white text-sm font-bold rounded-xl px-4 py-2.5 outline-none cursor-pointer min-w-[240px]"
- >
-  <option value="UNSOLD">Invendute ({expiredCards.length})</option>
-  <option value="CAPITAL_GAIN">Plusvalenze ({capitalGainCards.length})</option>
-  <option value="OVER_30">Over 30 ({over30Cards.length})</option>
-  <option value="DUPLICATES">Doppione ({duplicateCards.length})</option>
-  <option value="WITH_X">Non coperte ({cardsWithX.length})</option>
- </select>
+ <PilotSelect id="sell-category-select" value={sellCategory} onChange={(val) => { if (audioActive) sounds.playClick(); setSellCategory(val as SellFilterCategory); setSelectedCardIds([]); }} className="min-w-[240px]" buttonClassName="bg-[#0e0e12] border-[#2e2e3a] focus:border-[#ff003c] text-white text-sm font-bold rounded-xl px-4 py-2.5" options={[{ value: 'UNSOLD', label: `Invendute (${expiredCards.length})` }, { value: 'CAPITAL_GAIN', label: `Plusvalenze (${capitalGainCards.length})` }, { value: 'OVER_30', label: `Over 30 (${over30Cards.length})` }, { value: 'DUPLICATES', label: `Doppione (${duplicateCards.length})` }, { value: 'WITH_X', label: `Non coperte (${cardsWithX.length})` }]} />
  <div className="flex items-center gap-2 sm:ml-2">
  <label htmlFor="sell-sort-select" className="text-xs font-black text-zinc-300 uppercase tracking-wider shrink-0">
  ORDINA PER:
  </label>
- <select
- id="sell-sort-select"
-                  value={sellSortBy}
-                  onChange={(e) => { if (audioActive) sounds.playClick(); setSellSortBy(e.target.value); }}
- className="bg-[#0e0e12] border border-[#2e2e3a] focus:border-[#ff003c] text-white text-sm font-bold rounded-xl px-4 py-2.5 outline-none cursor-pointer w-[270px] max-w-full shrink-0"
- >
- <option value="novita">Novità </option>
- <option value="punteggio_max">Punteggio Medio Massimo (L10)</option>
- <option value="prezzo_max">Prezzo Massimo</option>
- <option value="prezzo_min">Prezzo Minimo</option>
- <option value="nome">Nome Giocatore (A-Z)</option>
- <option value="sealing">Valore Sealing</option>
- </select>
+ <PilotSelect id="sell-sort-select" value={sellSortBy} onChange={(val) => { if (audioActive) sounds.playClick(); setSellSortBy(val); }} className="w-[270px] max-w-full shrink-0" buttonClassName="bg-[#0e0e12] border-[#2e2e3a] focus:border-[#ff003c] text-white text-sm font-bold rounded-xl px-4 py-2.5" options={[{ value: 'novita', label: 'Novità ' }, { value: 'punteggio_max', label: 'Punteggio Medio Massimo (L10)' }, { value: 'prezzo_max', label: 'Prezzo Massimo' }, { value: 'prezzo_min', label: 'Prezzo Minimo' }, { value: 'nome', label: 'Nome Giocatore (A-Z)' }, { value: 'sealing', label: 'Valore Sealing' }]} />
  </div>
  </div>
 
@@ -3482,14 +3461,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  </div>
 
  <div className="flex flex-wrap items-center gap-2">
- <select
- value={bulkPriceMode}
- onChange={(e) => setBulkPriceMode(e.target.value as 'PERCENT' | 'FIXED')}
- className="bg-[#0e0e12] border border-[#2e2e3a] text-white text-xs font-bold rounded-xl px-3 py-2 outline-none cursor-pointer"
- >
- <option value="PERCENT">Variazione % su prezzo base</option>
- <option value="FIXED">Prezzo fisso ( · )</option>
- </select>
+ <PilotSelect value={bulkPriceMode} onChange={(val) => setBulkPriceMode(val as 'PERCENT' | 'FIXED')} className="min-w-[190px]" buttonClassName="bg-[#0e0e12] border-[#2e2e3a] text-white text-xs font-bold rounded-xl px-3 py-2" options={[{ value: 'PERCENT', label: 'Variazione % su prezzo base' }, { value: 'FIXED', label: 'Prezzo fisso ( · )' }]} />
 
  {bulkPriceMode === 'PERCENT' ? (
  <input
@@ -3512,23 +3484,14 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  />
  )}
 
- <select
- value={bulkDurationDays}
- onChange={(e) => setBulkDurationDays(Number(e.target.value))}
- className="bg-[#0e0e12] border border-[#2e2e3a] text-white text-xs font-bold rounded-xl px-3 py-2 outline-none cursor-pointer"
- >
- <option value={3}>3 giorni</option>
- <option value={5}>5 giorni</option>
- <option value={7}>7 giorni</option>
- <option value={14}>14 giorni</option>
- </select>
+ <PilotSelect value={String(bulkDurationDays)} onChange={(val) => setBulkDurationDays(Number(val))} className="min-w-[120px]" buttonClassName="bg-[#0e0e12] border-[#2e2e3a] text-white text-xs font-bold rounded-xl px-3 py-2" options={[{ value: '3', label: '3 giorni' }, { value: '5', label: '5 giorni' }, { value: '7', label: '7 giorni' }, { value: '14', label: '14 giorni' }]} />
 
  <button
  type="button"
  onClick={handleCopySelectedQueue}
  className="px-3 py-2 rounded-xl bg-[#0e0e12] hover:bg-[#1f1f27] border border-[#2e2e3a] text-xs font-bold text-zinc-200 cursor-pointer"
  >
- {copiedQueue ? 'Coda copiata ?' : 'Copia riepilogo'}
+ {copiedQueue ? 'Coda copiata ✓' : 'Copia riepilogo'}
  </button>
 
  <button
@@ -4012,42 +3975,15 @@ const ScoutingModule: React.FC<{
  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-[#262630]">
  <div>
  <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Posizione</label>
- <select
- value={positionFilter}
- onChange={(e) => setPositionFilter(e.target.value as any)}
- className="w-full bg-[#0e0e12] border border-[#2a2a32] rounded-xl px-3 py-2 text-xs text-white outline-none"
- >
- <option value="ALL">Tutte le posizioni</option>
- <option value="GK">Portieri (GK)</option>
- <option value="DEF">Difensori (DEF)</option>
- <option value="MID">Centrocampisti (MID)</option>
- <option value="FWD">Attaccanti (FWD)</option>
- </select>
+ <PilotSelect value={positionFilter} onChange={(val) => { if (audioActive) sounds.playClick(); setPositionFilter(val as any); }} className="min-w-[185px]" buttonClassName="bg-[#0e0e12] border-[#282834] focus:border-zinc-500 rounded-xl px-3.5 py-2.5 text-xs font-black uppercase tracking-wider text-zinc-200" options={[{ value: 'ALL', label: 'TUTTE LE POSIZIONI' }, { value: 'Goalkeeper', label: 'PORTIERE' }, { value: 'Defender', label: 'DIFENSORE' }, { value: 'Midfielder', label: 'CENTROCAMPISTA' }, { value: 'Forward', label: 'ATTACCANTE' }]} />
  </div>
  <div>
  <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Stato del giocatore</label>
- <select
- value={statusFilter}
- onChange={(e) => setStatusFilter(e.target.value as any)}
- className="w-full bg-[#0e0e12] border border-[#2a2a32] rounded-xl px-3 py-2 text-xs text-white outline-none"
- >
- <option value="ALL">Tutti gli stati</option>
- <option value="TITOLARE">Titolare</option>
- <option value="IN ROTAZIONE">In rotazione</option>
- </select>
+ <PilotSelect value={statusFilter} onChange={(val) => setStatusFilter(val as any)} className="w-full" buttonClassName="bg-[#0e0e12] border-[#2a2a32] rounded-xl px-3 py-2 text-xs text-white" options={[{ value: 'ALL', label: 'Tutti gli stati' }, { value: 'TITOLARE', label: 'Titolare' }, { value: 'IN ROTAZIONE', label: 'In rotazione' }]} />
  </div>
  <div>
  <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">League & Competizione</label>
- <select
- value={leagueFilter}
- onChange={(e) => setLeagueFilter(e.target.value)}
- className="w-full bg-[#0e0e12] border border-[#2a2a32] rounded-xl px-3 py-2 text-xs text-white outline-none"
- >
- <option value="ALL">Tutte le competizioni</option>
- {leagues.map((lg: string) => (
- <option key={lg} value={lg}>{lg}</option>
- ))}
- </select>
+ <PilotSelect value={leagueFilter} onChange={(val) => setLeagueFilter(val)} className="w-full" buttonClassName="bg-[#0e0e12] border-[#2a2a32] rounded-xl px-3 py-2 text-xs text-white" options={[{ value: 'ALL', label: 'Tutte le competizioni' }, ...leagues.map((lg: string) => ({ value: lg, label: lg }))]} />
  </div>
  </div>
  )}
@@ -5446,7 +5382,7 @@ if (accumulatedCards.length > 0) {
  } catch (err) {
  console.error('Errore durante il download:', err);
  if (!silent) {
- setSyncMessage('? Errore sincronizzazione carte');
+ setSyncMessage('❌ Errore sincronizzazione carte');
  await new Promise(resolve => setTimeout(resolve, 1000));
  }
  } finally {
@@ -5963,19 +5899,7 @@ if (accumulatedCards.length > 0) {
                   <label htmlFor="gallery-sort-select" className="text-xs font-black text-zinc-300 uppercase tracking-wider shrink-0">
                     ORDINA PER:
                   </label>
-                  <select
-                    id="gallery-sort-select"
-                    value={clubSortBy}
-                    onChange={(e) => { setClubSortBy(e.target.value); }}
-                    className="bg-[#0e0e12] border border-[#2e2e3a] focus:border-amber-500 text-white text-sm font-bold rounded-xl px-4 py-2.5 outline-none cursor-pointer w-[270px] max-w-full shrink-0"
-                  >
- <option value="novita">Novità </option>
- <option value="punteggio_max">Punteggio Medio Massimo (L10)</option>
- <option value="prezzo_max">Prezzo Massimo</option>
- <option value="prezzo_min">Prezzo Minimo</option>
- <option value="nome">Nome Giocatore (A-Z)</option>
- <option value="sealing">Valore Sealing</option>
- </select>
+                  <PilotSelect id="gallery-sort-select" value={clubSortBy} onChange={(val) => { setClubSortBy(val); }} className="w-[270px] max-w-full shrink-0" buttonClassName="bg-[#0e0e12] border-[#2e2e3a] focus:border-amber-500 text-white text-sm font-bold rounded-xl px-4 py-2.5" options={[{ value: 'novita', label: 'Novità ' }, { value: 'punteggio_max', label: 'Punteggio Medio Massimo (L10)' }, { value: 'prezzo_max', label: 'Prezzo Massimo' }, { value: 'prezzo_min', label: 'Prezzo Minimo' }, { value: 'nome', label: 'Nome Giocatore (A-Z)' }, { value: 'sealing', label: 'Valore Sealing' }]} />
                 </div>
               )}
  </div>
@@ -5985,7 +5909,7 @@ if (accumulatedCards.length > 0) {
  <div className="flex-1 min-w-[220px]">
  <input
  type="text"
- placeholder={translations[currentLang]?.filterPlayerOrTeam || '?? Filtra per giocatore o squadra...'}
+ placeholder={translations[currentLang]?.filterPlayerOrTeam || '🔍 Filtra per giocatore o squadra...'}
  value={playerSearchQuery}
  onChange={(e) => setPlayerSearchQuery(e.target.value)}
  className="w-full bg-[#0e0e12] text-white text-xs font-bold border border-[#282834] rounded-lg px-3 py-2 focus:outline-none focus:border-amber-500 transition-colors"
@@ -6009,13 +5933,7 @@ if (accumulatedCards.length > 0) {
  <option key={String(item)} value={String(item)} />
  ))}
  </datalist>
- <select value={galleryFilters.position} onChange={(e) => setGalleryFilterVal('position', e.target.value)} className="w-full bg-[#18181f] border border-[#2c2c38] rounded-lg px-2.5 py-1.5 text-white outline-none focus:border-amber-500">
- <option value="">Posizione (Tutte)</option>
- <option value="Goalkeeper">Portiere (GK)</option>
- <option value="Defender">Difensore (DEF)</option>
- <option value="Midfielder">Centrocampista (MID)</option>
- <option value="Forward">Attaccante (FWD)</option>
- </select>
+ <PilotSelect value={galleryFilters.position} onChange={(val) => setGalleryFilterVal('position', val)} className="w-full" buttonClassName="bg-[#18181f] border-[#2c2c38] rounded-lg px-2.5 py-1.5 text-white focus:border-amber-500" options={[{ value: '', label: 'Posizione (Tutte)' }, { value: 'Goalkeeper', label: 'Portiere (GK)' }, { value: 'Defender', label: 'Difensore (DEF)' }, { value: 'Midfielder', label: 'Centrocampista (MID)' }, { value: 'Forward', label: 'Attaccante (FWD)' }]} />
  <input type="text" list="gallery-season-list" value={galleryFilters.season} onChange={(e) => setGalleryFilterVal('season', e.target.value)} placeholder="Stagione" className="w-full bg-[#18181f] border border-[#2c2c38] rounded-lg px-2.5 py-1.5 text-white placeholder:text-zinc-500 outline-none focus:border-amber-500" />
  <datalist id="gallery-season-list">
  {Array.from(new Set((cards || []).map((c: any) => c?.season || c?.seasonYear).filter(Boolean))).slice(0, 50).map((item: any) => (
@@ -6670,39 +6588,9 @@ if (accumulatedCards.length > 0) {
  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-[#16161a] border border-[#2a2a32] p-6 rounded-2xl shadow-md">
  <div>
  <h2 className="text-2xl font-bold text-white">{translations[currentLang]?.calendarTitle || 'Calendario Partite'}</h2>
-              <div className="mt-2 p-2 rounded-lg bg-amber-950/60 border border-amber-500/40 text-[11px] font-mono text-amber-200 break-all">
-              </div>
  <p className="text-xs text-zinc-400 mt-1"><>Pianificazione delle Game Week, match-up<br />e condizioni meteo.</></p>
  </div>
  <div className="flex items-center gap-2.5 overflow-x-auto pb-1 -ml-1">
- <button
- type="button"
- onClick={async () => {
- const gws = await fetchOfficialGameWeeksFromGraphQL();
- if (Array.isArray(gws) && gws.length > 0) {
- setCalGameWeeks(gws);
- const activeGw = [...gws].sort((a: any, b: any) => {
-                  const fxA = Array.isArray(a?.fixtures) ? a.fixtures.length : 0;
-                  const fxB = Array.isArray(b?.fixtures) ? b.fixtures.length : 0;
-                  if (fxB !== fxA) return fxB - fxA;
-                  return (Number(b?.number) || 0) - (Number(a?.number) || 0);
-                })[0] || getCurrentGameWeek() || gws[0];
- setSelectedCalGw(activeGw);
- if (activeGw?.slug) {
- const games = await fetchFixtureGamesFromGraphQL(activeGw.slug);
- if (games.length > 0) {
- const updated = gws.map((item: any) => item.id === activeGw.id ? { ...item, fixtures: games } : item);
- setCalGameWeeks(updated);
- saveLocalGameWeeks(updated);
- setSelectedCalGw({ ...activeGw, fixtures: games });
- }
- }
- }
- }}
- className="px-3.5 py-2.5 rounded-xl border border-[#2a2a32] bg-[#0e0e12] text-xs font-mono font-semibold text-zinc-200 hover:text-white hover:border-zinc-500 whitespace-nowrap transition-all"
- >
- Sync GW
- </button>
               <button
  type="button"
  onClick={() => setSelectedCalGw({ id: 'ALL_GWS', name: 'Tutte le Game Week', fixtures: sortFixturesByDate(calGameWeeks.flatMap((g: any) => g.fixtures || [])) })}
@@ -6712,7 +6600,7 @@ if (accumulatedCards.length > 0) {
  : 'bg-[#0e0e12] border-[#2a2a32] text-zinc-400 hover:text-white'
  }`}
  >
- <span className="inline-flex items-center gap-1.5 font-semibold"><span>Tutte</span><span>·</span><span className="text-base leading-none">⚽</span><span>{calGameWeeks.reduce((acc: number, g: any) => acc + ((g.fixtures || []).length), 0)}</span></span>
+ <span className="inline-flex items-center gap-1.5 font-semibold"><span>Tutte</span><span>·</span><span className="text-base leading-none">📅</span><span>{calGameWeeks.reduce((acc: number, g: any) => acc + ((g.fixtures || []).length), 0)}</span></span>
  </button>
  {calGameWeeks.map((gw: any) => {
  const isSelected = selectedCalGw?.id === gw.id;
@@ -6739,7 +6627,7 @@ if (accumulatedCards.length > 0) {
  : 'bg-[#0e0e12] border-[#2a2a32] text-zinc-400 hover:text-white'
  }`}
  >
- <span className="inline-flex items-center gap-1.5 font-semibold">{gw.number ? `GW ${gw.number}` : gw.name}{gw.status === 'OPEN' ? ' ' : gw.status === 'UPCOMING' ? ' (NEXT)' : ''}{fxCount > 0 ? <><span>·</span><span className="text-base leading-none">⚽</span><span>{fxCount}</span></> : ''}</span>
+ <span className="inline-flex items-center gap-1.5 font-semibold">{gw.number ? `GW ${gw.number}` : gw.name}{gw.status === 'OPEN' ? ' ' : gw.status === 'UPCOMING' ? ' (NEXT)' : ''}{fxCount > 0 ? <><span>·</span><span className="text-base leading-none">📅</span><span>{fxCount}</span></> : ''}</span>
  </button>
  );
  })}
