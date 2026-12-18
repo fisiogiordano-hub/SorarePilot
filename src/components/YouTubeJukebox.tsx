@@ -5,7 +5,6 @@ export interface JukeboxTrack { id: string; title: string; videoId: string; }
 const STORAGE_TRACKS_KEY = 'sorarepilot.youtube_jukebox.tracks.v1';
 const STORAGE_CURRENT_KEY = 'sorarepilot.youtube_jukebox.current_id.v1';
 const STORAGE_MINIMIZED_KEY = 'sorarepilot.youtube_jukebox.minimized.v1';
-const STORAGE_POS_KEY = 'sorarepilot.youtube_jukebox.pos.v1';
 const STORAGE_HIDE_VIDEO_KEY = 'sorarepilot.youtube_jukebox.hide_video.v1';
 const DEFAULT_TRACKS: JukeboxTrack[] = [];
 
@@ -36,17 +35,7 @@ function clampPos(pos: BoxPos): BoxPos {
 }
 
 function loadSavedPos(): BoxPos {
-  if (typeof window === 'undefined') return { x: 16, y: 16 };
-  try {
-    const raw = window.localStorage.getItem(STORAGE_POS_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (typeof parsed?.x === 'number' && typeof parsed?.y === 'number') {
-        return clampPos({ x: parsed.x, y: parsed.y });
-      }
-    }
-  } catch {}
-  return clampPos({ x: 16, y: window.innerHeight - 360 });
+  return clampPos({ x: 180, y: 435 });
 }
 
 function loadSavedTracks(): JukeboxTrack[] {
@@ -373,3 +362,5 @@ export const YouTubeJukebox: React.FC<{
     </>
   );
 };
+
+
