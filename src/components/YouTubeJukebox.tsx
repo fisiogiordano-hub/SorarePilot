@@ -35,7 +35,7 @@ function clampPos(pos: BoxPos): BoxPos {
 }
 
 function loadSavedPos(): BoxPos {
-  return clampPos({ x: 180, y: 435 });
+  return clampPos({ x: 290, y: 435 });
 }
 
 function loadSavedTracks(): JukeboxTrack[] {
@@ -362,5 +362,6 @@ export const YouTubeJukebox: React.FC<{
     </>
   );
 };
+
 
 
