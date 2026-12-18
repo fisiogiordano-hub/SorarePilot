@@ -1,4 +1,4 @@
-
+﻿
 const SORARE_DB_NAME = 'sorare_pilot_cards_db';
 const SORARE_STORE_NAME = 'cards_store';
 const SORARE_CARDS_KEY = 'synced_cards_v1';
@@ -196,7 +196,7 @@ import {
  ChevronDown,
  Hourglass
 } from 'lucide-react';
-import { getLocalGameWeeks, getCurrentGameWeek, saveLocalGameWeeks, fetchOfficialGameWeeksFromGraphQL, fetchFixtureGamesFromGraphQL } from './lib/gameweek-service';
+import { getLocalGameWeeks, getCurrentGameWeek, saveLocalGameWeeks, fetchOfficialGameWeeksFromGraphQL, fetchFixtureGamesFromGraphQL, resolveLiveGameWeek } from './lib/gameweek-service';
 
 import LineupBuilder from './LineupBuilder';
 import ExtensionBar from './ExtensionBar';
@@ -204,6 +204,7 @@ import { startMissionsFlow } from './extension-client';
 import { sounds } from './soundEffects';
 import { translations } from './translations';
 import './vg-transitions.css';
+import { YouTubeJukebox } from './components/YouTubeJukebox';
 
 export interface SorareCard {
  id: string;
@@ -432,7 +433,7 @@ export const AssistenzaModule: React.FC<{
  title: "GRUPPO BOT AVATAR",
  url: "https://t.me/SorareAvatarBot",
  displayUrl: "t.me/SorareAvatarBot",
- icon: "🤖",
+ icon: "??",
  bgBadge: "bg-sky-500/20 text-sky-400 border-sky-500/30"
  },
  {
@@ -518,7 +519,7 @@ export const CommunityModule: React.FC<{
  title: "GRUPPO BOT AVATAR",
  url: "https://t.me/SorareAvatarBot",
  displayUrl: "t.me/SorareAvatarBot",
- icon: "🤖",
+ icon: "??",
  bgBadge: "bg-sky-500/20 text-sky-400 border-sky-500/30"
  },
  {
@@ -824,7 +825,7 @@ export const SettingModule: React.FC<SettingModuleProps> = ({
  </div>
  <div>
  <h3 className="text-base font-bold text-white">{t('gdprData') || 'I tuoi dati (GDPR)'}</h3>
- <p className="text-xs text-zinc-400">{t('gdprSubtitle') || 'I diritti previsti dal GDPR (Accesso, Portabilità e Cancellazione)'}</p>
+ <p className="text-xs text-zinc-400">{t('gdprSubtitle') || 'I diritti previsti dal GDPR (Accesso, Portabilit? e Cancellazione)'}</p>
  </div>
  </div>
 
@@ -911,6 +912,7 @@ export const HomeModule: React.FC<{
  currentLang = 'IT',
  setCurrentLang
 }) => {
+  void musicActive; void onToggleMusic;
 
  const [showSyncSuccess, setShowSyncSuccess] = useState(false);
 const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -976,13 +978,6 @@ const [userMenuOpen, setUserMenuOpen] = useState(false);
  }
  };
 
- const handleMusicToggle = () => {
- const nextState = !musicActive;
- onToggleMusic();
- if (nextState && audioActive && typeof sounds !== 'undefined') {
- setTimeout(() => sounds.playClick(), 50);
- }
- };
 
  const updateCircleHoverFromPoint = (clientX: number, clientY: number) => {
  void audioActive;
@@ -1225,7 +1220,23 @@ const [accountFlash, setAccountFlash] = useState(false);
  
 
  {/* 2. SELETTORE LINGUA, PULSANTE AUDIO E PULSANTE MUSICA IN BASSO A SINISTRA */}
- <div className="absolute bottom-0 left-0 z-30 flex items-center space-x-2 -translate-y-[3mm]">
+ <div className="absolute bottom-1.5 left-0 z-30 flex items-center space-x-2 -translate-y-[3mm] translate-x-[5mm]">
+
+ {/* PULSANTE AUDIO */}
+ <button
+ type="button"
+ onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
+ onClick={handleAudioToggle}
+ className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all shadow-none cursor-pointer border-2 ${
+ audioActive 
+ ? 'bg-[#16161a] hover:bg-[#202028] border-amber-500/50 text-amber-400 shadow-none' 
+ : 'bg-[#16161a] hover:bg-[#202028] border-zinc-800 text-zinc-500 hover:text-zinc-300'
+ }`}
+ title={audioActive ? (t('disableAudio') || 'Disattiva Audio') : (t('enableAudio') || 'Attiva Audio')}
+ >
+ {audioActive ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
+ </button>
+
  {/* SELETTORE LINGUA CON BANDIERE VETTORIALI */}
  <div className="relative">
  <button
@@ -1248,7 +1259,7 @@ const [accountFlash, setAccountFlash] = useState(false);
  </button>
 
  {langMenuOpen && (
- <div className="absolute left-0 bottom-full mb-2 w-40 bg-[#16161a] border border-[#2a2a32] rounded-2xl p-1.5 shadow-none z-50 space-y-1">
+ <div className="absolute right-0 bottom-full mb-2 w-40 bg-[#16161a] border border-[#2a2a32] rounded-2xl p-1.5 shadow-none z-50 space-y-1">
  <button
  type="button"
  onClick={() => { handleLangChange('IT'); if(audioActive) sounds.playClick(); }}
@@ -1271,7 +1282,7 @@ const [accountFlash, setAccountFlash] = useState(false);
  className={`w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeLang === 'FR' ? 'bg-indigo-600 text-white' : 'text-zinc-300 hover:bg-[#202028]'}`}
  >
  <img src="https://flagcdn.com/w40/fr.png" alt="FR" className="w-5 h-3.5 object-cover rounded shadow-none" />
- <span>Français</span>
+ <span>Fran?ais</span>
  </button>
  <button
  type="button"
@@ -1279,41 +1290,11 @@ const [accountFlash, setAccountFlash] = useState(false);
  className={`w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeLang === 'ES' ? 'bg-indigo-600 text-white' : 'text-zinc-300 hover:bg-[#202028]'}`}
  >
  <img src="https://flagcdn.com/w40/es.png" alt="ES" className="w-5 h-3.5 object-cover rounded shadow-none" />
- <span>Español</span>
+ <span>Espa?ol</span>
  </button>
  </div>
  )}
  </div>
-
- {/* PULSANTE AUDIO */}
- <button
- type="button"
- onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
- onClick={handleAudioToggle}
- className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all shadow-none cursor-pointer border-2 ${
- audioActive 
- ? 'bg-[#16161a] hover:bg-[#202028] border-amber-500/50 text-amber-400 shadow-none' 
- : 'bg-[#16161a] hover:bg-[#202028] border-zinc-800 text-zinc-500 hover:text-zinc-300'
- }`}
- title={audioActive ? (t('disableAudio') || 'Disattiva Audio') : (t('enableAudio') || 'Attiva Audio')}
- >
- {audioActive ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
- </button>
-
- {/* PULSANTE MUSICA A FIANCO DELL'AUDIO */}
- <button
- type="button"
- onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
- onClick={handleMusicToggle}
- className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all shadow-none cursor-pointer border-2 ${
- musicActive 
- ? 'bg-[#16161a] hover:bg-[#202028] border-purple-500/60 text-purple-400 shadow-none' 
- : 'bg-[#16161a] hover:bg-[#202028] border-zinc-800 text-zinc-500 hover:text-zinc-300'
- }`}
- title={musicActive ? (t('disableMusic') || 'Disattiva Musica') : (t('enableMusic') || 'Attiva Musica')}
- >
- <Music className="h-5 w-5" />
- </button>
  </div>
 
  {/* 3. LOGO CENTRALE E TITLE UNIFICATI COME UN UNICO LINK AL CANALE YOUTUBE */}
@@ -1346,7 +1327,7 @@ const [accountFlash, setAccountFlash] = useState(false);
  src="/logo.png" 
  alt="SorarePilot Logo" 
  className="w-full h-full object-cover scale-105 pointer-events-none"
- style={{ filter: 'drop-shadow(0 0 18px rgba(99, 102, 241, 0.65)) brightness(1.05) contrast(1.2)' }}
+ style={{ filter: 'drop-shadow(0 0 18px #6365f194) brightness(1.0) contrast(1.5)' }}
  onError={(e) => { e.currentTarget.style.display = 'none'; }}
  />
  </a>
@@ -1354,7 +1335,7 @@ const [accountFlash, setAccountFlash] = useState(false);
  
  <div
  className="relative z-10 -mt-45 sm:-mt-63 w-full flex justify-center pointer-events-none"
- style={{ filter: 'drop-shadow(0 6px 3px rgba(0, 0, 0, 0.98)) drop-shadow(0 12px 14px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 14px rgba(99, 102, 241, 0.65))' }}
+ style={{ filter: 'drop-shadow(0 9px 3px rgba(0, 0, 0, 0.98)) drop-shadow(0 12px 4px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 14px rgba(99, 102, 241, 0.65))' }}
  >
  <a
  href="https://www.youtube.com/@sorare.avatar"
@@ -1380,7 +1361,7 @@ const [accountFlash, setAccountFlash] = useState(false);
  src="/title.png" 
  alt="SorarePilot Title" 
  className="max-w-[650px] sm:max-w-[850px] object-contain h-auto relative z-10 pointer-events-none"
- style={{ imageRendering: 'auto', filter: 'brightness(1.5) contrast(1.1)' }}
+ style={{ imageRendering: 'auto', filter: 'brightness(1.4) contrast(1.5)' }}
  onError={(e) => { e.currentTarget.style.display = 'none'; }}
  />
  </a>
@@ -1450,16 +1431,16 @@ const [accountFlash, setAccountFlash] = useState(false);
  onClick={() => {
  if (!accountName) return;
  if (audioActive) sounds.playClick();
- setActiveTab('SELLING');
+ setActiveTab('CRAFT');
  }}
  style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
  className={`absolute top-52 -left-20 sm:top-56 sm:left-[64px] group flex flex-col items-center transition-all z-20 pointer-events-auto ${accountName ? 'hover:scale-110' : 'opacity-40'}`}
  >
- <div className="w-14 h-14 sm:w-18 sm:h-18 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-2xl group-hover:border-[#ff003c]">
- <DollarSign strokeWidth={2.8} className="h-7 w-7 sm:h-9 sm:w-9 text-[#ff003c]" style={{ filter: 'drop-shadow(0 0 12px rgba(255, 0, 60, 0.95)) drop-shadow(0 0 22px rgba(255, 0, 60, 0.65))' }} />
+ <div className="w-14 h-14 sm:w-18 sm:h-18 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-2xl group-hover:border-[#d000ff]">
+ <CraftingCapsuleIcon className="h-7 w-7 sm:h-9 sm:w-9" />
  </div>
  <span className="text-[11px] font-black text-white mt-1 uppercase tracking-wider bg-black/80 px-2 py-0.5 rounded-md border border-white/10 shadow">
- {accountName ? (t('selling') || 'Vendite') : (t('locked') || 'Bloccato')}
+ {accountName ? (t('crafting') || 'Crafting') : (t('locked') || 'Bloccato')}
  </span>
  </button>
 
@@ -1469,16 +1450,16 @@ const [accountFlash, setAccountFlash] = useState(false);
  onClick={() => {
  if (!accountName) return;
  if (audioActive) sounds.playClick();
- setActiveTab('CRAFT');
+ setActiveTab('SELLING');
  }}
  style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
  className={`absolute top-52 -right-20 sm:top-56 sm:right-[64px] group flex flex-col items-center transition-all z-20 pointer-events-auto ${accountName ? 'hover:scale-110' : 'opacity-40'}`}
  >
- <div className="w-14 h-14 sm:w-18 sm:h-18 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-2xl group-hover:border-[#d000ff]">
- <CraftingCapsuleIcon className="h-7 w-7 sm:h-9 sm:w-9" />
+ <div className="w-14 h-14 sm:w-18 sm:h-18 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-2xl group-hover:border-[#ff003c]">
+ <DollarSign strokeWidth={2.8} className="h-7 w-7 sm:h-9 sm:w-9 text-[#ff003c]" style={{ filter: 'drop-shadow(0 0 12px rgba(255, 0, 60, 0.95)) drop-shadow(0 0 22px rgba(255, 0, 60, 0.65))' }} />
  </div>
  <span className="text-[11px] font-black text-white mt-1 uppercase tracking-wider bg-black/80 px-2 py-0.5 rounded-md border border-white/10 shadow">
- {accountName ? (t('crafting') || 'Crafting') : (t('locked') || 'Bloccato')}
+ {accountName ? (t('selling') || 'Vendite') : (t('locked') || 'Bloccato')}
  </span>
  </button>
  </div>
@@ -1493,10 +1474,13 @@ interface SidebarProps {
  onLogout: () => void;
  audioActive: boolean;
  onToggleAudio: () => void;
+  musicActive: boolean;
+  onToggleMusic: () => void;
  currentLang?: 'IT' | 'EN' | 'FR' | 'ES';
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName, audioActive, currentLang = 'IT' }) => {
+const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName, audioActive, musicActive, onToggleMusic, currentLang = 'IT' }) => {
+  const jukeboxAnchorRef = React.useRef<HTMLDivElement | null>(null);
  const t = (key: string): string => { const lang = (typeof currentLang !== 'undefined' && currentLang) ? currentLang : 'IT'; const dict: any = (translations as any)?.[lang] || (translations as any)?.IT || {}; return dict[key] ?? ''; };
 
  const getItemStyle = (tab: PilotTab) => {
@@ -1516,12 +1500,12 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  // Sezioni in cui compaiono tutti i menu PRO completi
  const isProSection = ['MISSIONS', 'SCOUTING', 'ARENA', 'CALENDAR', 'SELLING', 'CRAFT', 'MY_CLUB', 'LIVE'].includes(activeTab);
 
- // In Home nessuno dei due · selezionato. Nelle altre pagine si accende quello giusto.
+ // In Home nessuno dei due ? selezionato. Nelle altre pagine si accende quello giusto.
  const isSetSelected = activeTab === 'SET';
  const isProSelected = isProSection; // Acceso solo nelle sezioni PRO (spento in HOME)
 
  return (
- <aside className="w-68 bg-[#0a0a0c] border-r border-[#222228] flex flex-col justify-between shrink-0 h-screen sticky top-0 p-4 select-none z-30 overflow-y-auto custom-scrollbar">
+ <aside className="w-68 bg-[#0a0a0c] border-r border-[#222228] flex flex-col justify-between shrink-0 h-screen sticky top-0 p-4 select-none z-30 overflow-hidden custom-scrollbar [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
  <div className="space-y-1.5">
  {/* LOGO E TASTI SET/PRO ATTACCATI IN ALTO */}
  <div className="space-y-0 px-1 pt-2">
@@ -1537,7 +1521,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  {/* Cerchio con bordo bianco/argento e glow identico alla Home */}
  <div 
  className="w-24 h-24 rounded-full overflow-hidden shrink-0 flex items-center justify-center bg-[#0a0a0c] border-[3px] border-zinc-200"
- style={{ filter: 'drop-shadow(0 0 0px rgba(99, 102, 241, 0.65)) brightness(1.1) contrast(1.05)' }}
+ style={{ filter: 'drop-shadow(0 0 2px rgba(99,102,241, 0.29)) brightness(1.1) contrast(1.05)' }}
  >
  <img 
  src="/logo.png" 
@@ -1550,7 +1534,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  {/* Scritta SorarePilot allargata e sovrapposta al bordo inferiore */}
  <div 
  className="relative z-10 -mt-16 w-full flex justify-center" 
- style={{ filter: 'drop-shadow(0 4px 1px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 14px rgba(99, 102, 241, 0.65))' }}
+ style={{ filter: 'drop-shadow(0 4px 1px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 8px rgba(99,102,241, 0.29))' }}
  >
  <img 
  src="/title.png" 
@@ -1564,7 +1548,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  </div>
 
  {/* TASTI SET E PRO NEUTRI IN HOME, CLICCABILI ENTRAMBI */}
- <div className="bg-[#121216] p-1.5 rounded-xl border border-[#222228] flex items-center justify-between text-sm font-bold text-zinc-400 mt-0">
+ <div className="bg-[#121216] p-1.5 rounded-xl border border-[#222228] flex items-center justify-between text-sm font-bold text-zinc-400 -mt-[26px] relative z-10">
  <button 
  type="button" 
  onMouseEnter={() => { if (audioActive && accountName && !isSetSelected) sounds.playHover(); }}
@@ -1603,7 +1587,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  {/* SE SIAMO IN SET, COMMUNITY, ASSISTENZA O IMPOSTAZIONI: MOSTRA SOLO IL TASTO HOME */}
  {/* TASTO HOME IN ALTO VISIBILE ANCHE NELLA PAGINA HOME */}
  {(!isUtilitySection && !isProSection) && (
- <nav className="space-y-1.5 pt-1">
+ <nav className="space-y-0.5 pt-1">
  <button
  type="button"
  onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
@@ -1611,15 +1595,15 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  if (audioActive) sounds.playClick();
  setActiveTab('HOME');
  }}
- className={`w-full px-4 py-3 rounded-xl flex items-center space-x-3.5 transition-all group cursor-pointer ${getItemStyle('HOME')}`}
+ className={`w-full px-4 py-2.5 rounded-xl flex items-center space-x-3.5 transition-all group cursor-pointer ${getItemStyle('HOME')}`}
  >
- <HomeIcon strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 22px rgba(255, 255, 255, 0.65))' }} />
+ <HomeIcon strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 7px rgba(255,255,255, 0.43)) drop-shadow(0 0 12px rgba(255,255,255, 0.29))' }} />
  <span>{t('home') || 'Home'}</span>
  </button>
  </nav>
  )}
  {isUtilitySection && (
- <nav className="space-y-1.5 pt-1">
+ <nav className="space-y-0.5 pt-1">
  <button
  type="button"
  onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
@@ -1627,9 +1611,9 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  if (audioActive) sounds.playClick();
  setActiveTab('HOME');
  }}
- className={`w-full px-4 py-3 rounded-xl flex items-center space-x-3.5 transition-all group cursor-pointer ${getItemStyle('HOME')}`}
+ className={`w-full px-4 py-2.5 rounded-xl flex items-center space-x-3.5 transition-all group cursor-pointer ${getItemStyle('HOME')}`}
  >
- <HomeIcon strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 22px rgba(255, 255, 255, 0.65))' }} />
+ <HomeIcon strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 7px rgba(255,255,255, 0.43)) drop-shadow(0 0 12px rgba(255,255,255, 0.29))' }} />
  <span>{t('home') || 'Home'}</span>
  </button>
  </nav>
@@ -1637,7 +1621,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
 
  {/* SE SIAMO IN UNA SEZIONE PRO: MOSTRA TUTTI I MENU */}
  {isProSection && (
- <nav className="space-y-1.5 pt-1">
+ <nav className="space-y-0.5 pt-1">
  <button
  type="button"
  onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
@@ -1645,9 +1629,9 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  if (audioActive) sounds.playClick();
  setActiveTab('HOME');
  }}
- className={`w-full px-4 py-3 rounded-xl flex items-center space-x-3.5 transition-all group cursor-pointer ${getItemStyle('HOME')}`}
+ className={`w-full px-4 py-2.5 rounded-xl flex items-center space-x-3.5 transition-all group cursor-pointer ${getItemStyle('HOME')}`}
  >
- <HomeIcon strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 22px rgba(255, 255, 255, 0.65))' }} />
+ <HomeIcon strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 7px rgba(255,255,255, 0.43)) drop-shadow(0 0 12px rgba(255,255,255, 0.29))' }} />
  <span>{t('home') || 'Home'}</span>
  </button>
 
@@ -1660,11 +1644,11 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  handleRestrictedTab('MISSIONS');
  }}
  style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
- className={`w-full px-4 py-3 rounded-xl flex items-center space-x-3.5 transition-all group ${
+ className={`w-full px-4 py-2.5 rounded-xl flex items-center space-x-3.5 transition-all group ${
  !accountName ? 'opacity-40' : ''
  } ${getItemStyle('MISSIONS')}`}
  >
- <Target strokeWidth={2.8} className="h-5 w-5 shrink-0 text-[#00bfff] transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px rgba(0, 191, 255, 0.95)) drop-shadow(0 0 22px rgba(0, 191, 255, 0.65))' }} />
+ <Target strokeWidth={2.8} className="h-5 w-5 shrink-0 text-[#00bfff] transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 7px rgba(0,191,255, 0.43)) drop-shadow(0 0 12px rgba(0,191,255, 0.29))' }} />
  <span>{t('missions') || 'Missions'}</span>
  {!accountName && <Lock className="h-4 w-4 ml-auto text-zinc-500" />}
  </button>
@@ -1678,11 +1662,11 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  handleRestrictedTab('SCOUTING');
  }}
  style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
- className={`w-full px-4 py-3 rounded-xl flex items-center space-x-3.5 transition-all group ${
+ className={`w-full px-4 py-2.5 rounded-xl flex items-center space-x-3.5 transition-all group ${
  !accountName ? 'opacity-40' : ''
  } ${getItemStyle('SCOUTING')}`}
  >
- <Search strokeWidth={2.8} className="h-5 w-5 shrink-0 text-[#00ff66] transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px rgba(0, 255, 102, 0.95)) drop-shadow(0 0 22px rgba(0, 255, 102, 0.65))' }} />
+ <Search strokeWidth={2.8} className="h-5 w-5 shrink-0 text-[#00ff66] transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 7px rgba(0,255,102, 0.43)) drop-shadow(0 0 12px rgba(0,255,102, 0.29))' }} />
  <span>{t('scouting') || 'Scouting'}</span>
  {!accountName && <Lock className="h-4 w-4 ml-auto text-zinc-500" />}
  </button>
@@ -1696,11 +1680,11 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  handleRestrictedTab('ARENA');
  }}
  style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
- className={`w-full px-4 py-3 rounded-xl flex items-center space-x-3.5 transition-all group ${
+ className={`w-full px-4 py-2.5 rounded-xl flex items-center space-x-3.5 transition-all group ${
  !accountName ? 'opacity-40' : ''
  } ${getItemStyle('ARENA')}`}
  >
- <Users strokeWidth={2.8} className="h-5 w-5 shrink-0 text-[#ffea00] transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px rgba(255, 234, 0, 0.95)) drop-shadow(0 0 22px rgba(255, 234, 0, 0.65))' }} />
+ <Users strokeWidth={2.8} className="h-5 w-5 shrink-0 text-[#ffea00] transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 7px rgba(255,234,0, 0.43)) drop-shadow(0 0 12px rgba(255,234,0, 0.29))' }} />
  <span>{t('lineups') || 'Lineups'}</span>
  {!accountName && <Lock className="h-4 w-4 ml-auto text-zinc-500" />}
  </button>
@@ -1714,11 +1698,11 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  handleRestrictedTab('SELLING');
  }}
  style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
- className={`w-full px-4 py-3 rounded-xl flex items-center space-x-3.5 transition-all group ${
+ className={`w-full px-4 py-2.5 rounded-xl flex items-center space-x-3.5 transition-all group ${
  !accountName ? 'opacity-40' : ''
  } ${getItemStyle('SELLING')}`}
  >
- <DollarSign strokeWidth={2.8} className="h-5 w-5 shrink-0 text-[#ff003c] transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px rgba(255, 0, 60, 0.95)) drop-shadow(0 0 22px rgba(255, 0, 60, 0.65))' }} />
+ <DollarSign strokeWidth={2.8} className="h-5 w-5 shrink-0 text-[#ff003c] transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 7px rgba(255,0,60, 0.43)) drop-shadow(0 0 12px rgba(255,0,60, 0.29))' }} />
  <span>{t('selling') || 'Selling'}</span>
  {!accountName && <Lock className="h-4 w-4 ml-auto text-zinc-500" />}
  </button>
@@ -1732,7 +1716,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  handleRestrictedTab('CRAFT');
  }}
  style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
- className={`w-full px-4 py-3 rounded-xl flex items-center space-x-3.5 transition-all group ${
+ className={`w-full px-4 py-2.5 rounded-xl flex items-center space-x-3.5 transition-all group ${
  !accountName ? 'opacity-40' : ''
  } ${getItemStyle('CRAFT')}`}
  >
@@ -1745,7 +1729,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
 
  {/* TASTI SECONDARI DELLA HOME (VISIBILI IN HOME E NELLE PAGINE DEDICATE) */}
  {(activeTab === 'HOME' || isUtilitySection) && (
- <nav className="space-y-1.5 pt-1">
+  <nav className="space-y-0.5 -mt-0.5">
  <button
  type="button"
  onMouseEnter={() => { if (accountName && audioActive) sounds.playHover(); }}
@@ -1755,11 +1739,11 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  alert(t('guideInfo') || 'Guida & info');
  }}
  style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
- className={`w-full px-4 py-3 rounded-xl flex items-center space-x-3.5 font-bold text-base transition-all group ${
+ className={`w-full px-4 py-2.5 rounded-xl flex items-center space-x-3.5 font-bold text-base transition-all group ${
  !accountName ? 'opacity-40 text-zinc-400' : 'text-[#9a9aa8] hover:bg-[#15151a] hover:text-white'
  }`}
  >
- <BookOpen strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 22px rgba(255, 255, 255, 0.65))' }} />
+ <BookOpen strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 7px rgba(255,255,255, 0.43)) drop-shadow(0 0 12px rgba(255,255,255, 0.29))' }} />
  <span>{t('guideInfo') || 'Guida & info'}</span>
  {!accountName && <Lock className="h-4 w-4 ml-auto text-zinc-500" />}
  </button>
@@ -1773,11 +1757,11 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  setActiveTab('COMMUNITY');
  }}
  style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
- className={`w-full px-4 py-3 rounded-xl flex items-center space-x-3.5 transition-all group ${
+ className={`w-full px-4 py-2.5 rounded-xl flex items-center space-x-3.5 transition-all group ${
  !accountName ? 'opacity-40 text-zinc-400 font-bold text-base' : getItemStyle('COMMUNITY')
  }`}
  >
- <MessageCircle strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 22px rgba(255, 255, 255, 0.65))' }} />
+ <MessageCircle strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 7px rgba(255,255,255, 0.43)) drop-shadow(0 0 12px rgba(255,255,255, 0.29))' }} />
  <span>{t('community') || 'Community'}</span>
  {!accountName && <Lock className="h-4 w-4 ml-auto text-zinc-500" />}
  </button>
@@ -1791,11 +1775,11 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  setActiveTab('ASSISTENZA');
  }}
  style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
- className={`w-full px-4 py-3 rounded-xl flex items-center space-x-3.5 transition-all group ${
+ className={`w-full px-4 py-2.5 rounded-xl flex items-center space-x-3.5 transition-all group ${
  !accountName ? 'opacity-40 text-zinc-400 font-bold text-base' : getItemStyle('ASSISTENZA')
  }`}
  >
- <HelpCircle strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 22px rgba(255, 255, 255, 0.65))' }} />
+ <HelpCircle strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 7px rgba(255,255,255, 0.43)) drop-shadow(0 0 12px rgba(255,255,255, 0.29))' }} />
  <span>{t('support') || 'Assistenza'}</span>
  {!accountName && <Lock className="h-4 w-4 ml-auto text-zinc-500" />}
  </button>
@@ -1809,17 +1793,58 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  setActiveTab('SETTING');
  }}
  style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
- className={`w-full px-4 py-3 rounded-xl flex items-center space-x-3.5 transition-all group ${
+ className={`w-full px-4 py-2.5 rounded-xl flex items-center space-x-3.5 transition-all group ${
  !accountName ? 'opacity-40 text-zinc-400 font-bold text-base' : getItemStyle('SETTING')
  }`}
  >
- <Settings strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 12px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 22px rgba(255, 255, 255, 0.65))' }} />
+ <Settings strokeWidth={2.8} className="h-5 w-5 shrink-0 text-white transition-all group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 7px rgba(255,255,255, 0.43)) drop-shadow(0 0 12px rgba(255,255,255, 0.29))' }} />
  <span>{t('settings') || 'Impostazioni'}</span>
  {!accountName && <Lock className="h-4 w-4 ml-auto text-zinc-500" />}
  </button>
  </nav>
  )}
  </div>
+  {activeTab === 'HOME' && Boolean(accountName) && (
+    <div ref={jukeboxAnchorRef} className="-mt-2 w-full overflow-visible relative z-20">
+      <img
+        src="/jukebox-sidebar.jpg"
+        alt="Juke Box Saturday Night"
+        className="w-full h-[290px] object-cover object-[50%_45%] translate-y-8 mix-blend-lighten select-none pointer-events-none"
+        style={{
+          WebkitMaskImage: 'radial-gradient(ellipse 84% 86% at 50% 58%, #000 72%, rgba(0,0,0,0.25) 80%, transparent 96%), linear-gradient(to bottom, #000 0%, #000 35%, #000 100%)',
+          WebkitMaskRepeat: 'no-repeat, no-repeat',
+          WebkitMaskComposite: 'source-in',
+          maskImage: 'radial-gradient(ellipse 84% 86% at 50% 58%, #000 72%, rgba(0,0,0,0.25) 80%, transparent 96%), linear-gradient(to bottom, #000 0%, #000 35%, #000 100%)',
+          maskRepeat: 'no-repeat, no-repeat',
+          maskComposite: 'intersect'
+        }}
+      />
+      <div className="absolute z-[999] pointer-events-auto" style={{ top: '4.55cm', right: '91px', transform: 'none' }}>
+        <style>{`.music-btn-hover[data-music-active="false"]:hover{background-color:#241423!important;border-color:rgba(255,56,203,0.55)!important;color:#f5a6e0!important;box-shadow:0 0 10px rgba(255,31,184,0.28),inset 0 0 6px rgba(255,56,203,0.12)!important;}`}</style>
+        <button
+          type="button"
+          data-music-active={musicActive ? "true" : "false"}
+          onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
+          onClick={onToggleMusic}
+          title={musicActive ? (t('disableMusic') || 'Disattiva Musica') : (t('enableMusic') || 'Attiva Musica')}
+          style={{
+            width: '48px',
+            height: '48px',
+            borderRadius: '16px',
+            transform: 'none',
+            backgroundColor: musicActive ? '#3a0b34' : '#16161a',
+            borderColor: musicActive ? '#ff1fb8' : '#3f3f46',
+            color: musicActive ? '#ff38cb' : '#d4d4d8',
+            boxShadow: musicActive ? '0 0 18px rgba(255, 31, 184, 0.85), inset 0 0 10px rgba(255, 56, 203, 0.35)' : 'none'
+          }}
+          className="music-btn-hover rounded-2xl flex items-center justify-center transition-colors cursor-pointer border-2"
+        >
+          <Music className="w-6 h-6" />
+        </button>
+          <YouTubeJukebox open={musicActive} onClose={onToggleMusic} anchorRef={jukeboxAnchorRef} />
+      </div>
+    </div>
+  )}
   {activeTab !== 'HOME' && activeTab !== 'MY_CLUB' && (
   <div className="pt-3 mt-2 border-t border-[#222228]">
   <button
@@ -1975,8 +2000,8 @@ const SetModule: React.FC<{
     <h2 className="text-2xl font-black tracking-tight text-white">Set - Carte Collezione</h2>
     <p className="text-xs text-zinc-400 mt-1">
       {setSubTab === 'GALLERIA'
-        ? `Collezione completa delle carte Set (${filteredSetCards.length} mostrate su ${setPoolCards.length} · ${cards.length} totali).`
-        : `Modalità Ricicla · Tutte le carte del set disponibili (${filteredSetCards.length} su ${setPoolCards.length}).`}
+        ? `Collezione completa delle carte Set (${filteredSetCards.length} mostrate su ${setPoolCards.length} ? ${cards.length} totali).`
+        : `Modalit? Ricicla ? Tutte le carte del set disponibili (${filteredSetCards.length} su ${setPoolCards.length}).`}
     </p>
   </div>
 
@@ -2018,22 +2043,22 @@ const SetModule: React.FC<{
     className="inline-flex items-center gap-2.5 bg-[#1b1c24] hover:bg-[#23242f] border border-[#2f303d] text-white text-xs font-bold px-4 py-2 rounded-lg shadow-sm cursor-pointer transition-colors"
   >
     <span>
-      {setSortBy === 'NOVITA' && 'Novità '}
-      {setSortBy === 'LEVEL_HIGH' && 'Livello più alto'}
-      {setSortBy === 'LEVEL_LOW' && 'Livello più basso'}
+      {setSortBy === 'NOVITA' && 'Novit??'}
+      {setSortBy === 'LEVEL_HIGH' && 'Livello pi? alto'}
+      {setSortBy === 'LEVEL_LOW' && 'Livello pi? basso'}
       {setSortBy === 'SPECIAL_EDITIONS' && 'Edizioni Speciali'}
       {setSortBy === 'L10_DESC' && 'Punteggio medio massimo'}
       {setSortBy === 'PLAYER_NAME' && 'Nome del giocatore'}
     </span>
-    <span className="text-[10px] text-zinc-300 leading-none">{sortMenuOpen ? '▲' : '▼'}</span>
+    <span className="text-[10px] text-zinc-300 leading-none">{sortMenuOpen ? '?' : '?'}</span>
   </button>
 
   {sortMenuOpen && (
     <div className="absolute right-0 mt-2 w-64 rounded-xl bg-[#181922] border border-[#2c2d3a] shadow-2xl py-2 z-40">
       {[
-        { id: 'NOVITA', label: 'Novità ' },
-        { id: 'LEVEL_HIGH', label: 'Livello più alto' },
-        { id: 'LEVEL_LOW', label: 'Livello più basso' },
+        { id: 'NOVITA', label: 'Novit??' },
+        { id: 'LEVEL_HIGH', label: 'Livello pi? alto' },
+        { id: 'LEVEL_LOW', label: 'Livello pi? basso' },
         { id: 'SPECIAL_EDITIONS', label: 'Edizioni Speciali' },
         { id: 'L10_DESC', label: 'Punteggio medio massimo' },
         { id: 'PLAYER_NAME', label: 'Nome del giocatore' },
@@ -2158,12 +2183,12 @@ const SetModule: React.FC<{
  )}
  </div>
  <div className="flex items-center gap-1.5 text-[11px] text-zinc-300 px-0.5 min-h-[18px]">
- <span className="text-zinc-500 font-bold leading-none"> · </span>
+ <span className="text-zinc-500 font-bold leading-none"> ? </span>
  {Number(card.priceEur || 0) > 0 ? (
  <span className="truncate font-semibold text-white">
  {Number(card.priceEth || (Number(card.priceEur) / 2800)).toFixed(4).replace('.', ',')} ETH{' '}
  <span className="text-zinc-400 font-normal">
- {Number(card.priceEur).toFixed(2).replace('.', ',')} · 
+ {Number(card.priceEur).toFixed(2).replace('.', ',')} ? 
  </span>
  </span>
  ) : (
@@ -2342,7 +2367,7 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
           body: JSON.stringify({
             token,
             missioni: extResp.missioni,
-            sourceUrl: window.location.href
+            sourceUrl: (extResp && typeof extResp.url === 'string' && extResp.url.indexOf('/missions/') !== -1) ? extResp.url : 'https://sorare.com/it/football/play/missions/play/limited'
           })
         }).catch(() => {});
       }
@@ -2364,7 +2389,6 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
         if (!m || typeof m !== 'object') return false;
         const titleStr = String(m.title || m.titolo || '').trim();
         if (!titleStr) return false;
-        if (m.completed === true || m.aasmState === 'started' || m.status === 'completed' || m.status === 'expired') return false;
         return true;
       });
       if (fetchedList.length === 0) {
@@ -2409,9 +2433,14 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
  const h: Record<string, string> = { 'Content-Type': 'application/json' };
  if (token) h.Authorization = 'Bearer ' + token;
  const r = await fetch(API_BASE_URL + '/api/submit-missions', { method: 'POST', headers: h, body: JSON.stringify({ token: token, submissions: payload }) });
- const out = await r.json();
- if (!r.ok) throw new Error(out.error ? out.error : 'Error');
- startMissionsFlow(payload.map((m, idx) => ({ id: String(idx), label: m.title ? m.title : ('Missione #' + (idx + 1)), mission: m })));
+ const out = await r.json().catch(() => ({}));
+ const queueItems = payload.map((m, idx) => ({ id: String(idx), label: m.title ? m.title : ('Missione #' + (idx + 1)), mission: m }));
+ if (!r.ok) {
+   startMissionsFlow(queueItems);
+   setSubmitStatus('Auth ' + r.status + ' (fallback estensione): ' + (out.error ? out.error : 'Error'));
+   return;
+ }
+ startMissionsFlow(queueItems);
  playInsertCoinReady(audioActive); setSubmitStatus(formatInsertCoinReady('Missioni inviate sull app'));
  } catch (err: any) { setSubmitStatus('Error: ' + err.message); } finally { setIsSubmitting(false); }
  };
@@ -3321,7 +3350,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  const handleCopySelectedQueue = async () => {
  if (selectedSaleCards.length === 0) return;
  const summary = selectedSaleCards
- .map((c: any, idx: number) => `${idx + 1}. ${c.name || c.player?.displayName || c.id} (${c.rarity || 'PRO'}) -> · ${computePreparedPrice(c).toFixed(2)} | ${bulkDurationDays}d`)
+ .map((c: any, idx: number) => `${idx + 1}. ${c.name || c.player?.displayName || c.id} (${c.rarity || 'PRO'}) -> ? ${computePreparedPrice(c).toFixed(2)} | ${bulkDurationDays}d`)
  .join('\n');
  try {
  await navigator.clipboard?.writeText(summary);
@@ -3350,7 +3379,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  setCopiedCardId(cardId);
  setTimeout(() => setCopiedCardId((prev) => (prev === cardId ? null : prev)), 1500);
  } catch {
- setSellingStatus(`Prezzo copiato: · ${formatted}`);
+ setSellingStatus(`Prezzo copiato: ? ${formatted}`);
  }
  };
 
@@ -3358,7 +3387,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  if (selectedSaleCards.length === 0) return;
  // Flusso 100% locale: nessuna chiamata all'estensione o apertura di pagine esterne
  await handleCopySelectedQueue();
- setSellingStatus(`? Coda pronta per ${selectedSaleCards.length} carte (Totale · ${preparedTotalEur.toFixed(2)}). Usa 'Copia · ' e 'Apri su Sorare ?' qui sotto.`);
+ setSellingStatus(`? Coda pronta per ${selectedSaleCards.length} carte (Totale ? ${preparedTotalEur.toFixed(2)}). Usa 'Copia ? ' e 'Apri su Sorare ?' qui sotto.`);
  };
 
 
@@ -3393,7 +3422,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  Coda Assistita
  </span>
  <span className="text-[10px] text-zinc-400">
- {selectedSaleCards.length > 0 ? `${selectedSaleCards.length} carte pronte ( · ${preparedTotalEur.toFixed(2)})` : "Seleziona le carte per preparare i prezzi"}
+ {selectedSaleCards.length > 0 ? `${selectedSaleCards.length} carte pronte ( ? ${preparedTotalEur.toFixed(2)})` : "Seleziona le carte per preparare i prezzi"}
  </span>
  </div>
  </div>
@@ -3415,7 +3444,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  <label htmlFor="sell-sort-select" className="text-xs font-black text-zinc-300 uppercase tracking-wider shrink-0">
  ORDINA PER:
  </label>
- <PilotSelect id="sell-sort-select" value={sellSortBy} onChange={(val) => { if (audioActive) sounds.playClick(); setSellSortBy(val); }} className="w-[270px] max-w-full shrink-0" buttonClassName="bg-[#0e0e12] border-[#2e2e3a] focus:border-[#ff003c] text-white text-sm font-bold rounded-xl px-4 py-2.5" options={[{ value: 'novita', label: 'Novità ' }, { value: 'punteggio_max', label: 'Punteggio Medio Massimo (L10)' }, { value: 'prezzo_max', label: 'Prezzo Massimo' }, { value: 'prezzo_min', label: 'Prezzo Minimo' }, { value: 'nome', label: 'Nome Giocatore (A-Z)' }, { value: 'sealing', label: 'Valore Sealing' }]} />
+ <PilotSelect id="sell-sort-select" value={sellSortBy} onChange={(val) => { if (audioActive) sounds.playClick(); setSellSortBy(val); }} className="w-[270px] max-w-full shrink-0" buttonClassName="bg-[#0e0e12] border-[#2e2e3a] focus:border-[#ff003c] text-white text-sm font-bold rounded-xl px-4 py-2.5" options={[{ value: 'novita', label: 'Novit? ' }, { value: 'punteggio_max', label: 'Punteggio Medio Massimo (L10)' }, { value: 'prezzo_max', label: 'Prezzo Massimo' }, { value: 'prezzo_min', label: 'Prezzo Minimo' }, { value: 'nome', label: 'Nome Giocatore (A-Z)' }, { value: 'sealing', label: 'Valore Sealing' }]} />
  </div>
  </div>
 
@@ -3456,12 +3485,12 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  {selectedSaleCards.length} selezionate
  </span>
  <span className="text-xs font-bold text-emerald-400">
- Totale stimato: · {preparedTotalEur.toFixed(2)}
+ Totale stimato: ? {preparedTotalEur.toFixed(2)}
  </span>
  </div>
 
  <div className="flex flex-wrap items-center gap-2">
- <PilotSelect value={bulkPriceMode} onChange={(val) => setBulkPriceMode(val as 'PERCENT' | 'FIXED')} className="min-w-[190px]" buttonClassName="bg-[#0e0e12] border-[#2e2e3a] text-white text-xs font-bold rounded-xl px-3 py-2" options={[{ value: 'PERCENT', label: 'Variazione % su prezzo base' }, { value: 'FIXED', label: 'Prezzo fisso ( · )' }]} />
+ <PilotSelect value={bulkPriceMode} onChange={(val) => setBulkPriceMode(val as 'PERCENT' | 'FIXED')} className="min-w-[190px]" buttonClassName="bg-[#0e0e12] border-[#2e2e3a] text-white text-xs font-bold rounded-xl px-3 py-2" options={[{ value: 'PERCENT', label: 'Variazione % su prezzo base' }, { value: 'FIXED', label: 'Prezzo fisso ( ? )' }]} />
 
  {bulkPriceMode === 'PERCENT' ? (
  <input
@@ -3479,7 +3508,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  min="0.01"
  value={bulkFixedPriceEur}
  onChange={(e) => setBulkFixedPriceEur(e.target.value)}
- placeholder="Prezzo · "
+ placeholder="Prezzo ? "
  className="w-28 bg-[#0e0e12] border border-[#2e2e3a] text-white text-xs font-bold rounded-xl px-3 py-2 outline-none"
  />
  )}
@@ -3491,7 +3520,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  onClick={handleCopySelectedQueue}
  className="px-3 py-2 rounded-xl bg-[#0e0e12] hover:bg-[#1f1f27] border border-[#2e2e3a] text-xs font-bold text-zinc-200 cursor-pointer"
  >
- {copiedQueue ? 'Coda copiata ✓' : 'Copia riepilogo'}
+ {copiedQueue ? 'Coda copiata ?' : 'Copia riepilogo'}
  </button>
 
  <button
@@ -3516,8 +3545,8 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  <div className="truncate">
  <span className="font-bold text-white">{c.name}</span>
  <span className="text-zinc-500 ml-1.5">({c.rarity})</span>
-                    <span className="text-emerald-400 font-black ml-2">·{price.toFixed(2)}</span>
-                    <span className="text-[10px] text-zinc-400 ml-1.5">({(price / 2800).toFixed(4)} ETH · ${(price / 0.92).toFixed(2)})</span>
+                    <span className="text-emerald-400 font-black ml-2">?{price.toFixed(2)}</span>
+                    <span className="text-[10px] text-zinc-400 ml-1.5">({(price / 2800).toFixed(4)} ETH ? ${(price / 0.92).toFixed(2)})</span>
  </div>
  <div className="flex items-center gap-1.5 shrink-0">
  <button
@@ -3525,7 +3554,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  onClick={() => handleCopySinglePrice(idStr, price)}
  className="px-2.5 py-1 rounded-lg bg-[#16161a] hover:bg-[#23232c] border border-[#2e2e3a] text-[11px] font-bold text-zinc-200 cursor-pointer"
  >
- {copiedCardId === idStr ? 'Copiato · ' : 'Copia · '}
+ {copiedCardId === idStr ? 'Copiato ? ' : 'Copia ? '}
  </button>
  <a
  href={getSorareCardUrl(c)}
@@ -3590,17 +3619,17 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
             {hasCost && (
               <span className="px-1.5 py-0.5 rounded bg-zinc-800/90 text-zinc-300 border border-zinc-700/70">
-                Acq. {cCost.toFixed(2)}€
+                Acq. {cCost.toFixed(2)}?
               </span>
             )}
             {hasFloor && (
               <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
-                Floor {cFloor.toFixed(2)}€
+                Floor {cFloor.toFixed(2)}?
               </span>
             )}
             {diff !== null && (
               <span className={`px-1.5 py-0.5 rounded border ${isGain ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/35" : isLoss ? "bg-rose-500/15 text-rose-300 border-rose-500/35" : "bg-zinc-800 text-zinc-300 border-zinc-700"}`}>
-                {diff >= 0 ? "+" : ""}{diff.toFixed(2)}€{pct !== null ? ` (${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%)` : ""}
+                {diff >= 0 ? "+" : ""}{diff.toFixed(2)}?{pct !== null ? ` (${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%)` : ""}
               </span>
             )}
           </div>
@@ -3648,10 +3677,10 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  const fmt = (n: number) => `${n.toFixed(2).replace('.', ',')}`;
  return (
  <span className="text-emerald-400 font-bold text-right">
- {t('priceLabel')}: {displayVal !== null ? `${fmt(displayVal)} €` : '--'}
+ {t('priceLabel')}: {displayVal !== null ? `${fmt(displayVal)} ?` : '--'}
  {delta !== null && (
  <span className={`ml-1 text-[11px] font-semibold ${delta >= 0 ? 'text-emerald-300' : 'text-rose-400'}`}>
- ({delta >= 0 ? '+' : '-'}{fmt(Math.abs(delta))} €)
+ ({delta >= 0 ? '+' : '-'}{fmt(Math.abs(delta))} ?)
  </span>
  )}
  </span>
@@ -3733,7 +3762,7 @@ const DEMO_SCOUT_PLAYERS: ScoutPlayerItem[] = [
  club: 'USG',
  league: 'Jupiler Pro League',
  status: 'TITOLARE',
- gwFixture: 'GW vs GNT · 78%',
+ gwFixture: 'GW vs GNT ? 78%',
  l10Avg: 68.4,
  nextGwScore: 74.2,
  valueRatio: 9.4,
@@ -3750,7 +3779,7 @@ const DEMO_SCOUT_PLAYERS: ScoutPlayerItem[] = [
  club: 'Cagliari',
  league: 'Serie A',
  status: 'TITOLARE',
- gwFixture: 'GW vs LEC · 84%',
+ gwFixture: 'GW vs LEC ? 84%',
  l10Avg: 65.1,
  nextGwScore: 72.8,
  valueRatio: 9.1,
@@ -3763,10 +3792,10 @@ const DEMO_SCOUT_PLAYERS: ScoutPlayerItem[] = [
  name: 'Noah Darvich',
  position: 'MID',
  age: 20,
- club: 'Barcelona Atlètic',
+ club: 'Barcelona Atl?tic',
  league: 'LaLiga / Squadre',
  status: 'IN ROTAZIONE',
- gwFixture: 'GW vs CEL · 62%',
+ gwFixture: 'GW vs CEL ? 62%',
  l10Avg: 61.8,
  nextGwScore: 69.5,
  valueRatio: 8.8,
@@ -3783,7 +3812,7 @@ const DEMO_SCOUT_PLAYERS: ScoutPlayerItem[] = [
  club: 'Tottenham',
  league: 'Premier League',
  status: 'TITOLARE',
- gwFixture: 'GW vs BOU · 81%',
+ gwFixture: 'GW vs BOU ? 81%',
  l10Avg: 71.2,
  nextGwScore: 77.6,
  valueRatio: 7.6,
@@ -3799,7 +3828,7 @@ const DEMO_SCOUT_PLAYERS: ScoutPlayerItem[] = [
  club: 'NEC Nijmegen',
  league: 'Eredivisie',
  status: 'TITOLARE',
- gwFixture: 'GW vs PEC · 79%',
+ gwFixture: 'GW vs PEC ? 79%',
  l10Avg: 66.7,
  nextGwScore: 75.4,
  valueRatio: 8.9,
@@ -3816,7 +3845,7 @@ const DEMO_SCOUT_PLAYERS: ScoutPlayerItem[] = [
  club: 'LOSC Lille',
  league: 'Ligue 1',
  status: 'TITOLARE',
- gwFixture: 'GW vs STR · 86%',
+ gwFixture: 'GW vs STR ? 86%',
  l10Avg: 69.0,
  nextGwScore: 76.1,
  valueRatio: 8.2,
@@ -3909,7 +3938,7 @@ const ScoutingModule: React.FC<{
  </div>
  </div>
  <span className="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 self-start sm:self-auto">
- Demo Locale · Solo Consultazione
+ Demo Locale ? Solo Consultazione
  </span>
  </div>
 
@@ -3927,7 +3956,7 @@ const ScoutingModule: React.FC<{
  onClick={() => setPreset('VALUE')}
  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border ${preset === 'VALUE' ? 'bg-emerald-500/20 text-[#00ff66] border-[#00ff66]/60 shadow-[0_0_14px_rgba(0,255,102,0.35)]' : 'bg-[#0e0e12] text-zinc-300 border-[#2a2a32] hover:border-zinc-500'}`}
  >
- Occasioni miglior rapporto qualità /prezzo
+ Occasioni miglior rapporto qualit? /prezzo
  </button>
  <button
  type="button"
@@ -3992,7 +4021,7 @@ const ScoutingModule: React.FC<{
  <div className="bg-[#16161a] border border-[#2a2a32] rounded-2xl overflow-hidden shadow-xl">
  <div className="px-6 py-4 border-b border-[#262630] flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
  <span>Mostra risultati <strong className="text-white">{filteredPlayers.length}</strong> (anteprima demo locale)</span>
- <span>Ordine: {preset === 'VALUE' ? 'Miglior qualità /prezzo' : preset === 'NEXT_GW' ? 'Proiezione prossima GW' : preset === 'AUCTIONS' ? 'Aste attive' : 'Standard'}</span>
+ <span>Ordine: {preset === 'VALUE' ? 'Miglior qualit? /prezzo' : preset === 'NEXT_GW' ? 'Proiezione prossima GW' : preset === 'AUCTIONS' ? 'Aste attive' : 'Standard'}</span>
  </div>
  <div className="divide-y divide-[#22222b]">
  {filteredPlayers.map((player: ScoutPlayerItem) => (
@@ -4002,7 +4031,7 @@ const ScoutingModule: React.FC<{
  <span className="font-bold text-white text-sm">{player.name}</span>
  <span className="px-2 py-0.5 rounded bg-[#0e0e12] border border-[#2a2a32] text-[10px] font-bold text-zinc-300">{player.position}</span>
  </div>
- <div className="text-xs text-zinc-400 mt-0.5">{player.club} · {player.age} anni · {player.league}</div>
+ <div className="text-xs text-zinc-400 mt-0.5">{player.club} ? {player.age} anni ? {player.league}</div>
  </div>
 
  <div className="flex items-center gap-4">
@@ -4027,13 +4056,13 @@ const ScoutingModule: React.FC<{
  <div className="text-sm font-black text-emerald-400">{player.nextGwScore.toFixed(1)}</div>
  </div>
  <div className="text-right">
- <div className="text-[11px] text-zinc-400 uppercase">Qualità / Prezzo</div>
+ <div className="text-[11px] text-zinc-400 uppercase">Qualit? / Prezzo</div>
  <div className="text-sm font-black text-amber-300">{player.valueRatio.toFixed(1)}x</div>
  </div>
  <div className="text-right min-w-[92px]">
  <div className="text-[11px] text-zinc-400 uppercase">{player.isAuction ? `Asta (${player.auctionEndsIn})` : 'Prezzo stim.'}</div>
-                    <div className="text-sm font-bold text-white">·{player.priceEur.toFixed(2)}</div>
-                    <div className="text-[10px] text-zinc-400">{(player.priceEur / 2800).toFixed(4)} ETH · ${(player.priceEur / 0.92).toFixed(2)}</div>
+                    <div className="text-sm font-bold text-white">?{player.priceEur.toFixed(2)}</div>
+                    <div className="text-[10px] text-zinc-400">{(player.priceEur / 2800).toFixed(4)} ETH ? ${(player.priceEur / 0.92).toFixed(2)}</div>
  </div>
  </div>
  </div>
@@ -4261,6 +4290,7 @@ function App() {
 } catch { return []; }
  });
   const [syncedActiveLineups, setSyncedActiveLineups] = useState<any[]>([]);
+  const manualCalSelectionRef = useRef(false);
   const [selectedCalGw, setSelectedCalGw] = useState<any>(() => {
  try { return getCurrentGameWeek(); } catch { return null; }
  });
@@ -4410,91 +4440,9 @@ function App() {
  });
  const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
- const [currentTrackIndex, setCurrentTrackIndex] = useState<number>(0);
- const audioRef = useRef<HTMLAudioElement | null>(null);
-
- const playlist = [
- '/audio/1.mp3',
- '/audio/2.mp3',
- '/audio/3.mp3',
- '/audio/4.mp3',
- '/audio/5.mp3',
- '/audio/6.mp3',
- '/audio/7.mp3',
- '/audio/8.mp3',
- '/audio/9.mp3'
- ];
-
- const CONSTANT_MUSIC_VOLUME = 0.15;
-
- const applyConstantVolume = (audio: HTMLAudioElement | null) => {
- void notifications;
- if (!audio) return;
- audio.volume = CONSTANT_MUSIC_VOLUME;
+ const resetPlaylistToStart = (_shouldPause = true) => {
+ // Motore MP3 locale dismesso: riproduzione delegata a YouTubeJukebox.
  };
-
- const resetPlaylistToStart = (shouldPause = true) => {
- setCurrentTrackIndex(0);
- const audio = audioRef.current;
- if (audio) {
- if (shouldPause) {
- audio.pause();
- }
- const firstTrack = playlist[0];
- if (!audio.src.endsWith(firstTrack)) {
- audio.src = firstTrack;
- }
- audio.currentTime = 0;
- applyConstantVolume(audio);
- }
- };
-
- useEffect(() => {
- const startIndex = playlist.length > 0 ? Math.floor(Math.random() * playlist.length) : 0;
- setCurrentTrackIndex(startIndex);
- const audio = new Audio();
- audio.preload = 'metadata';
- audio.src = playlist[startIndex] ?? playlist[0];
- applyConstantVolume(audio);
- const handleVolumeLock = () => applyConstantVolume(audio);
- audio.addEventListener('loadedmetadata', handleVolumeLock);
- audio.addEventListener('play', handleVolumeLock);
- audio.onended = () => {
- setCurrentTrackIndex((prev) => {
- if (playlist.length <= 1) return 0;
- let next = Math.floor(Math.random() * playlist.length);
- if (next === prev) next = (prev + 1) % playlist.length;
- return next;
- });
- };
- audioRef.current = audio;
-
- return () => {
- audio.removeEventListener('loadedmetadata', handleVolumeLock);
- audio.removeEventListener('play', handleVolumeLock);
- audio.onended = null;
- audio.pause();
- audio.src = '';
- audioRef.current = null;
- };
- }, []);
-
- useEffect(() => {
- const audio = audioRef.current;
- if (!audio) return;
- applyConstantVolume(audio);
- if (musicActive) {
- const targetSrc = playlist[currentTrackIndex];
- if (!audio.src.endsWith(targetSrc)) {
- audio.src = targetSrc;
- audio.currentTime = 0;
- }
- applyConstantVolume(audio);
- audio.play().catch(err => console.log('Errore riproduzione musica:', err));
- } else {
- audio.pause();
- }
- }, [musicActive, currentTrackIndex]);
  const [_isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
  return Boolean(localStorage.getItem('sorare_auth_token') || localStorage.getItem('sorare_token'));
  });
@@ -4724,53 +4672,32 @@ function App() {
   void fixtureWeatherMap;
   void setFixtureWeatherMap;
 
- useEffect(() => {
-    if (activeTab !== 'CALENDAR') return;
+  useEffect(() => {
+    if (activeTab !== 'CALENDAR') {
+      manualCalSelectionRef.current = false;
+      return;
+    }
     let active = true;
 
-    const pickLiveGw = (list: any[]) => {
-      if (!Array.isArray(list) || list.length === 0) return null;
-      const byAasm = list.find((g: any) => ['started', 'opened'].includes(String(g?.aasmState || '').toLowerCase()));
-      if (byAasm) return byAasm;
-
-      const now = Date.now();
-      const scored = list.map((g: any) => {
-        const fxList = Array.isArray(g?.fixtures) ? g.fixtures : [];
-        const dates = fxList
-          .map((f: any) => Date.parse(f?.date || f?.startDate || f?.gameWeek?.startDate || ''))
-          .filter((t: number) => !Number.isNaN(t));
-        const minDate = dates.length > 0 ? Math.min(...dates) : Infinity;
-        const maxDate = dates.length > 0 ? Math.max(...dates) : -Infinity;
-        const isSpanningNow = minDate <= now + 86400000 && maxDate >= now - 86400000;
-        return {
-          gw: g,
-          isSpanningNow: isSpanningNow ? 1 : 0,
-          fxCount: fxList.length,
-          num: Number(g?.number) || 0
-        };
-      });
-
-      scored.sort((a, b) => {
-        if (b.isSpanningNow !== a.isSpanningNow) return b.isSpanningNow - a.isSpanningNow;
-        if (b.fxCount !== a.fxCount) return b.fxCount - a.fxCount;
-        return b.num - a.num;
-      });
-
-      if (scored[0] && scored[0].fxCount > 0) return scored[0].gw;
-      return list.find((g: any) => g?.status === 'OPEN') || getCurrentGameWeek() || list[0] || null;
-    };
-
     const run = async () => {
-      let currentList = Array.isArray(calGameWeeks) ? calGameWeeks : [];
-      const initialLive = pickLiveGw(currentList);
-      if (initialLive && selectedCalGw?.id !== 'ALL_GWS' && selectedCalGw?.id !== initialLive.id) {
+      const currentList = Array.isArray(calGameWeeks) ? calGameWeeks : [];
+      const initialLive = resolveLiveGameWeek(currentList);
+      if (initialLive && !manualCalSelectionRef.current && selectedCalGw?.id !== 'ALL_GWS') {
         setSelectedCalGw(initialLive);
       }
 
-      if (activeTab === 'CALENDAR' || currentList.length === 0) {
-        await fetchOfficialGameWeeksFromGraphQL();
+      if (currentList.length === 0 || !manualCalSelectionRef.current) {
+        const fetched = await fetchOfficialGameWeeksFromGraphQL();
+        if (!active) return;
+        const latestList = Array.isArray(fetched) && fetched.length > 0 ? fetched : getLocalGameWeeks();
+        if (Array.isArray(latestList) && latestList.length > 0) {
+          setCalGameWeeks(latestList);
+        }
+        const refreshedLive = resolveLiveGameWeek(latestList);
+        if (refreshedLive && !manualCalSelectionRef.current && selectedCalGw?.id !== 'ALL_GWS') {
+          setSelectedCalGw(refreshedLive);
+        }
       }
-      if (!active) return;
     };
 
     run();
@@ -4914,7 +4841,7 @@ function App() {
       const stripped = clubName
         .replace(/^(FC|CF|AC|AS|SC|SV|FK|SK|RC|CD|SD|UD|CA|1\.|VfB|VfL|RB|TSG|US|SS|SSC|AFC|SL|BSC|KRC|RSC|RCD)\s+/i, '')
         .replace(/\b(United|City|Hotspur|Albion|Wanderers|Rovers|Athletic|Atletico|Sporting|Calcio|Club|CF|FC|AC|SC|AFC|B|II|U21|U23|Women|Femminile|Femenino)\b/gi, '')
-        .replace(/[-–/]+/g, ' ')
+        .replace(/[-?/]+/g, ' ')
         .trim();
       add(stripped);
       const words = stripped.split(/\s+/).filter((w) => w.length >= 3);
@@ -5090,7 +5017,7 @@ function App() {
             const wmoCode = Number(fcData.hourly.weather_code?.[slotIdx] ?? 0);
             return {
               condition: mapWmoToCondition(wmoCode),
-              temp: typeof tempNum === 'number' ? (Math.round(tempNum) + '°C') : ('--°C'),
+              temp: typeof tempNum === 'number' ? (Math.round(tempNum) + '?C') : ('--?C'),
               rain: typeof rainNum === 'number' ? (Math.round(rainNum) + '%') : '--%',
               wind: typeof windNum === 'number' ? (Math.round(windNum) + ' km/h') : '-- km/h',
             };
@@ -5244,26 +5171,22 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  accumulatedGameWeeks = mergeGameWeeks(accumulatedGameWeeks, data.officialGameWeeks);
  saveLocalGameWeeks(accumulatedGameWeeks);
  setCalGameWeeks(accumulatedGameWeeks);
- setSelectedCalGw((prevSel: any) => {
- if (prevSel?.id === 'ALL_GWS') {
- return {
- id: 'ALL_GWS',
- name: 'Tutte le Game Week',
- fixtures: sortFixturesByDate(accumulatedGameWeeks.flatMap((g: any) => g.fixtures || []))
- };
- }
- if (prevSel?.id) {
- const updatedMatch = accumulatedGameWeeks.find((g: any) => g?.id === prevSel.id);
- if (updatedMatch) return updatedMatch;
- }
- const bestGw = [...accumulatedGameWeeks].sort((a: any, b: any) => {
-        const fxA = Array.isArray(a?.fixtures) ? a.fixtures.length : 0;
-        const fxB = Array.isArray(b?.fixtures) ? b.fixtures.length : 0;
-        if (fxB !== fxA) return fxB - fxA;
-        return (Number(b?.number) || 0) - (Number(a?.number) || 0);
-      })[0];
-      return bestGw || accumulatedGameWeeks.find((g: any) => g?.status === 'OPEN') || accumulatedGameWeeks[0] || prevSel;
- });
+        setSelectedCalGw((prevSel: any) => {
+          if (prevSel?.id === 'ALL_GWS') {
+            return {
+              id: 'ALL_GWS',
+              name: 'Tutte le Game Week',
+              fixtures: sortFixturesByDate(accumulatedGameWeeks.flatMap((g: any) => g.fixtures || []))
+            };
+          }
+          const liveGw = resolveLiveGameWeek(accumulatedGameWeeks);
+          if (liveGw) return liveGw;
+          if (prevSel?.id) {
+            const updatedMatch = accumulatedGameWeeks.find((g: any) => g?.id === prevSel.id);
+            if (updatedMatch) return updatedMatch;
+          }
+          return accumulatedGameWeeks[0] || prevSel;
+        });
  }
    const nonFootballSportPattern = /\b(nba|basketball|basket|wnba|mlb|baseball|nfl|american[\s_-]*football|nhl|hockey|point\s*guard|shooting\s*guard|small\s*forward|power\s*forward|center)\b|\/nba\/|nba-card|basketball-card/i;
    const nbaPosSet = new Set(['pg', 'sg', 'sf', 'pf', 'c', 'point guard', 'shooting guard', 'small forward', 'power forward', 'center']);
@@ -5382,7 +5305,7 @@ if (accumulatedCards.length > 0) {
  } catch (err) {
  console.error('Errore durante il download:', err);
  if (!silent) {
- setSyncMessage('❌ Errore sincronizzazione carte');
+ setSyncMessage('? Errore sincronizzazione carte');
  await new Promise(resolve => setTimeout(resolve, 1000));
  }
  } finally {
@@ -5415,6 +5338,8 @@ if (accumulatedCards.length > 0) {
  onLogout={handleLogout} 
  audioActive={audioActive}
  onToggleAudio={handleToggleAudio}
+  musicActive={musicActive}
+  onToggleMusic={handleToggleMusic}
  currentLang={currentLang}
  />
 
@@ -5899,7 +5824,7 @@ if (accumulatedCards.length > 0) {
                   <label htmlFor="gallery-sort-select" className="text-xs font-black text-zinc-300 uppercase tracking-wider shrink-0">
                     ORDINA PER:
                   </label>
-                  <PilotSelect id="gallery-sort-select" value={clubSortBy} onChange={(val) => { setClubSortBy(val); }} className="w-[270px] max-w-full shrink-0" buttonClassName="bg-[#0e0e12] border-[#2e2e3a] focus:border-amber-500 text-white text-sm font-bold rounded-xl px-4 py-2.5" options={[{ value: 'novita', label: 'Novità ' }, { value: 'punteggio_max', label: 'Punteggio Medio Massimo (L10)' }, { value: 'prezzo_max', label: 'Prezzo Massimo' }, { value: 'prezzo_min', label: 'Prezzo Minimo' }, { value: 'nome', label: 'Nome Giocatore (A-Z)' }, { value: 'sealing', label: 'Valore Sealing' }]} />
+                  <PilotSelect id="gallery-sort-select" value={clubSortBy} onChange={(val) => { setClubSortBy(val); }} className="w-[270px] max-w-full shrink-0" buttonClassName="bg-[#0e0e12] border-[#2e2e3a] focus:border-amber-500 text-white text-sm font-bold rounded-xl px-4 py-2.5" options={[{ value: 'novita', label: 'Novit? ' }, { value: 'punteggio_max', label: 'Punteggio Medio Massimo (L10)' }, { value: 'prezzo_max', label: 'Prezzo Massimo' }, { value: 'prezzo_min', label: 'Prezzo Minimo' }, { value: 'nome', label: 'Nome Giocatore (A-Z)' }, { value: 'sealing', label: 'Valore Sealing' }]} />
                 </div>
               )}
  </div>
@@ -5909,7 +5834,7 @@ if (accumulatedCards.length > 0) {
  <div className="flex-1 min-w-[220px]">
  <input
  type="text"
- placeholder={translations[currentLang]?.filterPlayerOrTeam || '🔍 Filtra per giocatore o squadra...'}
+ placeholder={translations[currentLang]?.filterPlayerOrTeam || '?? Filtra per giocatore o squadra...'}
  value={playerSearchQuery}
  onChange={(e) => setPlayerSearchQuery(e.target.value)}
  className="w-full bg-[#0e0e12] text-white text-xs font-bold border border-[#282834] rounded-lg px-3 py-2 focus:outline-none focus:border-amber-500 transition-colors"
@@ -5982,8 +5907,8 @@ if (accumulatedCards.length > 0) {
  </div>
  {galleryOpenGroups.GIOCATORE && (
  <div onClick={(e) => e.stopPropagation()} className="mt-2.5 space-y-2 text-xs cursor-default">
- <input type="number" value={galleryFilters.age} onChange={(e) => setGalleryFilterVal('age', e.target.value)} placeholder="Età" className="w-full bg-[#18181f] border border-[#2c2c38] rounded-lg px-2.5 py-1.5 text-white placeholder:text-zinc-500 outline-none focus:border-amber-500" />
- <input type="text" list="gallery-nat-list" value={galleryFilters.nationality} onChange={(e) => setGalleryFilterVal('nationality', e.target.value)} placeholder="Nazionalità" className="w-full bg-[#18181f] border border-[#2c2c38] rounded-lg px-2.5 py-1.5 text-white placeholder:text-zinc-500 outline-none focus:border-amber-500" />
+ <input type="number" value={galleryFilters.age} onChange={(e) => setGalleryFilterVal('age', e.target.value)} placeholder="Et?" className="w-full bg-[#18181f] border border-[#2c2c38] rounded-lg px-2.5 py-1.5 text-white placeholder:text-zinc-500 outline-none focus:border-amber-500" />
+ <input type="text" list="gallery-nat-list" value={galleryFilters.nationality} onChange={(e) => setGalleryFilterVal('nationality', e.target.value)} placeholder="Nazionalit?" className="w-full bg-[#18181f] border border-[#2c2c38] rounded-lg px-2.5 py-1.5 text-white placeholder:text-zinc-500 outline-none focus:border-amber-500" />
  <datalist id="gallery-nat-list">
  {Array.from(new Set((cards || []).map((c: any) => c?.nationality || c?.country).filter(Boolean))).slice(0, 100).map((item: any) => (
  <option key={String(item)} value={String(item)} />
@@ -6168,7 +6093,7 @@ if (accumulatedCards.length > 0) {
  </span>
  </div>
  <div className="flex items-center gap-1.5 text-[11px] text-zinc-300 px-0.5 min-h-[18px]">
- <span className="text-zinc-500 font-bold leading-none"> · </span>
+ <span className="text-zinc-500 font-bold leading-none"> ? </span>
                   {(() => {
                     const galEur = Number(card.priceEur || card.floorPriceEur || card.marketValueEur || card.lastPriceEur || 0);
                     if (!(galEur > 0)) return null;
@@ -6176,7 +6101,7 @@ if (accumulatedCards.length > 0) {
                     const galUsd = Number(card.priceUsd || (galEur / 0.92)).toFixed(2).replace('.', ',');
                     return (
                       <span className="truncate font-semibold text-white">
-                        {galEth} ETH <span className="text-zinc-400 font-normal">·€{galEur.toFixed(2).replace('.', ',')} ·· ${galUsd}</span>
+                        {galEth} ETH <span className="text-zinc-400 font-normal">??{galEur.toFixed(2).replace('.', ',')} ?? ${galUsd}</span>
                       </span>
                     );
                   })()}
@@ -6266,7 +6191,7 @@ if (accumulatedCards.length > 0) {
  <p className="text-xs text-zinc-400 mt-1">
  {trainingSubTab === 'NEAR_LEVEL_UP'
  ? 'Carte a cui manca meno XP per salire di livello.'
- : 'Carte con il miglior rapporto tra qualità (media punteggi + rarità · ) ed XP necessari.'}
+ : 'Carte con il miglior rapporto tra qualit? (media punteggi + rarit? ? ) ed XP necessari.'}
  </p>
  </div>
  <div className="flex flex-wrap gap-2">
@@ -6282,7 +6207,7 @@ if (accumulatedCards.length > 0) {
  onClick={() => { if (audioActive) sounds.playClick(); setTrainingSubTab('QUALITY_XP_RATIO'); }}
  className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${trainingSubTab === 'QUALITY_XP_RATIO' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50' : 'bg-[#0e0e12] text-zinc-400 border-[#282834] hover:text-white'}`}
  >
- Qualità / XP necessari
+ Qualit? / XP necessari
  </button>
  </div>
  </div>
@@ -6311,7 +6236,7 @@ if (accumulatedCards.length > 0) {
                       </span>
                     </div>
                     <p className="text-[10px] text-zinc-400 truncate">
-                      {card.team} · {card.position} · {card.rarity}
+                      {card.team} ? {card.position} ? {card.rarity}
                     </p>
                     <div className="flex items-center justify-between text-[11px] pt-0.5">
                       <span className="text-zinc-400">Mancano: <strong className="text-white">{xpRemaining} XP</strong></span>
@@ -6322,7 +6247,7 @@ if (accumulatedCards.length > 0) {
                     </div>
                     <div className="flex items-center justify-between text-[10px] text-zinc-400 pt-0.5">
                       <span>L10: <strong className="text-zinc-200">{Number(card.l10Average || 0).toFixed(1)}</strong></span>
-                      <span>Qualità: <strong className="text-zinc-200">{qualityScore}</strong></span>
+                      <span>Qualit?: <strong className="text-zinc-200">{qualityScore}</strong></span>
                       <span><strong className="text-amber-300">{progressPct}%</strong></span>
                     </div>
                   </div>
@@ -6379,12 +6304,12 @@ if (accumulatedCards.length > 0) {
  const isGoalkeeper = String(c?.position || '').toLowerCase() === 'goalkeeper' || String(c?.position || '').toUpperCase() === 'GK';
  const qualifiesToUnseal = isSealed && lockedOver14Days && ((isOlderPlayer && playsContinuously && goodOrHighScores) || (Boolean(c?.inSeason) && isPlaying) || (isGoalkeeper && isPlaying));
  const statusNote = qualifiesToUnseal
- ? (isGoalkeeper ? 'Portiere attivo · Sblocco >14gg' : c?.inSeason ? 'In-Season attivo · Sblocco >14gg' : 'Profilo maturo/alto · Sblocco >14gg')
+ ? (isGoalkeeper ? 'Portiere attivo ? Sblocco >14gg' : c?.inSeason ? 'In-Season attivo ? Sblocco >14gg' : 'Profilo maturo/alto ? Sblocco >14gg')
  : qualifiesToSeal
- ? (lowOrNoPlay ? `Under 23 poco attivo · ${sealingPoints} pt` : `Under 23 punteggi bassi · ${sealingPoints} pt`)
+ ? (lowOrNoPlay ? `Under 23 poco attivo ? ${sealingPoints} pt` : `Under 23 punteggi bassi ? ${sealingPoints} pt`)
  : recoverablePoints > 0
  ? `Recuperabili +${recoverablePoints} pt (era ${prevSealing} pt)`
- : `${String(c?.team || '')} · ${String(c?.position || '')} · ${String(c?.rarity || '')}`;
+ : `${String(c?.team || '')} ? ${String(c?.position || '')} ? ${String(c?.rarity || '')}`;
  return {
  card: c,
  sealingPoints,
@@ -6520,19 +6445,19 @@ if (accumulatedCards.length > 0) {
  {sealingPoints} pt
  </span>
  <span className="text-[10px] font-bold text-emerald-300 truncate">
- {vaultSubTab === 'BEST_RATIO' ? (String(ptsPerEur) + " pt/€") : vaultSubTab === 'RECOVERABLE_POINTS' ? ("+" + String(recoverablePoints) + " pt") : ("L10 " + String(Number(card.l10Average || 0).toFixed(1)))}
+ {vaultSubTab === 'BEST_RATIO' ? (String(ptsPerEur) + " pt/?") : vaultSubTab === 'RECOVERABLE_POINTS' ? ("+" + String(recoverablePoints) + " pt") : ("L10 " + String(Number(card.l10Average || 0).toFixed(1)))}
  </span>
  </div>
  <div className="flex items-center justify-between text-[10px] text-zinc-300 px-0.5">
  <span>Floor</span>
  <strong className="text-white">
- €{effectiveEur.toFixed(2)}{hasRealPrice ? "" : " (stima)"}
+ ?{effectiveEur.toFixed(2)}{hasRealPrice ? "" : " (stima)"}
  </strong>
  </div>
                   <div className="flex items-center justify-between text-[10px] text-zinc-400 px-0.5">
                     <span>ETH / USD</span>
                     <span className="text-zinc-200 font-semibold">
-                      {(Number(card.priceEth || (effectiveEur / 2800))).toFixed(4)} ETH · ${Number(card.priceUsd || card.floorPriceUsd || (effectiveEur / 0.92)).toFixed(2)}
+                      {(Number(card.priceEth || (effectiveEur / 2800))).toFixed(4)} ETH ? ${Number(card.priceUsd || card.floorPriceUsd || (effectiveEur / 0.92)).toFixed(2)}
                     </span>
                   </div>
  <p className="text-[10px] text-zinc-400 truncate px-0.5">
@@ -6593,14 +6518,14 @@ if (accumulatedCards.length > 0) {
  <div className="flex items-center gap-2.5 overflow-x-auto pb-1 -ml-1">
               <button
  type="button"
- onClick={() => setSelectedCalGw({ id: 'ALL_GWS', name: 'Tutte le Game Week', fixtures: sortFixturesByDate(calGameWeeks.flatMap((g: any) => g.fixtures || [])) })}
+ onClick={() => { manualCalSelectionRef.current = true; setSelectedCalGw({ id: 'ALL_GWS', name: 'Tutte le Game Week', fixtures: sortFixturesByDate(calGameWeeks.flatMap((g: any) => g.fixtures || [])) }); }}
  className={`px-4 py-2.5 rounded-xl border text-sm leading-snug font-semibold whitespace-nowrap transition-all ${
                   selectedCalGw?.id === 'ALL_GWS'
  ? 'bg-emerald-500/15 border-emerald-400 text-emerald-300'
  : 'bg-[#0e0e12] border-[#2a2a32] text-zinc-400 hover:text-white'
  }`}
  >
- <span className="inline-flex items-center gap-1.5 font-semibold"><span>Tutte</span><span>·</span><span className="text-base leading-none">📅</span><span>{calGameWeeks.reduce((acc: number, g: any) => acc + ((g.fixtures || []).length), 0)}</span></span>
+ <span className="inline-flex items-center gap-1.5 font-semibold"><span>Tutte</span><span>?</span><span className="text-base leading-none">??</span><span>{calGameWeeks.reduce((acc: number, g: any) => acc + ((g.fixtures || []).length), 0)}</span></span>
  </button>
  {calGameWeeks.map((gw: any) => {
  const isSelected = selectedCalGw?.id === gw.id;
@@ -6617,17 +6542,38 @@ if (accumulatedCards.length > 0) {
  const updated = calGameWeeks.map((item: any) => item.id === gw.id ? { ...item, fixtures: games } : item);
  setCalGameWeeks(updated);
  saveLocalGameWeeks(updated);
- setSelectedCalGw({ ...gw, fixtures: games });
+ manualCalSelectionRef.current = true; setSelectedCalGw({ ...gw, fixtures: games });
  }
  }
  }}
  className={`px-4 py-2.5 rounded-xl border text-sm leading-snug font-semibold whitespace-nowrap transition-all ${
-                  isSelected
- ? 'bg-emerald-500/15 border-emerald-400 text-emerald-300'
- : 'bg-[#0e0e12] border-[#2a2a32] text-zinc-400 hover:text-white'
+                  (() => {
+                    if (!isSelected) return 'bg-[#0e0e12] border-[#2a2a32] text-zinc-400 hover:text-white';
+                    const nowTs = Date.now();
+                    const scoreGw = (item: any) => {
+                      const s = String(item?.status || '').toUpperCase();
+                      const a = String(item?.aasmState || '').toLowerCase();
+                      const explicitLive = s === 'OPEN' || a === 'started' || a === 'opened' || a === 'live' ? 100 : 0;
+                      const startTs = Date.parse(item?.startDate || '');
+                      const endTs = Date.parse(item?.endDate || '');
+                      const inWindow = !Number.isNaN(startTs) && !Number.isNaN(endTs) && nowTs >= startTs && nowTs <= endTs ? 50 : 0;
+                      const num = Number(item?.number) || 0;
+                      return explicitLive + inWindow + (num > 0 ? (1000 - num) * 0.001 : 0);
+                    };
+                    const liveCandidates = (Array.isArray(calGameWeeks) ? calGameWeeks : []).filter((item: any) => {
+                      const s = String(item?.status || '').toUpperCase();
+                      const a = String(item?.aasmState || '').toLowerCase();
+                      return s === 'OPEN' || a === 'started' || a === 'opened' || a === 'live';
+                    });
+                    const winnerLive = [...liveCandidates].sort((a: any, b: any) => scoreGw(b) - scoreGw(a))[0];
+                    const isLiveGw = Boolean(winnerLive && String(winnerLive.id) === String(gw?.id));
+                    return isLiveGw
+                      ? 'bg-red-500/15 border-red-400 text-red-300'
+                      : 'bg-emerald-500/15 border-emerald-400 text-emerald-300';
+                  })()
  }`}
  >
- <span className="inline-flex items-center gap-1.5 font-semibold">{gw.number ? `GW ${gw.number}` : gw.name}{gw.status === 'OPEN' ? ' ' : gw.status === 'UPCOMING' ? ' (NEXT)' : ''}{fxCount > 0 ? <><span>·</span><span className="text-base leading-none">📅</span><span>{fxCount}</span></> : ''}</span>
+ <span className="inline-flex items-center gap-1.5 font-semibold">{gw.number ? `GW ${gw.number}` : gw.name}{gw.status === 'OPEN' ? ' ' : gw.status === 'UPCOMING' ? ' (NEXT)' : ''}{fxCount > 0 ? <><span>?</span><span className="text-base leading-none">??</span><span>{fxCount}</span></> : ''}</span>
  </button>
  );
  })}
@@ -6640,7 +6586,7 @@ if (accumulatedCards.length > 0) {
  <div>
  <h3 className="text-lg font-bold text-white">Match-up</h3>
  <p className="text-xs text-zinc-400">
- {selectedCalGw ? `${String(selectedCalGw.name || '').replace(/game\s*week/gi, 'Game Week')} · ${(selectedCalGw.fixtures || []).length} incontri in programma` : 'Nessuna Game Week selezionata'}
+ {selectedCalGw ? `${String(selectedCalGw.name || '').replace(/game\s*week/gi, 'Game Week')} ? ${(selectedCalGw.fixtures || []).length} incontri in programma` : 'Nessuna Game Week selezionata'}
  </p>
  </div>
  </div>
@@ -6659,7 +6605,7 @@ if (accumulatedCards.length > 0) {
  const fxKey = fx?.id !== undefined && fx?.id !== null && String(fx.id).trim() !== ''
       ? String(fx.id)
       : `${String(fx?.homeTeam || '')}__${String(fx?.awayTeam || '')}__${String(fx?.date || '')}__${idx}`;
-    const w = fixtureWeatherMap[fxKey] || { condition: 'Dato non disponibile', temp: '--°C', wind: '-- km/h', rain: '--%' };
+    const w = fixtureWeatherMap[fxKey] || { condition: 'Dato non disponibile', temp: '--?C', wind: '-- km/h', rain: '--%' };
  const renderWeatherIcon = (cond: string) => {
  if (cond === 'Sereno') {
  return (

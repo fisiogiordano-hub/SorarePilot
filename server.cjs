@@ -1,4 +1,4 @@
-﻿require('dotenv').config();
+require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
@@ -19,7 +19,7 @@ const SORARE_CLIENT_ID = process.env.SORARE_CLIENT_ID || '';
 const SORARE_CLIENT_SECRET = process.env.SORARE_CLIENT_SECRET || '';
 const SORARE_REDIRECT_URI = process.env.SORARE_REDIRECT_URI || '';
 
-// Parametri di scalabilitÃƒÆ’Ã‚Â  e cache configurabili via env
+// Parametri di scalabilitÃƒÂ  e cache configurabili via env
 const SORARE_MAX_CONCURRENCY = Math.max(1, Number(process.env.SORARE_MAX_CONCURRENCY) || 3);
 const SORARE_REQUEST_TIMEOUT_MS = Math.max(2000, Number(process.env.SORARE_REQUEST_TIMEOUT_MS) || 12000);
 const USER_PROFILE_CACHE_TTL_MS = Math.max(5000, Number(process.env.USER_PROFILE_CACHE_TTL_MS) || 30000);
@@ -1347,7 +1347,7 @@ function mapFixturesToMissionEntries(fixtureNodes = []) {
       id: String(fixture.id || fixture.slug || `fixture-${idx + 1}`),
       title: `${label}${gwPart}`,
       type: 'DECISIVE',
-      description: `Stato: ${fixture.aasmState || 'n/d'} Ã¢â‚¬Â¢ Formazioni utente: ${lineupsCount}`,
+      description: `Stato: ${fixture.aasmState || 'n/d'} â€¢ Formazioni utente: ${lineupsCount}`,
       reward: 'Premio Competizione Sorare',
       requiredCount: 3,
       selectedCards: [null, null, null],
@@ -1520,6 +1520,12 @@ missioni
 const EXTENSION_MISSIONS_FILE = require('path').join(__dirname, 'data', 'missions-extension.json');
 let cachedExtensionMissions = null;
 
+function isExtensionMissionButtonNoise(value) {
+  const s = String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  if (!s) return false;
+  return /^(applica\s+una\s+skin(\s+alla\s+carta)?|aggiungi\s+una\s+skin|apply\s+(a\s+)?skin|add\s+(a\s+)?skin|sostituisci\s+slot\s*\d*|replace\s+slot\s*\d*|riscatta|claim|apri|open|gioca|play)$/.test(s);
+}
+
 function sanitizeDailyMissionDescription(rawDesc) {
   let d = String(rawDesc || '').replace(/\s+/g, ' ').trim();
   if (!d) return '';
@@ -1537,7 +1543,7 @@ function saveExtensionMissionsToDisk(missions, sourceUrl = '') {
   const payload = {
     updatedAt: new Date().toISOString(),
     sourceUrl,
-    missions: missions.map((m, idx) => ({
+    missions: missions.filter((m) => !isExtensionMissionButtonNoise(m && (m.titolo || m.title))).map((m, idx) => ({
       id: m.id || `ext-mission-${idx + 1}`,
       title: String(m.titolo || m.title || '').trim(),
       description: sanitizeDailyMissionDescription(m.descrizione || m.description || ''),
@@ -1592,7 +1598,7 @@ const normalized = rawList
     descrizione: sanitizeDailyMissionDescription(String((m && (m.descrizione || m.description)) || '').trim())
   }))
   .filter(m => {
-    if (isJunkMission(m.titolo, m.descrizione)) return false;
+    if (isJunkMission(m.titolo, m.descrizione) || isExtensionMissionButtonNoise(m.titolo)) return false;
     if (/^[A-Z0-9_-]{2,8}$/.test(m.titolo)) return false;
     if (/^(premio|crea\s+formazione|richiesto|incompleta|completata|mancata)$/i.test(m.titolo)) return false;
     if (/^(mancata|richiesto|incompleta|completata)\b/i.test(m.descrizione)) return false;
@@ -3012,7 +3018,7 @@ app.post('/api/submit-missions', async (req, res) => {
 
   if (invalidSubmission) {
     return res.status(400).json({
-      error: 'Una o piÃƒÆ’Ã‚Â¹ missioni contengono dati non validi.'
+      error: 'Una o piÃƒÂ¹ missioni contengono dati non validi.'
     });
   }
 
@@ -3042,7 +3048,7 @@ app.post('/api/submit-missions', async (req, res) => {
             fixtureSlug: sub.fixtureSlug || null,
             gameWeek: sub.gameWeek ?? null,
             status: 'ERROR',
-            message: 'Fixture giÃ  avviata (stato: started); invio formazione bloccato.'
+            message: 'Fixture già avviata (stato: started); invio formazione bloccato.'
           };
         }
 
@@ -3207,11 +3213,11 @@ if (typeof app !== 'undefined' && typeof app.get === 'function') {
 }
 const server = app.listen(PORT, () => {
   console.log('======================================');
-  console.log('ÃƒÂ°Ã…Â¸Ã…Â¡Ã¢â€šÂ¬ SERVER SORAREPILOT ATTIVO');
-  console.log(`ÃƒÂ°Ã…Â¸Ã…â€™Ã‚Â Porta: ${PORT}`);
-  console.log(`ÃƒÂ°Ã…Â¸Ã¢â‚¬Å“Ã‚Â Tracker vendite: ${SALES_TRACKER_FILE}`);
-  console.log(`ÃƒÂ°Ã…Â¸Ã¢â‚¬Å“Ã‚Â¦ Frontend dist: ${DIST_DIR}`);
-  console.log(`ÃƒÂ¢Ã…Â¡Ã‚Â¡ Max concorrenza Sorare: ${SORARE_MAX_CONCURRENCY}`);
+  console.log('Ã°Å¸Å¡â‚¬ SERVER SORAREPILOT ATTIVO');
+  console.log(`Ã°Å¸Å’Â Porta: ${PORT}`);
+  console.log(`Ã°Å¸â€œÂ Tracker vendite: ${SALES_TRACKER_FILE}`);
+  console.log(`Ã°Å¸â€œÂ¦ Frontend dist: ${DIST_DIR}`);
+  console.log(`Ã¢Å¡Â¡ Max concorrenza Sorare: ${SORARE_MAX_CONCURRENCY}`);
   console.log('======================================');
 });
 

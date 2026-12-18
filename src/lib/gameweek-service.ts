@@ -278,15 +278,40 @@ export const fetchFixtureGamesFromGraphQL = async (
   return cachedGw?.fixtures ?? [];
 };
 
+export const resolveLiveGameWeek = (list: GameWeek[] | null | undefined): GameWeek | null => {
+  if (!Array.isArray(list) || list.length === 0) return null;
+  const nowTs = Date.now();
+  const isExplicitLive = (gw: GameWeek) => {
+    const st = String(gw?.status || '').toUpperCase();
+    const aasm = String(gw?.aasmState || '').toLowerCase();
+    return st === 'OPEN' || aasm === 'started' || aasm === 'opened' || aasm === 'live';
+  };
+  const rankByTime = (gw: GameWeek) => {
+    const startTs = Date.parse(gw?.startDate || '');
+    const endTs = Date.parse(gw?.endDate || '');
+    const hasStart = !Number.isNaN(startTs);
+    const hasEnd = !Number.isNaN(endTs);
+    const inWindow = hasStart && hasEnd && nowTs >= startTs && nowTs <= endTs ? 1 : 0;
+    const dist = hasStart && hasEnd
+      ? (nowTs < startTs ? startTs - nowTs : (nowTs > endTs ? nowTs - endTs : 0))
+      : (hasStart ? Math.abs(nowTs - startTs) : Number.MAX_SAFE_INTEGER);
+    const num = Number(gw?.number) || 0;
+    return { inWindow, dist, num };
+  };
+
+  const candidates = list.filter(isExplicitLive);
+  const pool = candidates.length > 0 ? candidates : list;
+  const sorted = [...pool].sort((a, b) => {
+    const ra = rankByTime(a);
+    const rb = rankByTime(b);
+    if (rb.inWindow !== ra.inWindow) return rb.inWindow - ra.inWindow;
+    if (ra.dist !== rb.dist) return ra.dist - rb.dist;
+    return (ra.num || 999999) - (rb.num || 999999);
+  });
+  return sorted[0] || null;
+};
+
 export const getCurrentGameWeek = (): GameWeek | null => {
   const gws = getLocalGameWeeks();
-  if (!Array.isArray(gws) || gws.length === 0) return null;
-
-  return (
-    gws.find((gw) => gw.aasmState.toLowerCase() === 'started') ||
-    gws.find((gw) => gw.aasmState.toLowerCase() === 'opened') ||
-    gws.find((gw) => gw.status === 'OPEN') ||
-    gws[0] ||
-    null
-  );
+  return resolveLiveGameWeek(gws);
 };

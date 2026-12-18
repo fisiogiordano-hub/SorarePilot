@@ -26561,7 +26561,7 @@
           "lastDurationDays": 7
         },
         "Card:8bc82044-fef9-45e2-9cb3-e807ac3e47ce": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:b9cacc56-d04b-4cc6-8d1c-db022dad7cc2",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -28681,9 +28681,9 @@
           "lastDurationDays": 7
         },
         "Card:4fe0d288-335e-4d1b-afbd-4baaa8e3c039": {
-          "activeOfferId": null,
-          "returnedFromSale": true,
-          "returnedAt": "2026-12-17T01:04:58.474Z",
+          "activeOfferId": "SingleSaleOffer:061d52d4-d23a-4fe4-9030-2f4c5ba8e9d2",
+          "returnedFromSale": false,
+          "returnedAt": null,
           "autoRelisted": false,
           "lastPriceEur": 0,
           "lastDurationDays": 7
@@ -29969,7 +29969,7 @@
           "lastDurationDays": 7
         },
         "Card:4544ce65-16f5-416c-8af5-89fb0fdc9727": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:4303ace1-55ec-4063-bc48-b21d7d1a8a01",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -29993,7 +29993,7 @@
           "lastDurationDays": 7
         },
         "Card:350b6775-20a1-45f7-a7d1-5ab3b0d8f53a": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:07ef5d84-3660-4d6e-9ef8-e50e31ae15f0",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -30033,25 +30033,25 @@
           "lastDurationDays": 7
         },
         "Card:d29339db-5a67-4604-b990-2085cfb53429": {
-          "activeOfferId": null,
-          "returnedFromSale": true,
-          "returnedAt": "2026-12-17T01:05:01.282Z",
+          "activeOfferId": "SingleSaleOffer:88f0741d-9c9b-4493-9d47-f4e993851622",
+          "returnedFromSale": false,
+          "returnedAt": null,
           "autoRelisted": false,
           "lastPriceEur": 0,
           "lastDurationDays": 7
         },
         "Card:eee581af-e892-47a1-a5e4-7d9a1544b215": {
-          "activeOfferId": null,
-          "returnedFromSale": true,
-          "returnedAt": "2026-12-17T01:05:01.282Z",
+          "activeOfferId": "SingleSaleOffer:1fe903cd-47b0-4209-b191-a2dd3bece418",
+          "returnedFromSale": false,
+          "returnedAt": null,
           "autoRelisted": false,
           "lastPriceEur": 0,
           "lastDurationDays": 7
         },
         "Card:d343ec43-f7af-4342-9cd0-1afa06d4983d": {
-          "activeOfferId": null,
-          "returnedFromSale": true,
-          "returnedAt": "2026-12-17T01:05:01.282Z",
+          "activeOfferId": "SingleSaleOffer:909d2019-a70f-43d2-a6fb-c14f05e093d1",
+          "returnedFromSale": false,
+          "returnedAt": null,
           "autoRelisted": false,
           "lastPriceEur": 0,
           "lastDurationDays": 7
@@ -35353,7 +35353,7 @@
           "lastDurationDays": 7
         },
         "Card:749685bb-41f9-407e-94f1-db9ea84a8ac9": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:42a59c47-9d77-459b-a1cf-1363e85b39d7",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -35449,7 +35449,7 @@
           "lastDurationDays": 7
         },
         "Card:b0348269-c5a4-4dce-8d90-1d835ac84fdc": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:963a699e-4e51-47a1-9977-f27673d05021",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -35833,7 +35833,7 @@
           "lastDurationDays": 7
         },
         "Card:dc56f56b-04f9-417b-932b-de5e12529c6c": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:2b44aaa2-cce1-4851-9705-a6dbccfa6d8b",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -35961,7 +35961,7 @@
           "lastDurationDays": 7
         },
         "Card:ce035868-96bc-4b5e-a2f3-d841fd4eeb35": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:6ba82fe2-64c6-4ccd-bc94-8058d8ad7b0d",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -35977,7 +35977,7 @@
           "lastDurationDays": 7
         },
         "Card:48b0b3ff-9884-4635-a305-03f71078007c": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:9c44190e-8f40-479a-aa3a-50def33c7076",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -36057,9 +36057,9 @@
           "lastDurationDays": 7
         },
         "Card:e01021e1-2aea-4af2-ad96-2dbfdd4841bd": {
-          "activeOfferId": null,
-          "returnedFromSale": true,
-          "returnedAt": "2026-12-17T01:05:13.269Z",
+          "activeOfferId": "SingleSaleOffer:f18a679f-5722-44ad-85c8-231dffd61ddc",
+          "returnedFromSale": false,
+          "returnedAt": null,
           "autoRelisted": false,
           "lastPriceEur": 0,
           "lastDurationDays": 7
@@ -36745,7 +36745,7 @@
           "lastDurationDays": 7
         },
         "Card:8c47eea1-3c1e-4183-860b-4298d77da53f": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:375673e4-a199-43c7-b8cd-b359acbf8582",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -36761,7 +36761,7 @@
           "lastDurationDays": 7
         },
         "Card:aeb5f828-0342-4a58-b58f-f8522a99db94": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:9569fb9d-5bd9-4a30-988a-83fc0ccb2738",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -36785,9 +36785,9 @@
           "lastDurationDays": 7
         },
         "Card:227ca44c-7239-4cb3-898c-4934916a1064": {
-          "activeOfferId": null,
-          "returnedFromSale": true,
-          "returnedAt": "2026-12-17T01:05:15.315Z",
+          "activeOfferId": "SingleSaleOffer:a97439c9-c99e-48e0-ae90-317355d77b00",
+          "returnedFromSale": false,
+          "returnedAt": null,
           "autoRelisted": false,
           "lastPriceEur": 0,
           "lastDurationDays": 7
@@ -36937,7 +36937,7 @@
           "lastDurationDays": 7
         },
         "Card:b67e3b8b-5ad8-4237-8f8f-e043b9d77d67": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:2835e4f5-438c-4c7c-b887-d1cd67c1c711",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -37561,7 +37561,7 @@
           "lastDurationDays": 7
         },
         "Card:4958a13b-8772-43d3-825f-63bc3c7d054f": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:1ae7aae9-4592-415f-a764-ef6c0b35ff95",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -37817,7 +37817,7 @@
           "lastDurationDays": 7
         },
         "Card:0dad6c11-088f-44dd-9db3-7f114dfae1c9": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:b6ae7705-e4cd-456b-b0e8-b6bb898e0493",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -38185,7 +38185,7 @@
           "lastDurationDays": 7
         },
         "Card:eae54fef-9212-48f7-ba90-702dcb0b171c": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:8ab2e5b7-b670-4a52-b2eb-087b38f94605",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -38209,7 +38209,7 @@
           "lastDurationDays": 7
         },
         "Card:2bf153f5-d426-4691-8f77-1f76648a7613": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:3780d253-2916-45c3-b445-fc76ec5ba3ff",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -38289,9 +38289,9 @@
           "lastDurationDays": 7
         },
         "Card:ddd6c353-76d9-45c4-912d-139a7a3599ad": {
-          "activeOfferId": null,
-          "returnedFromSale": true,
-          "returnedAt": "2026-12-17T01:05:19.276Z",
+          "activeOfferId": "SingleSaleOffer:b89a9eac-7d5c-4271-8fdf-c85cc5c01f43",
+          "returnedFromSale": false,
+          "returnedAt": null,
           "autoRelisted": false,
           "lastPriceEur": 0,
           "lastDurationDays": 7
@@ -38369,7 +38369,7 @@
           "lastDurationDays": 7
         },
         "Card:e9b00a80-7652-4355-a539-dcb0a71ec8b8": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:040537c6-315d-4b65-9b6c-350a1ffde79f",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -38769,23 +38769,23 @@
           "lastDurationDays": 7
         },
         "Card:6fe290ab-0712-4374-87fc-e79a0f4fcd9e": {
-          "activeOfferId": null,
-          "returnedFromSale": true,
-          "returnedAt": "2026-12-17T01:05:20.129Z",
+          "activeOfferId": "SingleSaleOffer:adc33529-3ce5-4b15-9c2a-98da81115686",
+          "returnedFromSale": false,
+          "returnedAt": null,
           "autoRelisted": false,
           "lastPriceEur": 0,
           "lastDurationDays": 7
         },
         "Card:0919517c-ca0b-4799-b358-f70ccfaa82ab": {
-          "activeOfferId": null,
-          "returnedFromSale": true,
-          "returnedAt": "2026-12-17T01:05:20.129Z",
+          "activeOfferId": "SingleSaleOffer:4a54b5ff-d218-4e7f-a6a7-abbd7be7be06",
+          "returnedFromSale": false,
+          "returnedAt": null,
           "autoRelisted": false,
           "lastPriceEur": 0,
           "lastDurationDays": 7
         },
         "Card:5e877e98-6199-423b-a284-4cc6b57b39a0": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:76ae9e85-9541-4a1b-9468-6655c2d8a86c",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -38841,7 +38841,7 @@
           "lastDurationDays": 7
         },
         "Card:2aa3d989-2d07-48d7-825e-3a59028b6473": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:f8f9c98a-ede1-4019-becc-8f3df54aecc3",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -38897,7 +38897,7 @@
           "lastDurationDays": 7
         },
         "Card:c967058c-9742-437c-87ba-e31913acd70c": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:24285ca9-df4d-4dce-8e90-2c51c19c13ed",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -38969,7 +38969,7 @@
           "lastDurationDays": 7
         },
         "Card:43959eef-f6cc-4bbe-8e8b-86bd02be98ce": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:ac9eb556-f6a9-40b2-a8ca-1bdec31a9d27",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -39049,7 +39049,7 @@
           "lastDurationDays": 7
         },
         "Card:ebd8bc98-9be8-46a3-a5dd-520bafd1b9cf": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:c2fc3318-12b0-42fa-a066-385c1f012827",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -39305,7 +39305,7 @@
           "lastDurationDays": 7
         },
         "Card:b45ae20b-c149-46f4-93f7-720bdc4d1de9": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:19a545db-10b0-495f-b6b2-2455f268aa01",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -39321,7 +39321,7 @@
           "lastDurationDays": 7
         },
         "Card:b4ae1e25-a66a-4f56-b2ee-19699c0895e6": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:fbe4bc38-16be-4532-9530-10cfaf5c2a04",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -39345,7 +39345,7 @@
           "lastDurationDays": 7
         },
         "Card:4677ac6c-3bd8-42a3-b11c-ca730fc104df": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:39e56a46-1979-421b-a031-54ad02504b69",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -39977,7 +39977,7 @@
           "lastDurationDays": 7
         },
         "Card:ae06936a-8f2e-476f-9804-9b31403042b5": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:1b8dd2c3-ab48-423d-9426-602e229b437d",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -42009,7 +42009,7 @@
           "lastDurationDays": 7
         },
         "Card:83513d92-3624-4c3d-af32-bea7e67ffe45": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:9fadefd7-7c02-4339-9661-c3874ca3a7e6",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -42465,9 +42465,9 @@
           "lastDurationDays": 7
         },
         "Card:b4e38b78-aef5-44cd-ae88-c2675510b88f": {
-          "activeOfferId": null,
-          "returnedFromSale": true,
-          "returnedAt": "2026-12-17T01:05:28.335Z",
+          "activeOfferId": "SingleSaleOffer:2a24e02d-2cbc-46bd-925b-fd42d353700d",
+          "returnedFromSale": false,
+          "returnedAt": null,
           "autoRelisted": false,
           "lastPriceEur": 0,
           "lastDurationDays": 7
@@ -42857,7 +42857,7 @@
           "lastDurationDays": 7
         },
         "Card:4a7ea248-f5ec-4fa5-8839-56bc890bce1e": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:eda7b9bd-da40-4e85-9d3d-c7ced4a57125",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -42977,9 +42977,9 @@
           "lastDurationDays": 7
         },
         "Card:362b7ef5-6c3b-48f5-9abf-808befb2f992": {
-          "activeOfferId": null,
-          "returnedFromSale": true,
-          "returnedAt": "2026-12-17T01:05:29.258Z",
+          "activeOfferId": "SingleSaleOffer:f6fe8097-e907-41b7-bc24-745858c1a330",
+          "returnedFromSale": false,
+          "returnedAt": null,
           "autoRelisted": false,
           "lastPriceEur": 0,
           "lastDurationDays": 7
@@ -43257,7 +43257,7 @@
           "lastDurationDays": 7
         },
         "Card:7c9430bf-34ff-4b01-aa57-324ad6806082": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:f4f4838e-6c07-491b-a14a-45c6c22f3341",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -49985,7 +49985,7 @@
           "lastDurationDays": 7
         },
         "Card:3599a249-8a95-4c3f-8666-c15edda7c114": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:422a9c84-f186-4dfe-a828-7e0612acc7b9",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -53865,7 +53865,7 @@
           "lastDurationDays": 7
         },
         "Card:2b86d1ba-7bc2-4f91-95e8-0ed25af99ba0": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:abf7abbb-1bbf-419c-aecd-49eed52528ff",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -53937,7 +53937,7 @@
           "lastDurationDays": 7
         },
         "Card:18643a9d-58fe-4503-8032-e0459d533f02": {
-          "activeOfferId": null,
+          "activeOfferId": "SingleSaleOffer:fda0c17b-98b0-4fed-a5c3-7eca1576707c",
           "returnedFromSale": false,
           "returnedAt": null,
           "autoRelisted": false,
@@ -55145,6 +55145,790 @@
           "lastDurationDays": 7
         },
         "Card:bacaaac2-ad16-4ea6-b28f-f4e1c6ad6ed1": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:bf02e1f7-4db1-453d-a126-66d2c4987751": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:fab7ac87-95f8-40cc-97b6-6834a83275a6": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:e8500b7d-ba23-45b5-a063-a7916fb75244": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:12d693ac-0dc0-40d1-b151-705abb6c4058": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:32a82c1d-c18e-4210-beb3-26b5b16da491": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:3c7d1dce-d9ac-44a9-9db1-578e42d9287b": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:cad770da-4fe8-4487-af92-876e51da55fc": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:2c073921-b5eb-4e92-b5c7-d2b2f8250dab": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:773682d6-8850-495e-9b0d-b621cc71c3d2": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:3851b4cf-5857-406d-ade4-2ed59dde411e": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:510f1822-7c1b-4cda-b1f8-bf9265b73260": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:e5ea4a8a-40cd-492c-8b8b-99bf38af1f64": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:c581f254-aa5c-4920-8eee-d14ca3da0032": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:51a7aaf7-8a8b-4e20-8b47-2de6aa5f10ce": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:5ec4eca2-0b10-4188-826a-45df37b9dc93": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:614e72be-7e5d-43cb-b50b-bb21b095914b": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:bc70a696-da1b-48f8-881e-f395e2bfdc0c": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:eebc0794-b56a-488d-bbed-4646bb2c1669": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:87e1d326-0da3-4464-9e46-c8314fe18f6f": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:fa325809-57cb-4861-9377-054dbce1c4fc": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:c40631cf-09cf-444c-8c9e-259b89e2a7ca": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:4e7a0d85-e113-4356-bf16-f65244a8ad16": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:cda12b76-77a7-4ae5-8ddb-0787563c1f9d": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:1d0244f1-0c87-4ae5-beab-762f21aee5cd": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:4fc650a2-55d9-4d5d-876d-5c93dbee074b": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:9075f983-db3f-4078-898d-cb7cc23b5e07": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:14aeb38e-0b81-472b-b833-b17d32eb0523": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:60b9de2c-588a-4de7-b093-84bdfaa1dfea": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:85c5da95-e959-449f-a19c-27620efa7715": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:e24b30d4-70a5-45ec-ae14-1cc48af04b75": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:26747b94-83ae-41ab-b76e-726da93a44f1": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:6afc323b-4581-438c-ab4d-d9f997e5c84d": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:ac50f6ec-7925-450b-a02b-63b8faae9f5e": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:18c74feb-0196-4415-8154-db6a4e543fb7": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:7c7fecc3-9875-4ae4-8444-dafc5ba40f86": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:fe2b6df0-b39a-4f70-8756-c0abd8b6fd0f": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:6d9278ed-453b-438e-8062-a1c6a3ee6f11": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:f9883b2f-f8ee-495e-a35d-677c6bf5e6aa": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:4eebeaaf-d85f-4814-8741-580624455a71": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:7865971f-f2c1-4834-899b-3348c5d84689": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:cd7452d6-65db-41d7-addd-b6faf706bb20": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:3deb96bd-1748-40b2-a799-7451dc01f648": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:6e525b55-f905-4640-94be-3e9918ca2628": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:aee967fe-e314-418d-8b96-754c953459bb": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:e3787e10-b506-426e-ab33-02a8ef1102a8": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:31c87f80-4b4d-4ed7-8504-60e621642e10": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:8f40d582-d041-493d-995f-5cf792d03706": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:47b69495-6cc2-4a6d-a846-674f34c78466": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:a2ca9581-a875-4101-8974-24a982d89625": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:b505c019-f50d-411e-88ec-479498a1fe1b": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:393575ad-4acd-46a5-8275-a06e8c916036": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:3bb9b042-c735-49ae-b14c-211254f8ea42": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:329f81d4-6ddc-4ee0-b363-95bf34c0b813": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:993dcbd3-45fa-4968-986a-d6ad9a1afd2a": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:a069f6d1-48db-41b7-8cc6-d25cd969552c": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:113c0288-ec9c-41a8-9404-22cf7275ff54": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:4ae84814-f853-4fa4-8048-65f1caeaaf0c": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:8559853f-3a83-4b4f-b8f0-b466df90a879": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:08e1c091-2b12-4979-a42f-74ec7262ff99": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:0f98e240-be01-418f-ad2e-a614dabf965d": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:e079fed0-ac31-4336-b5ef-d9449a36413f": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:e3115551-4477-4022-91a1-be72b72a8245": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:05599a65-f035-434e-904a-5acbc87dd674": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:23985c81-0867-4d7e-9ea0-9e3c3e43f56b": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:43fc72c3-a3cc-4491-a0f4-592538a1da16": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:7cbff937-214c-40f9-a7db-6b9fa1f93ccb": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:eff1d50e-3fad-4a02-b7da-30e9c11d1271": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:d00ab39c-e5c3-4058-a916-f84a4a5d251b": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:5e899e1e-3e69-4e61-be96-6e4b6da12954": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:b322af12-3b69-4aa4-9f6b-d66024b9d3dc": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:c9aa207a-0c51-4bf9-a67f-551c8d64466a": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:669764cc-6596-4064-ae29-7711870b19b2": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:de884057-7e65-41a3-8eff-b96613f1b25c": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:14c020d6-d22f-46bc-9f49-25a7379790e3": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:460f9cee-d985-4455-8ac7-85331e786c05": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:7c0b61bb-1190-4572-bba7-e3e07fc848e4": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:2b7fdbdf-9271-4c4e-ac1f-b18f2b9394dc": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:8fd1e845-c0aa-41f0-844c-0334f3c84967": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:aaba3672-a77a-4c99-b8d8-2b7be86c53b8": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:dbdfc852-ff6d-4359-931e-ffe5eea3623f": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:b83a6550-1a76-462a-9991-7132195b707a": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:f70d041d-8743-4c16-b24e-d04cfc64245e": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:7a870d5f-a58b-4f67-82e8-01e417162ab0": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:4255451f-9324-4684-8061-549a1a46eff9": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:68a12f98-7ee8-47cd-8774-4f725165aba6": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:cd212b48-3335-49fb-a628-d7b43983be06": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:b40895de-0ad1-450c-ad15-20ed81b1d821": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:81bd96e3-32b0-4318-bcd4-ece1d2f0b4f9": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:8ac093d1-7dc8-4c0d-81c0-273d55210e7c": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:53fca639-c7c5-406f-a61c-3e20f1ff0e99": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:59600870-f656-4eac-b496-82e771e4ac41": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:caaf80fb-d904-4e2d-ada4-1f70accfba14": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:11bdf599-5a8a-460a-8876-59a7c87a82d0": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:28e8be63-3940-4b31-9037-4082da3de959": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:a7571aae-2394-4f98-94eb-75f91cc708e2": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:07588226-3287-4edd-955e-eb9a6278a4bf": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:f49f4e5a-62a2-4b9f-96ac-5518a754accb": {
+          "activeOfferId": null,
+          "returnedFromSale": false,
+          "returnedAt": null,
+          "autoRelisted": false,
+          "lastPriceEur": 0,
+          "lastDurationDays": 7
+        },
+        "Card:4bf5be2e-a32d-48ae-a263-dd42d5444851": {
           "activeOfferId": null,
           "returnedFromSale": false,
           "returnedAt": null,
