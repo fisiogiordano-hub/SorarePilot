@@ -19,7 +19,7 @@ const SORARE_CLIENT_ID = process.env.SORARE_CLIENT_ID || '';
 const SORARE_CLIENT_SECRET = process.env.SORARE_CLIENT_SECRET || '';
 const SORARE_REDIRECT_URI = process.env.SORARE_REDIRECT_URI || '';
 
-// Parametri di scalabilitÃƒÂ  e cache configurabili via env
+// Parametri di scalabilità e cache configurabili via env
 const SORARE_MAX_CONCURRENCY = Math.max(1, Number(process.env.SORARE_MAX_CONCURRENCY) || 3);
 const SORARE_REQUEST_TIMEOUT_MS = Math.max(2000, Number(process.env.SORARE_REQUEST_TIMEOUT_MS) || 12000);
 const USER_PROFILE_CACHE_TTL_MS = Math.max(5000, Number(process.env.USER_PROFILE_CACHE_TTL_MS) || 30000);
@@ -3018,7 +3018,7 @@ app.post('/api/submit-missions', async (req, res) => {
 
   if (invalidSubmission) {
     return res.status(400).json({
-      error: 'Una o piÃƒÂ¹ missioni contengono dati non validi.'
+      error: 'Una o più missioni contengono dati non validi.'
     });
   }
 
@@ -3213,11 +3213,11 @@ if (typeof app !== 'undefined' && typeof app.get === 'function') {
 }
 const server = app.listen(PORT, () => {
   console.log('======================================');
-  console.log('Ã°Å¸Å¡â‚¬ SERVER SORAREPILOT ATTIVO');
-  console.log(`Ã°Å¸Å’Â Porta: ${PORT}`);
-  console.log(`Ã°Å¸â€œÂ Tracker vendite: ${SALES_TRACKER_FILE}`);
-  console.log(`Ã°Å¸â€œÂ¦ Frontend dist: ${DIST_DIR}`);
-  console.log(`Ã¢Å¡Â¡ Max concorrenza Sorare: ${SORARE_MAX_CONCURRENCY}`);
+  console.log('🚀 SERVER SORAREPILOT ATTIVO');
+  console.log(`🌐 Porta: ${PORT}`);
+  console.log(`📁 Tracker vendite: ${SALES_TRACKER_FILE}`);
+  console.log(`📦 Frontend dist: ${DIST_DIR}`);
+  console.log(`⚡ Max concorrenza Sorare: ${SORARE_MAX_CONCURRENCY}`);
   console.log('======================================');
 });
 
