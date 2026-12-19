@@ -870,7 +870,7 @@ export const SettingModule: React.FC<SettingModuleProps> = ({
  <Trash2 className="h-4 w-4" />
  <span>{t('deleteAccountButton') || 'Elimina Account'}</span>
  </button>
- {deleteModalOpen && (<div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"><form onSubmit={handleConfirmDeleteAccount} className="bg-[#16161a] border border-red-500/40 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-sm"><h3 className="text-lg font-black text-red-400 uppercase">Conferma Eliminazione</h3><p className="text-xs text-zinc-300">Verranno eliminati solo i <strong>dati locali e la sessione dell'app</strong> per <strong>{accountName || 'questo account'}</strong> (non tocca il tuo account Sorare).</p><input type="text" value={deleteConfirmWord} onChange={(e) => { setDeleteConfirmWord(e.target.value); setDeleteError(''); }} placeholder="Digita ELIMINA" className="w-full bg-[#101014] border border-[#2c2c38] rounded-xl px-3.5 py-2.5 text-sm font-bold text-white uppercase outline-none" />{deleteError && <div className="bg-red-500/10 border border-red-500/30 text-red-300 text-xs font-bold px-3.5 py-2.5 rounded-xl">{deleteError}</div>}<div className="flex justify-end space-x-3 pt-2"><button type="button" onClick={closeDeleteModal} className="px-4 py-2.5 rounded-xl text-xs font-bold text-zinc-300 bg-[#22222b] cursor-pointer">Annulla</button><button type="submit" disabled={!canConfirmDelete} className="px-5 py-2.5 rounded-xl text-xs font-black uppercase text-white bg-red-600 disabled:opacity-40 cursor-pointer">Elimina</button></div></form></div>)}
+ {deleteModalOpen && (<div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">\u00B7<form onSubmit={handleConfirmDeleteAccount} className="bg-[#16161a] border border-red-500/40 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-sm">\u00B7<h3 className="text-lg font-black text-red-400 uppercase">Conferma Eliminazione</h3>\u00B7<p className="text-xs text-zinc-300">Verranno eliminati solo i <strong>dati locali e la sessione dell'app</strong> per <strong>{accountName || 'questo account'}</strong> (non tocca il tuo account Sorare).</p>\u00B7<input type="text" value={deleteConfirmWord} onChange={(e) => { setDeleteConfirmWord(e.target.value); setDeleteError(''); }} placeholder="Digita ELIMINA" className="w-full bg-[#101014] border border-[#2c2c38] rounded-xl px-3.5 py-2.5 text-sm font-bold text-white uppercase outline-none" />{deleteError && <div className="bg-red-500/10 border border-red-500/30 text-red-300 text-xs font-bold px-3.5 py-2.5 rounded-xl">{deleteError}</div>}<div className="flex justify-end space-x-3 pt-2">\u00B7<button type="button" onClick={closeDeleteModal} className="px-4 py-2.5 rounded-xl text-xs font-bold text-zinc-300 bg-[#22222b] cursor-pointer">Annulla</button>\u00B7<button type="submit" disabled={!canConfirmDelete} className="px-5 py-2.5 rounded-xl text-xs font-black uppercase text-white bg-red-600 disabled:opacity-40 cursor-pointer">Elimina</button>\u00B7</div>\u00B7</form>\u00B7</div>)}
  </div>
  </div>
  );
@@ -1085,7 +1085,7 @@ const [accountFlash, setAccountFlash] = useState(false);
   className="hover:scale-105 hover:shadow-[0_0_22px_rgba(239,68,68,0.85)] shadow-[0_0_12px_rgba(239,68,68,0.45)] px-10 py-6 rounded-2xl flex items-center space-x-3 bg-red-600/90 hover:bg-red-600 text-white font-black text-base uppercase tracking-wider transition-all border-2 border-red-300 hover:border-red-400 active:shadow-[0_0_18px_rgba(239,68,68,0.75)] active:scale-95 cursor-pointer relative group"
   title={t('liveScoresTitle') || 'Segui i punteggi in diretta'}
 >
-  <span className="w-3 h-3 rounded-full bg-white shrink-0"></span>
+  <span className="w-3 h-3 rounded-full bg-white shrink-0">\u00B7</span>
   <span className="tracking-widest">{t('live') || 'LIVE'}</span>
 </button>
  
@@ -2682,9 +2682,9 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
 
  <div className="flex items-center space-x-1 text-xs text-zinc-300">
  {card.isHome ? (
- <span className="text-amber-400 font-bold flex items-center"><HomeIcon className="h-3 w-3 mr-1" /> {t('homeVs')}</span>
+ <span className="text-amber-400 font-bold flex items-center">\u00B7<HomeIcon className="h-3 w-3 mr-1" /> {t('homeVs')}</span>
  ) : (
- <span className="text-cyan-400 font-bold flex items-center"><Plane className="h-3 w-3 mr-1" /> {t('awayVs')}</span>
+ <span className="text-cyan-400 font-bold flex items-center">\u00B7<Plane className="h-3 w-3 mr-1" /> {t('awayVs')}</span>
  )}
  <span className="font-bold text-zinc-100 truncate">{card.opponent}</span>
  </div>
@@ -4165,7 +4165,7 @@ const GlobalTopRightBar: React.FC<{
  className="px-4 h-12 rounded-2xl flex items-center space-x-2 bg-red-600/90 hover:bg-red-600 text-white font-black text-xs uppercase tracking-wider transition-all border-2 border-red-500 hover:border-red-400 active:shadow-[0_0_18px_rgba(239,68,68,0.75)] active:scale-95 cursor-pointer relative group"
  title={t('liveScoresTitle') || 'Segui i punteggi in diretta'}
  >
- <span className="w-2.5 h-2.5 rounded-full bg-white shrink-0"></span>
+ <span className="w-2.5 h-2.5 rounded-full bg-white shrink-0">\u00B7</span>
  <span className="tracking-widest">{t('live') || 'LIVE'}</span>
  </button>
   )}
@@ -6239,16 +6239,16 @@ if (accumulatedCards.length > 0) {
                       {card.team} ? {card.position} ? {card.rarity}
                     </p>
                     <div className="flex items-center justify-between text-[11px] pt-0.5">
-                      <span className="text-zinc-400">Mancano: <strong className="text-white">{xpRemaining} XP</strong></span>
+                      <span className="text-zinc-400">Mancano: <strong className="text-white">{xpRemaining} XP</strong>\u00B7</span>
                       <span className="text-emerald-300 font-bold text-[10px]">Indice {qualityPer100Xp}</span>
                     </div>
                     <div className="w-full h-1.5 rounded-full bg-[#0e0e12] overflow-hidden">
                       <div className="h-full bg-gradient-to-r from-amber-500 to-emerald-400" style={{ width: `${progressPct}%` }} />
                     </div>
                     <div className="flex items-center justify-between text-[10px] text-zinc-400 pt-0.5">
-                      <span>L10: <strong className="text-zinc-200">{Number(card.l10Average || 0).toFixed(1)}</strong></span>
-                      <span>Qualit\u00E0: <strong className="text-zinc-200">{qualityScore}</strong></span>
-                      <span><strong className="text-amber-300">{progressPct}%</strong></span>
+                      <span>L10: <strong className="text-zinc-200">{Number(card.l10Average || 0).toFixed(1)}</strong>\u00B7</span>
+                      <span>Qualit\u00E0: <strong className="text-zinc-200">{qualityScore}</strong>\u00B7</span>
+                      <span>\u00B7<strong className="text-amber-300">{progressPct}%</strong>\u00B7</span>
                     </div>
                   </div>
                 </div>
@@ -6513,7 +6513,7 @@ if (accumulatedCards.length > 0) {
  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-[#16161a] border border-[#2a2a32] p-6 rounded-2xl shadow-md">
  <div>
  <h2 className="text-2xl font-bold text-white">{translations[currentLang]?.calendarTitle || 'Calendario Partite'}</h2>
- <p className="text-xs text-zinc-400 mt-1"><>Pianificazione delle Game Week, match-up<br />e condizioni meteo.</></p>
+ <p className="text-xs text-zinc-400 mt-1">\u00B7<>Pianificazione delle Game Week, match-up<br />e condizioni meteo.</>\u00B7</p>
  </div>
  <div className="flex items-center gap-2.5 overflow-x-auto pb-1 -ml-1">
               <button
@@ -6525,7 +6525,7 @@ if (accumulatedCards.length > 0) {
  : 'bg-[#0e0e12] border-[#2a2a32] text-zinc-400 hover:text-white'
  }`}
  >
- <span className="inline-flex items-center gap-1.5 font-semibold"><span>Tutte</span><span>?</span><span className="text-base leading-none">??</span><span>{calGameWeeks.reduce((acc: number, g: any) => acc + ((g.fixtures || []).length), 0)}</span></span>
+                      <span className="inline-flex items-center gap-1.5 font-semibold"><span>Tutte</span><span>·</span><span className="text-sm leading-none">⚽</span><span>{calGameWeeks.reduce((acc: number, g: any) => acc + ((g.fixtures || []).length), 0)}</span></span>
  </button>
  {calGameWeeks.map((gw: any) => {
  const isSelected = selectedCalGw?.id === gw.id;
@@ -6573,7 +6573,7 @@ if (accumulatedCards.length > 0) {
                   })()
  }`}
  >
- <span className="inline-flex items-center gap-1.5 font-semibold">{gw.number ? `GW ${gw.number}` : gw.name}{gw.status === 'OPEN' ? ' ' : gw.status === 'UPCOMING' ? ' (NEXT)' : ''}{fxCount > 0 ? <><span>?</span><span className="text-base leading-none">??</span><span>{fxCount}</span></> : ''}</span>
+                        <span className="inline-flex items-center gap-1.5 font-semibold">{gw.number ? `GW ${gw.number}` : gw.name}{gw.status === 'OPEN' ? ' ' : gw.status === 'UPCOMING' ? ' (NEXT)' : ''}{fxCount > 0 ? <><span>·</span><span className="text-sm leading-none">⚽</span><span>{fxCount}</span></> : ''}</span>
  </button>
  );
  })}
@@ -6586,7 +6586,7 @@ if (accumulatedCards.length > 0) {
  <div>
  <h3 className="text-lg font-bold text-white">Match-up</h3>
  <p className="text-xs text-zinc-400">
- {selectedCalGw ? `${String(selectedCalGw.name || '').replace(/game\s*week/gi, 'Game Week')} ? ${(selectedCalGw.fixtures || []).length} incontri in programma` : 'Nessuna Game Week selezionata'}
+                      {selectedCalGw ? `${String(selectedCalGw.name || '').replace(/game\s*week/gi, 'Game Week')} · ${(selectedCalGw.fixtures || []).length} incontri in programma` : 'Nessuna Game Week selezionata'}
  </p>
  </div>
  </div>
