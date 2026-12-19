@@ -222,7 +222,7 @@ const ARENA_ROOMS: ArenaRoom[] = [
     rarity: 'LIMITED',
     entryFee: 300,
     competitionSlugs: ['super-lig'],
-    leagueAliases: ['super lig', 'sÃ¼per lig']
+    leagueAliases: ['super lig', 'süper lig']
   },
   {
     id: 'liga-portugal-arena',
@@ -893,7 +893,7 @@ function SlotCard({ title, card, captainId, getL10, onSetCaptain, t }: SlotCardP
             onClick={() => onSetCaptain(card.id)}
             className="w-full bg-gray-800 hover:bg-[#ffea00] hover:text-gray-950 text-gray-300 text-[10px] font-bold py-1 transition-colors cursor-pointer"
           >
-            â­ Assegna Fascia
+            ⭐ Assegna Fascia
           </button>
         ) : (
           <span className="text-[10px] text-amber-400 font-bold block">Capitano Attivo</span>

@@ -1,4 +1,4 @@
-﻿export type GameWeekStatus = 'OPEN' | 'UPCOMING' | 'PAST';
+export type GameWeekStatus = 'OPEN' | 'UPCOMING' | 'PAST';
 
 export interface Fixture {
   id: string;

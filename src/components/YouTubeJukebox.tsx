@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, ExternalLink, Eye, EyeOff, ListMusic, Minus, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 
 export interface JukeboxTrack { id: string; title: string; videoId: string; }
