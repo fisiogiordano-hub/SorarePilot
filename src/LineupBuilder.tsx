@@ -802,7 +802,7 @@ export default function LineupBuilder({
 
       {lineupReadyNotice && (<div className='bg-emerald-500/10 border border-emerald-500/40 text-emerald-300 text-xs font-bold p-4 rounded-xl'>{lineupReadyNotice}</div>)}{lineupReadyNotice && (<div className='bg-emerald-500/10 border border-emerald-500/40 text-emerald-300 text-xs font-bold p-4 rounded-xl'>{lineupReadyNotice}</div>)}{suggestNotice && (
         <div className="bg-amber-500/10 border border-amber-500/40 text-amber-300 text-xs font-bold p-4 rounded-xl">
-          âš ï¸ {suggestNotice}
+        ⚠️ {suggestNotice}
         </div>
       )}
 
