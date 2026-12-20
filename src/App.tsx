@@ -4643,6 +4643,9 @@ useEffect(() => {
     const initialSlugs = persistedSlugs.slice(0, 30);
     window.setTimeout(() => {
       if (!active) return;
+    const lastMountEnrich = Number((() => { try { return localStorage.getItem('sorarepilot_last_mount_enrich_at') || '0'; } catch { return '0'; } })());
+    if (Date.now() - lastMountEnrich < 600000) return;
+    try { localStorage.setItem('sorarepilot_last_mount_enrich_at', String(Date.now())); } catch {}
       fetchOfficialFloorPricesBySlugs(initialSlugs, false).then((floorMap) => {
         if (!active || !floorMap || Object.keys(floorMap).length === 0) return;
         setCards((prev: SorareCard[]) => applyFloorPricesToCards(prev, floorMap));
