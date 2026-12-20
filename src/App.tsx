@@ -2425,8 +2425,7 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
         setMissions((prev) => {
           if (Array.isArray(prev) && prev.length > 0) return prev;
           try {
-            const now = new Date();
-            const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            const day = getMissionDayKey(new Date(), 9);
             const acct = localStorage.getItem('sorare_account_name') || 'default';
             const raw = localStorage.getItem(`sorarepilot_daily_missions_${acct}_${day}`);
             const parsed = raw ? JSON.parse(raw) : null;
@@ -4381,6 +4380,14 @@ const isOfficialSorareU23 = (c: any): boolean => {
   return typeof directAge === 'number' ? directAge <= 23 : false;
 };
 
+function getMissionDayKey(now = new Date(), resetHour = 9): string {
+  const shifted = new Date(now.getTime() - resetHour * 60 * 60 * 1000);
+  const y = shifted.getFullYear();
+  const m = String(shifted.getMonth() + 1).padStart(2, '0');
+  const d = String(shifted.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 function App() {
  const [calGameWeeks, setCalGameWeeks] = useState<any[]>(() => {
  try { return getLocalGameWeeks();
@@ -4552,8 +4559,7 @@ function App() {
 
  const [missions, setMissions] = useState<DailyMission[]>(() => {
   try {
-    const now = new Date();
-    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const day = getMissionDayKey(new Date(), 9);
     const acct = localStorage.getItem('sorare_account_name') || 'default';
     const raw = localStorage.getItem(`sorarepilot_daily_missions_${acct}_${day}`);
     if (!raw) return [];
@@ -4567,8 +4573,7 @@ function App() {
 useEffect(() => {
   try {
     if (!Array.isArray(missions) || missions.length === 0) return;
-    const now = new Date();
-    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const day = getMissionDayKey(new Date(), 9);
     const acct = accountName || localStorage.getItem('sorare_account_name') || 'default';
     const prefix = `sorarepilot_daily_missions_${acct}_`;
     localStorage.setItem(`${prefix}${day}`, JSON.stringify(missions));
@@ -5454,8 +5459,7 @@ if (accumulatedCards.length > 0) {
  if (!token) setToken(activeToken);
   syncAllCardsInBackground(activeToken, false);
   try {
-    const now = new Date();
-    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const day = getMissionDayKey(new Date(), 9);
     const acct = accountName || localStorage.getItem('sorare_account_name') || 'default';
     localStorage.setItem(`sorarepilot_daily_sync_${acct}_${day}`, JSON.stringify({ syncedAt: Date.now(), day }));
   } catch {}
