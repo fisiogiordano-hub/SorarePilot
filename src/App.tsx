@@ -4719,7 +4719,7 @@ useEffect(() => {
  if (avatarUrl) { setAccountAvatarUrl(avatarUrl); localStorage.setItem('sorare_account_avatar', avatarUrl); }
  setAuthError(null);
 
- await syncAllCardsInBackground(authToken, false);
+ void syncAllCardsInBackground(authToken, false);
  }
  } catch (err: any) {
  setAuthError(err.message || 'Accesso Sorare non riuscito');
@@ -5290,11 +5290,19 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
 
  try {
  while (hasNext) {
- const response = await fetch(`${API_BASE_URL}/api/user-cards`, {
- method: 'POST',
- headers: { 'Content-Type': 'application/json' },
- body: JSON.stringify({ token: accessToken, after: cursor, first: 100, refresh: !silent })
- });
+ const userCardsAbortController = new AbortController();
+ const userCardsTimer = window.setTimeout(() => userCardsAbortController.abort(), 10000);
+ let response: Response;
+ try {
+   response = await fetch(`${API_BASE_URL}/api/user-cards`, {
+     method: 'POST',
+     headers: { 'Content-Type': 'application/json' },
+     signal: userCardsAbortController.signal,
+     body: JSON.stringify({ token: accessToken, after: cursor, first: 100, refresh: !silent })
+   });
+ } finally {
+   window.clearTimeout(userCardsTimer);
+ }
 
  const data: any = await response.json();
  if (response.status === 429) {
