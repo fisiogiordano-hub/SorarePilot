@@ -2499,6 +2499,22 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
  }
  };
 
+  const missionSyncRef = React.useRef<() => void>(() => {});
+  missionSyncRef.current = () => { void handleRefreshMissions(); };
+  const missionSyncLockRef = React.useRef(false);
+
+  React.useEffect(() => {
+    const onSyncMissions = () => {
+      if (missionSyncLockRef.current) return;
+      missionSyncLockRef.current = true;
+      Promise.resolve(missionSyncRef.current()).finally(() => {
+        missionSyncLockRef.current = false;
+      });
+    };
+    window.addEventListener('sorarepilot:sync-missions', onSyncMissions);
+    return () => window.removeEventListener('sorarepilot:sync-missions', onSyncMissions);
+  }, []);
+
  const handleSelectAndSubmit = async () => {
  if (proCards.length === 0) return;
  if (missions.length === 0) return;
@@ -2602,15 +2618,6 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
  </div>
 
  <div className="flex items-center space-x-3 flex-wrap gap-2">
- <button
- type="button"
- onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
- onClick={() => { if (audioActive) sounds.playClick(); handleRefreshMissions(); }}
- className="bg-indigo-600 hover:bg-indigo-500 text-white font-black px-4 py-3 rounded-xl flex items-center space-x-2 transition-all text-xs uppercase tracking-wider shadow cursor-pointer"
- >
- <RefreshCw className="h-4 w-4" />
- <span>{t('refreshMissions')}</span>
- </button>
 
  <button
  type="button"
@@ -5405,7 +5412,8 @@ if (accumulatedCards.length > 0) {
  return;
  }
  if (!token) setToken(activeToken);
- syncAllCardsInBackground(activeToken, false);
+  syncAllCardsInBackground(activeToken, false);
+  try { window.dispatchEvent(new CustomEvent('sorarepilot:sync-missions', { detail: { forceRefresh: true } })); } catch {}
  };
 
  return (
