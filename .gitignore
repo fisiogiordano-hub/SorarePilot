@@ -33,3 +33,5 @@ temp-edge-profile/
 sorare-debug.html
 sorare-debug.json
 data/
+
+*.bak_*
