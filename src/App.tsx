@@ -5213,6 +5213,12 @@ useEffect(() => {
 
 
  const syncAllCardsInBackground = async (accessToken: string, silent = false) => {
+  if (silent) {
+    try {
+      const lastOk = Number(window.localStorage.getItem('sorarepilot_last_bg_sync_at') || '0');
+      if (lastOk > 0 && (Date.now() - lastOk) < 10 * 60 * 1000) return;
+    } catch {}
+  }
  if (isBackgroundSyncing) return;
  try { const until = Number(window.localStorage.getItem("sorarepilot_user_cards_429_until") || "0"); if (until > Date.now()) { if (!silent) { setSyncMessage("Limite API momentaneo: riprova tra pochi secondi"); window.setTimeout(() => setSyncMessage(null), 1800); } return; } } catch {}
  if (!silent) {
@@ -5406,6 +5412,7 @@ cursor = data.pageInfo?.endCursor || null;
 if (accumulatedCards.length > 0) {
   try { localStorage.setItem('sorare_sync_completed', '1'); } catch {}
   await savePersistedCards(accumulatedCards);
+  try { localStorage.setItem('sorarepilot_last_bg_sync_at', String(Date.now())); } catch {}
   const finalSlugs = accumulatedCards
     .filter((c: any) => !(typeof c?.floorPriceEur === 'number' && c.floorPriceEur > 0) && !(typeof c?.priceEur === 'number' && c.priceEur > 0))
     .map((c: any) => (typeof c?.slug === 'string' && c.slug.trim()) ? c.slug.trim() : (typeof c?.player?.slug === 'string' ? c.player.slug.trim() : ''))
