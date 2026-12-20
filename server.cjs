@@ -1,4 +1,4 @@
-require('dotenv').config();
+﻿require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
@@ -19,7 +19,7 @@ const SORARE_CLIENT_ID = process.env.SORARE_CLIENT_ID || '';
 const SORARE_CLIENT_SECRET = process.env.SORARE_CLIENT_SECRET || '';
 const SORARE_REDIRECT_URI = process.env.SORARE_REDIRECT_URI || '';
 
-// Parametri di scalabilità e cache configurabili via env
+// Parametri di scalabilitÃ  e cache configurabili via env
 const SORARE_MAX_CONCURRENCY = Math.max(1, Number(process.env.SORARE_MAX_CONCURRENCY) || 3);
 const SORARE_REQUEST_TIMEOUT_MS = Math.max(2000, Number(process.env.SORARE_REQUEST_TIMEOUT_MS) || 12000);
 const USER_PROFILE_CACHE_TTL_MS = Math.max(5000, Number(process.env.USER_PROFILE_CACHE_TTL_MS) || 30000);
@@ -1072,7 +1072,27 @@ async function refreshSorareAccessToken(t){
     const accessToken = tokenData.access_token;
     storeOAuthSession(accessToken, tokenData);
 
-    const avatarQueries = ['query GetOAuthUser { currentUser { id nickname slug avatarUrl } }', 'query GetOAuthUser { currentUser { id nickname slug pictureUrl } }', 'query GetOAuthUser { currentUser { id nickname slug activeClub { pictureUrl } } }', 'query GetOAuthUser { currentUser { id nickname slug } }']; let userData = null; for (const q of avatarQueries) { try { const d = await sorareGraphQL(q, {}, accessToken, { cacheKey: `me:${getUserScope(accessToken)}:oauth`, cacheTtlMs: USER_PROFILE_CACHE_TTL_MS }); if (d && d.currentUser) { userData = d; break; } } catch (err) {} } const cu = (userData && userData.currentUser) ? userData.currentUser : {}; const nickname = cu.nickname || 'SorareUser'; const avatarUrl = cu.avatarUrl || cu.pictureUrl || (cu.activeClub && cu.activeClub.pictureUrl) || ''; return res.json({ success: true, token: accessToken, access_token: accessToken, nickname, avatarUrl, pictureUrl: avatarUrl });
+    const oauthStart = Date.now();
+    const avatarQueries = [
+      'query GetOAuthUser { currentUser { id nickname slug avatarUrl activeClub { pictureUrl } } }',
+      'query GetOAuthUser { currentUser { id nickname slug pictureUrl } }',
+      'query GetOAuthUser { currentUser { id nickname slug } }'
+    ];
+    let userData = null;
+    for (const q of avatarQueries) {
+      try {
+        const d = await Promise.race([
+          sorareGraphQL(q, {}, accessToken, { cacheKey: `me:${getUserScope(accessToken)}:oauth`, cacheTtlMs: USER_PROFILE_CACHE_TTL_MS }),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('oauth_me_timeout')), 2500))
+        ]);
+        if (d && d.currentUser) { userData = d; break; }
+      } catch (err) {}
+    }
+    const cu = (userData && userData.currentUser) ? userData.currentUser : {};
+    const nickname = cu.nickname || 'SorareUser';
+    const avatarUrl = cu.avatarUrl || cu.pictureUrl || (cu.activeClub && cu.activeClub.pictureUrl) || '';
+    console.log('OAuth callback completed in', Date.now() - oauthStart, 'ms');
+    return res.json({ success: true, token: accessToken, access_token: accessToken, nickname, avatarUrl, pictureUrl: avatarUrl });
   } catch (error) {
     console.error('Errore callback OAuth Sorare:', error);
     return res.status(500).json({
@@ -1347,7 +1367,7 @@ function mapFixturesToMissionEntries(fixtureNodes = []) {
       id: String(fixture.id || fixture.slug || `fixture-${idx + 1}`),
       title: `${label}${gwPart}`,
       type: 'DECISIVE',
-      description: `Stato: ${fixture.aasmState || 'n/d'} â€¢ Formazioni utente: ${lineupsCount}`,
+      description: `Stato: ${fixture.aasmState || 'n/d'} Ã¢â‚¬Â¢ Formazioni utente: ${lineupsCount}`,
       reward: 'Premio Competizione Sorare',
       requiredCount: 3,
       selectedCards: [null, null, null],
@@ -3018,7 +3038,7 @@ app.post('/api/submit-missions', async (req, res) => {
 
   if (invalidSubmission) {
     return res.status(400).json({
-      error: 'Una o più missioni contengono dati non validi.'
+      error: 'Una o piÃ¹ missioni contengono dati non validi.'
     });
   }
 
@@ -3048,7 +3068,7 @@ app.post('/api/submit-missions', async (req, res) => {
             fixtureSlug: sub.fixtureSlug || null,
             gameWeek: sub.gameWeek ?? null,
             status: 'ERROR',
-            message: 'Fixture già avviata (stato: started); invio formazione bloccato.'
+            message: 'Fixture giÃ  avviata (stato: started); invio formazione bloccato.'
           };
         }
 
@@ -3213,11 +3233,11 @@ if (typeof app !== 'undefined' && typeof app.get === 'function') {
 }
 const server = app.listen(PORT, () => {
   console.log('======================================');
-  console.log('🚀 SERVER SORAREPILOT ATTIVO');
-  console.log(`🌐 Porta: ${PORT}`);
-  console.log(`📁 Tracker vendite: ${SALES_TRACKER_FILE}`);
-  console.log(`📦 Frontend dist: ${DIST_DIR}`);
-  console.log(`⚡ Max concorrenza Sorare: ${SORARE_MAX_CONCURRENCY}`);
+  console.log('ðŸš€ SERVER SORAREPILOT ATTIVO');
+  console.log(`ðŸŒ Porta: ${PORT}`);
+  console.log(`ðŸ“ Tracker vendite: ${SALES_TRACKER_FILE}`);
+  console.log(`ðŸ“¦ Frontend dist: ${DIST_DIR}`);
+  console.log(`âš¡ Max concorrenza Sorare: ${SORARE_MAX_CONCURRENCY}`);
   console.log('======================================');
 });
 
@@ -3232,7 +3252,6 @@ function gracefulShutdown(signal) {
 
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
-
 
 
 
