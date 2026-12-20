@@ -1,4 +1,4 @@
-export type AcquisitionKind = 'auction' | 'direct_purchase' | 'trade' | 'other';
+﻿export type AcquisitionKind = 'auction' | 'direct_purchase' | 'trade' | 'other';
 
 export interface TradeDetails {
   dealId: string | null;
@@ -128,15 +128,23 @@ export async function fetchCardsAcquisitionBySlugs(
 
         for (let attempt = 0; attempt < 3; attempt++) {
           try {
-            const resp = await fetch(`${base}/api/cards-acquisition`, {
-              method: 'POST',
-              headers,
-              body: JSON.stringify({
+            const ac = new AbortController();
+            const tId = setTimeout(() => ac.abort(), 8000);
+            let resp: Response;
+            try {
+              resp = await fetch(`${base}/api/cards-acquisition`, {
+                method: 'POST',
+                headers,
+                signal: ac.signal,
+                body: JSON.stringify({
                 slugs: batch,
                 userSlug: options?.userSlug || undefined,
                 token: options?.token || undefined
               })
-            });
+              });
+            } finally {
+              clearTimeout(tId);
+            }
             if (resp.status === 429) {
               const retryAfter = Number(resp.headers.get('retry-after')) || 0;
               await sleep(Math.max(retryAfter * 1000, 400 * (attempt + 1)));
