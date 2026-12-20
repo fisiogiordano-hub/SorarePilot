@@ -1,4 +1,4 @@
-
+﻿
 const SORARE_DB_NAME = 'sorare_pilot_cards_db';
 const SORARE_STORE_NAME = 'cards_store';
 const SORARE_CARDS_KEY = 'synced_cards_v1';
@@ -1085,7 +1085,7 @@ const [accountFlash, setAccountFlash] = useState(false);
   className="hover:scale-105 hover:shadow-[0_0_22px_rgba(239,68,68,0.85)] shadow-[0_0_12px_rgba(239,68,68,0.45)] px-10 py-6 rounded-2xl flex items-center space-x-3 bg-red-600/90 hover:bg-red-600 text-white font-black text-base uppercase tracking-wider transition-all border-2 border-red-300 hover:border-red-400 active:shadow-[0_0_18px_rgba(239,68,68,0.75)] active:scale-95 cursor-pointer relative group"
   title={t('liveScoresTitle') || 'Segui i punteggi in diretta'}
 >
-  <span className="w-3 h-3 rounded-full bg-white shrink-0">\u00B7</span>
+  <span className="w-3 h-3 rounded-full bg-white shrink-0"></span>
   <span className="tracking-widest">{t('live') || 'LIVE'}</span>
 </button>
  
@@ -2216,6 +2216,37 @@ interface DailyMissionsModuleProps {
  currentLang?: 'IT' | 'EN' | 'FR' | 'ES';
 }
 
+
+
+const MISSIONS_FOOTBALL_URL = "https://sorare.com/it/football/play/missions/play/limited";
+
+const isFootballMission = (m: any): boolean => {
+  const title = String((m && (m.title || m.titolo || m.label || m.name)) || "").toLowerCase();
+  const desc = String((m && (m.description || m.descrizione || "")) || "").toLowerCase();
+  const sport = String((m && (m.sport || m.discipline || m.league || "")) || "").toLowerCase();
+  const url = String((m && (m.url || m.sourceUrl || "")) || "").toLowerCase();
+  const blob = `${title} ${desc} ${sport} ${url}`;
+
+  if (/\/(basketball|baseball|nba|mlb|nfl|nhl)\b/i.test(url)) return false;
+  if (/\b(nba|basketball|basket|mlb|baseball|nfl|nhl|hockey|dnp plus)\b/i.test(blob)) return false;
+  if (/\/football\//i.test(url) || /\b(football|calcio|soccer|decisive|intercett[oi]|intercept(?:ion)?|assist|dribbling|clean sheet|tackle|gol|goal)\b/i.test(blob)) {
+    return true;
+  }
+  return false;
+};
+
+const isFakeDashboardMission = (m: any): boolean => {
+  const title = String((m && (m.title || m.titolo || m.label || m.name)) || "").replace(/\s+/g, " ").trim();
+  const desc = String((m && (m.description || m.descrizione || "")) || "").replace(/\s+/g, " ").trim();
+  if (!title) return true;
+  if (!isFootballMission(m)) return true;
+  if (/^\(?\d+\)?$/.test(title)) return true;
+  if (/^(richiesto|required|limited|rare|common|serie|giornaliero)(\s*\(?\d+\)?)?$/i.test(title)) return true;
+  if (/^earn\s+\d+\s+xp\b/i.test(title)) return true;
+  if (/^earn\s+\d+\s+xp\b/i.test(desc) && title.length <= 6) return true;
+  return false;
+};
+
 const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({ 
  cards, 
  missions, 
@@ -2300,7 +2331,7 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
  if (proCards.length === 0 || missions.length === 0) return missions;
  const usedCardIds = new Set<string>();
 
- return missions.map((mission) => {
+ return missions.filter((m) => !isFakeDashboardMission(m) && isFootballMission(m)).map((mission) => {
  const state = (mission as any).aasmState;
  if (mission.completed || state === 'started') {
  return mission;
@@ -2367,15 +2398,14 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
           body: JSON.stringify({
             token,
             missioni: extResp.missioni,
-            sourceUrl: (extResp && typeof extResp.url === 'string' && extResp.url.indexOf('/missions/') !== -1) ? extResp.url : 'https://sorare.com/it/football/play/missions/play/limited'
-          })
+            sourceUrl: MISSIONS_FOOTBALL_URL })
         }).catch(() => {});
       }
 
  const response: Response = await fetch(`${API_BASE_URL}/api/fetch-missions`, {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
- body: JSON.stringify({ token: token, forceRefresh: true }),
+ body: JSON.stringify({ token: token, forceRefresh: true, sourceUrl: MISSIONS_FOOTBALL_URL, sport: 'football' }),
  });
 
  const text = await response.text();
@@ -2412,8 +2442,57 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
  endDate: m.endDate || null
  }));
 
- setMissions(formattedMissions);
- setSubmitStatus(`${formattedMissions.length} ${t('missionsUpdatedSuccess')}`);
+ const normalizeMissionTitle = (m: any) =>
+        String((m && (m.title || m.titolo || m.label || m.name)) || "")
+          .toLowerCase()
+          .replace(/\s+/g, " ")
+          .trim();
+
+      const filteredFormatted = formattedMissions.filter((m: any) => !isFakeDashboardMission(m));
+      const extNormalized = (Array.isArray(extResp?.missioni) ? extResp.missioni : [])
+        .filter((m: any) => !isFakeDashboardMission(m))
+        .map((m: any, i: number) => ({
+          id: m?.id || `ext-${i}-${normalizeMissionTitle(m).replace(/[^a-z0-9]+/g, "-")}`,
+          title: String(m?.title || m?.titolo || m?.label || m?.name || "").trim(),
+          description: String(m?.description || m?.descrizione || "").trim(),
+          type: (m?.type || "DECISIVE") as MissionType,
+          progress: typeof m?.progress === "number" ? m.progress : 0,
+          total: typeof m?.total === "number" ? m.total : 3,
+          reward: String(m?.reward || m?.ricompensa || "XP / Essence"),
+          slots: Array.isArray(m?.slots) ? m.slots : [null, null, null],
+          completed: Boolean(m?.completed),
+        }));
+
+      const mergedByTitle = new Map<string, any>();
+      for (const m of filteredFormatted) {
+        const key = normalizeMissionTitle(m);
+        if (key) mergedByTitle.set(key, m);
+      }
+      for (const m of extNormalized) {
+        const key = normalizeMissionTitle(m);
+        if (key && !mergedByTitle.has(key)) mergedByTitle.set(key, m);
+      }
+      const allMerged = Array.from(mergedByTitle.values());
+      const droppedByFootballFilter = allMerged.filter((m: any) => !isFootballMission(m));
+      if (droppedByFootballFilter.length > 0) console.info("[SorarePilot] droppedByFootballFilter:", droppedByFootballFilter.map((x: any) => ({ title: x.title, desc: x.description })));
+      const mergedMissions = allMerged.filter((m: any) => isFootballMission(m));
+
+      console.info("[SorarePilot] missions merge:", {
+        fetchCount: filteredFormatted.length,
+        extCount: extNormalized.length,
+        mergedCount: mergedMissions.length,
+        fetchTitles: filteredFormatted.map((m: any) => m.title),
+        extTitles: extNormalized.map((m: any) => m.title),
+      });
+
+      const candidateMissions = mergedMissions.length > 0 ? mergedMissions : filteredFormatted;
+      if (candidateMissions.length === 0 && missions.length > 0) {
+        setSubmitStatus(t('missionsUpdatedSuccess'));
+        return;
+      }
+      console.info("[SorarePilot] candidateMissions:", candidateMissions.map((x: any) => ({ title: x.title, type: x.type, id: x.id })));
+      setMissions(candidateMissions);
+      setSubmitStatus(`${candidateMissions.length} ${t('missionsUpdatedSuccess')}`);
  }
  } catch (error: any) {
  setSubmitStatus(`? ${error.message}`);
@@ -4165,7 +4244,7 @@ const GlobalTopRightBar: React.FC<{
  className="px-4 h-12 rounded-2xl flex items-center space-x-2 bg-red-600/90 hover:bg-red-600 text-white font-black text-xs uppercase tracking-wider transition-all border-2 border-red-500 hover:border-red-400 active:shadow-[0_0_18px_rgba(239,68,68,0.75)] active:scale-95 cursor-pointer relative group"
  title={t('liveScoresTitle') || 'Segui i punteggi in diretta'}
  >
- <span className="w-2.5 h-2.5 rounded-full bg-white shrink-0">\u00B7</span>
+ <span className="w-2.5 h-2.5 rounded-full bg-white shrink-0"></span>
  <span className="tracking-widest">{t('live') || 'LIVE'}</span>
  </button>
   )}
@@ -6513,7 +6592,7 @@ if (accumulatedCards.length > 0) {
  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-[#16161a] border border-[#2a2a32] p-6 rounded-2xl shadow-md">
  <div>
  <h2 className="text-2xl font-bold text-white">{translations[currentLang]?.calendarTitle || 'Calendario Partite'}</h2>
- <p className="text-xs text-zinc-400 mt-1">\u00B7<>Pianificazione delle Game Week, match-up<br />e condizioni meteo.</>\u00B7</p>
+ <p className="text-xs text-zinc-400 mt-1"><>Pianificazione delle Game Week, match-up<br />e condizioni meteo.</></p>
  </div>
  <div className="flex items-center gap-2.5 overflow-x-auto pb-1 -ml-1">
               <button
@@ -6525,7 +6604,7 @@ if (accumulatedCards.length > 0) {
  : 'bg-[#0e0e12] border-[#2a2a32] text-zinc-400 hover:text-white'
  }`}
  >
-                      <span className="inline-flex items-center gap-1.5 font-semibold"><span>Tutte</span><span>·</span><span className="text-sm leading-none">⚽</span><span>{calGameWeeks.reduce((acc: number, g: any) => acc + ((g.fixtures || []).length), 0)}</span></span>
+                      <span className="inline-flex items-center gap-1.5 font-semibold"><span>Tutte</span><span>Â·</span><span className="text-sm leading-none">âš½</span><span>{calGameWeeks.reduce((acc: number, g: any) => acc + ((g.fixtures || []).length), 0)}</span></span>
  </button>
  {calGameWeeks.map((gw: any) => {
  const isSelected = selectedCalGw?.id === gw.id;
@@ -6573,7 +6652,7 @@ if (accumulatedCards.length > 0) {
                   })()
  }`}
  >
-                        <span className="inline-flex items-center gap-1.5 font-semibold">{gw.number ? `GW ${gw.number}` : gw.name}{gw.status === 'OPEN' ? ' ' : gw.status === 'UPCOMING' ? ' (NEXT)' : ''}{fxCount > 0 ? <><span>·</span><span className="text-sm leading-none">⚽</span><span>{fxCount}</span></> : ''}</span>
+                        <span className="inline-flex items-center gap-1.5 font-semibold">{gw.number ? `GW ${gw.number}` : gw.name}{gw.status === 'OPEN' ? ' ' : gw.status === 'UPCOMING' ? ' (NEXT)' : ''}{fxCount > 0 ? <><span>Â·</span><span className="text-sm leading-none">âš½</span><span>{fxCount}</span></> : ''}</span>
  </button>
  );
  })}
@@ -6586,7 +6665,7 @@ if (accumulatedCards.length > 0) {
  <div>
  <h3 className="text-lg font-bold text-white">Match-up</h3>
  <p className="text-xs text-zinc-400">
-                      {selectedCalGw ? `${String(selectedCalGw.name || '').replace(/game\s*week/gi, 'Game Week')} · ${(selectedCalGw.fixtures || []).length} incontri in programma` : 'Nessuna Game Week selezionata'}
+                      {selectedCalGw ? `${String(selectedCalGw.name || '').replace(/game\s*week/gi, 'Game Week')} Â· ${(selectedCalGw.fixtures || []).length} incontri in programma` : 'Nessuna Game Week selezionata'}
  </p>
  </div>
  </div>
