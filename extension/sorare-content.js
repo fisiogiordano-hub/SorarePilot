@@ -1,4 +1,11 @@
-(function () {
+function isFakeSorareMission(m) {
+  const raw = String((m && (m.label || m.title || m.name || (m.mission && (m.mission.title || m.mission.label)))) || "").replace(/\s+/g, " ").trim();
+  if (!raw) return true;
+  if (/^\(?\d+\)?$/.test(raw)) return true;
+  if (/^(richiesto|required|limited|rare|common|serie|giornaliero)(\s*\(?\d+\)?)?$/i.test(raw)) return true;
+  return false;
+}
+﻿(function () {
   if (window.__SORAREPILOT_CONTENT_LOADED__) return;
   window.__SORAREPILOT_CONTENT_LOADED__ = true;
 
@@ -129,11 +136,27 @@
       // Non concateniamo righe successive non appartenenti direttamente alla descrizione iniziale della missione
       // per evitare di trascinare dentro requisiti di altre competizioni o blocchi sottostanti.
     }
-    return missions;
+  const filteredMissions = missions.filter(isRealSorareMissionEntry);
+  return filteredMissions;
   }
 
-  function scrapeDailyMissions() {
+  
+function isRealSorareMissionEntry(m) {
+  const rawBlob = String((m && (m.titolo || m.title || m.descrizione || m.description)) || "");
+  if (/\b(intercett[oi]|intercept(?:ion)?)\b/i.test(rawBlob)) return true;
+  const title = String((m && (m.titolo || m.title || m.label || m.name)) || "").replace(/\s+/g, " ").trim();
+  const desc = String((m && (m.descrizione || m.description || "")) || "").replace(/\s+/g, " ").trim();
+  if (!title) return false;
+  if (/^\(?\d+\)?$/.test(title)) return false;
+  if (/^(richiesto|required|limited|rare|common|serie|giornaliero)(\s*\(?\d+\)?)?$/i.test(title)) return false;
+  if (/^earn\s+\d+\s+xp\b/i.test(title)) return false;
+  if (/^earn\s+\d+\s+xp\b/i.test(desc) && title.length <= 6) return false;
+  return true;
+}
+
+function scrapeDailyMissions() {
     if (!/\/missions(\b|\/|\?|$)/i.test(location.pathname || "")) return [];
+    if (/(basketball|baseball|nba|mlb|nfl|nhl)\b/i.test(location.pathname || "")) return [];
     if (!document.body) return [];
     if (/\/(oauth|authorize|login|signin)\b/i.test(location.pathname || '') || /desidera accedere al tuo account sorare|wants to access your sorare account/i.test(document.body.innerText || '')) {
       return [];
@@ -157,7 +180,21 @@
     );
 
     console.log('[SorarePilot Scrape]', { startIdx, endRelIdx, sectionSample: sectionLines.slice(0, 12) });
-    return extractFromLines(sectionLines);
+    const extracted = extractFromLines(sectionLines);
+    const hasIntercept = extracted.some((m) => /\b(intercett[oi]|intercept(?:ion)?)\b/i.test((m.titolo || '') + ' ' + (m.descrizione || '')));
+    if (!hasIntercept) {
+      const hitIdx = rawLines.findIndex((l) => /\b(intercett[oi]|intercept(?:ion)?)\b/i.test(l) && l.length <= 90);
+      if (hitIdx >= 0) {
+        const title = rawLines[hitIdx];
+        const descCandidate = [rawLines[hitIdx + 1], rawLines[hitIdx + 2]]
+          .filter((x) => x && x.length >= 6 && !isNoiseLine(x) && !isMissionActionLabel(x))
+          .join(' ? ');
+        const desc = cleanMissionDescription(descCandidate) || 'Missione intercetti Football';
+        extracted.push({ titolo: title, descrizione: desc });
+        console.log('[SorarePilot Scrape] Recovered intercept from rawLines:', { titolo: title, descrizione: desc });
+      }
+    }
+    return extracted;
   }
 
   function pushMissions(force = false, emitEvent = true) {
@@ -172,7 +209,7 @@
       if (emitEvent) {
         safeSendMessage({
           type: 'MISSIONS_SCRAPED',
-          url: location.href,
+          url: (/\/football\/play\/missions\/play\/limited/i.test(location.href || "") ? location.href : MISSIONS_FOOTBALL_URL),
           missioni
         });
       }
@@ -202,15 +239,18 @@
         window.__sorareMissionFinished = false;
         window.__sorareConfirmClickedOnce = false;
         window.__sorareNoMoreCards = false;
+        window.__sorareModalConfirmCount = 0;
         window.__sorareSlotStreak = 0;
         window.__sorareLastSlotKey = '';
         window.__sorareRunToken = (Number(window.__sorareRunToken || 0) + 1);
+        window.__sorareSubmitDiagLogged = false;
+        window.__sorareConfirmDoneForToken = false;
         window.dispatchEvent(
           new CustomEvent('SORAREPILOT_EXT_SUBMIT_ITEM', {
             detail: { flow: msg.flow, item: msg.item, runToken: window.__sorareRunToken }
           })
         );
-        sendResponse({ ok: true, dispatched: true, url: location.href });
+        sendResponse({ ok: true, dispatched: true, url: (/\/football\/play\/missions\/play\/limited/i.test(location.href || "") ? location.href : MISSIONS_FOOTBALL_URL) });
         return true;
       }
     });
@@ -415,17 +455,7 @@
       return m ? parseFloat(String(m[1]).replace(',', '.')) || 0 : 0;
     };
 
-    const isOtherDayExplicit = (txt) => {
-      if (/\b(ieri|yesterday|domani|tomorrow)\b/.test(txt)) return true;
-      const isoDates = txt.match(/\b202\d-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])\b/g) || [];
-      if (isoDates.some((dt) => dt !== '2026-12-07')) return true;
-      const slashDates = txt.match(/\b(?:0?[1-9]|[12]\d|3[01])\/(?:0?[1-9]|1[0-2])\/202\d\b/g) || [];
-      if (slashDates.some((dt) => {
-        const parts = dt.split('/').map((x) => parseInt(x, 10));
-        return !(parts[0] === 7 && parts[1] === 12 && parts[2] === 2026);
-      })) return true;
-      return false;
-    };
+    const isOtherDayExplicit = (txt) => /\b(ieri|yesterday|domani|tomorrow)\b/.test(txt);
 
     const scoreCardEl = (el) => {
       const rawTxt = String(el.innerText || '');
@@ -471,14 +501,15 @@
       if (String(el.getAttribute('aria-disabled') || '').toLowerCase() === 'true') return false;
       const rect = el.getBoundingClientRect();
       if (rect.width < 70 || rect.width > 380 || rect.height < 100 || rect.height > 500) return false;
+      if (rect.bottom < 0 || rect.top > (window.innerHeight || 900)) return false;
       const txt = normText(el.innerText || '');
-      if (!txt || txt.length > 260) return false;
+      if (!txt || txt.length > 600) return false;
       if (isOtherDayExplicit(txt)) return false;
       if (txt.includes('used in a picker') || txt.includes('utilizzato in una missi')) return false;
       if (/^(conferma|confirm|annulla|cancel|chiudi|close|cerca|search|filtra|filter)$/.test(txt)) return false;
       const hasImg = Boolean(el.querySelector('img'));
-      const hasStats = /\b(ds|l\d+|limited|rare|super rare|unique)\b/.test(txt) || /%/.test(txt) || /\b[012]?\d:[0-5]\d\b/.test(txt);
-      return hasImg && hasStats;
+      const hasStats = /\b(ds|l\d+|limited|rare|super rare|unique|common|ovr|rating|pts|goal|assist|tackle|pass)\b/.test(txt) || /%/.test(txt) || /\b[012]?\d:[0-5]\d\b/.test(txt);
+      return hasImg && (hasStats || (rect.width >= 90 && rect.height >= 120));
     });
 
     const dedupedMap = new Map();
@@ -506,16 +537,20 @@
       const key = (label ? label + '_' : '') + Math.round(r.left) + '_' + Math.round(r.top);
       const alreadySamePlayer = label && Array.from(clickedSet).some(k => k.startsWith(label + '_'));
       if (clickedSet.has(key) || blockedCardKeys.has(key) || alreadySamePlayer) continue;
-      const target = el.closest('button, [role="button"], [role="option"]') || el;
+      const target = el.closest('button, [role="button"], [role="option"], [tabindex]')
+        || el.querySelector('button:not([disabled]), [role="button"]')
+        || el;
       if (target.tagName === 'BUTTON' && target.disabled) continue;
       triggerRealClick(target);
       clickedSet.add(key);
       lastClickedCardKey = key;
       picked += 1;
-      console.log('[SorarePilot Ext] Fallback cliccata carta:', key, 'score:', entry.meta.score.toFixed(1));
+      const tr = target && target.getBoundingClientRect ? target.getBoundingClientRect() : null;
+      console.log('[SorarePilot Ext] Fallback cliccata carta:', key, 'score:', entry.meta.score.toFixed(1), 'tag:', target && target.tagName, 'role:', target && target.getAttribute && target.getAttribute('role'), 'box:', tr ? [Math.round(tr.left), Math.round(tr.top), Math.round(tr.width), Math.round(tr.height)] : null, 'disabled:', Boolean(target && (target.disabled || target.getAttribute('aria-disabled') === 'true')));
       break;
     }
     if (picked === 0 && clickedSet.size < maxPick) {
+      console.log('[SorarePilot Ext] Fallback: 0 carte valide', { rawEls: rawEls.length, cardEls: cardEls.length, deduped: dedupedMap.size, clicked: clickedSet.size });
       for (const k of Array.from(clickedSet)) {
         if (String(k).startsWith('fb_') || /^\d+_/.test(String(k)) || /\d+_\d+$/.test(String(k))) {
           clickedSet.delete(k);
@@ -537,16 +572,10 @@
       if (b.closest('[role="dialog"], .modal, [aria-modal="true"]')) return false;
       return true;
     });
-    const pattern =
-      flow === 'sales'
-        ? /^(sell|list|relist|vendi|rimetti in vendita|metti in vendita|submit|confirm|invia|salva|conferma)$/i
-        : /^(submit|confirm|invia|salva|conferma|gioca|play|schiera|applica|avvia|save|apply|start|invia formazione|conferma squadra|salva missione|conferma selezione|salva e invia|conferma e invia)(\b.*)?$/i;
-    return (
-      btns.find((b) => {
-        const label = ((b.innerText || b.getAttribute('aria-label') || '')).trim();
-        return pattern.test(label);
-      }) || null
-    );
+    const pattern = flow === 'sales' ? /^(sell|list|relist|vendi|rimetti in vendita|metti in vendita|submit|confirm|invia|salva|conferma)(\b.*)?$/i : /^(submit|confirm|invia|salva|conferma|gioca|play|schiera|applica|avvia|save|apply|start|invia formazione|conferma squadra|salva missione|conferma selezione|salva e invia|conferma e invia|conferma missione|invia missione|completa|valida|prosegui|continua)(\b.*)?$/i;
+const exact = btns.find((b) => { const raw = ((b.innerText || b.getAttribute('aria-label') || '')).trim(); const n = typeof normText === 'function' ? normText(raw) : raw.toLowerCase(); if (/(annulla|cancel|chiudi|close|rimuovi|remove|reset|indietro|back)/.test(n)) return false; return pattern.test(raw) || pattern.test(n); });
+if (exact) return exact;
+return btns.find((b) => { const rawLbl = ((b.innerText || b.getAttribute('aria-label') || b.textContent || '')).trim(); const lbl = typeof normText === 'function' ? normText(rawLbl) : rawLbl.toLowerCase(); if (/annulla|cancel|chiudi|close|rimuovi|remove|reset|indietro|back|elimina|delete/.test(lbl)) return false; return b.getAttribute('type') === 'submit' || /(invia|conferma|salva|submit|confirm|schiera|applica|valida|completa|prosegui|continua)/.test(lbl); }) || null;
   }
 
     function findModalConfirmButton() {
@@ -560,8 +589,11 @@
       if (String(b.getAttribute('aria-disabled') || '').toLowerCase() === 'true') return false;
       return true;
     });
+    const labelOf = (b) => ((b.innerText || b.getAttribute('aria-label') || b.textContent || '')).replace(/\s+/g, ' ').trim();
+    const isDismiss = (lbl) => /^(chiudi|close|annulla|cancel|indietro|back|rimuovi|remove)$/i.test(lbl);
     return (
-      btns.find((b) => /^(conferma|confirm|select|scegli|applica|apply|salva|save|chiudi|close|done|fatto|aggiungi|add|avanti|next)(\\b.*)?$/i.test(((b.innerText || b.getAttribute('aria-label') || '')).trim())) ||
+      btns.find((b) => /^(conferma|confirm)(\b.*)?$/i.test(labelOf(b)) && !isDismiss(labelOf(b))) ||
+      btns.find((b) => /^(applica|apply|salva|save|avanti|next|select|scegli|aggiungi|add|done|fatto)(\b.*)?$/i.test(labelOf(b)) && !isDismiss(labelOf(b))) ||
       null
     );
   }
@@ -636,7 +668,8 @@
         ? d.item
         : missionTitle || (item && (item.name || item.slug || item.id)) || JSON.stringify(d.item || {});
 
-    const missionsListUrl = 'https://sorare.com/it/football/play/missions/play/limited';
+    const MISSIONS_FOOTBALL_URL = "https://sorare.com/it/football/play/missions/play/limited";
+const missionsListUrl = MISSIONS_FOOTBALL_URL;
     const onMissionsPage = typeof location !== 'undefined' && location.href && location.href.indexOf('/missions/play/limited') !== -1;
     let triggerClicked = false;
     let attempts = 0;
@@ -695,6 +728,7 @@
     return true;
   }
     const step = () => {
+      if (typeof incomingToken === 'number' && Number(window.__sorareActiveRunToken || 0) !== incomingToken) { return; }
       attempts += 1;
       if (typeof window.__sorareMissionFinished !== 'boolean') {
         window.__sorareMissionFinished = false;
@@ -704,19 +738,21 @@
       }
       if (typeof window.__sorareNoMoreCards !== 'boolean') {
         window.__sorareNoMoreCards = false;
+        window.__sorareModalConfirmCount = 0;
       }
 
       if (attempts === 1) {
         window.__sorareMissionFinished = false;
         window.__sorareConfirmClickedOnce = false;
         window.__sorareNoMoreCards = false;
+        window.__sorareModalConfirmCount = 0;
       }
       if (window.__sorareMissionFinished) {
         return;
       }
 
       if (attempts === 1 || attempts === 4) {
-        console.log('[SorarePilot Ext] step', { attempts, url: location.href, missionTitle, triggerClicked, clicked: clickedCards.size });
+        console.log('[SorarePilot Ext] step', { attempts, url: (/\/football\/play\/missions\/play\/limited/i.test(location.href || "") ? location.href : MISSIONS_FOOTBALL_URL), missionTitle, triggerClicked, clicked: clickedCards.size });
       }
 
       if (!triggerClicked) {
@@ -768,24 +804,197 @@
         }
       }
 
-      const modalConfirm = typeof findModalConfirmButton === 'function' ? findModalConfirmButton() : null;
-      if (modalConfirm && !window.__sorareConfirmClickedOnce) {
+
+  function getSorareMissionKey(flow) {
+    try {
+      const u = new URL(location.href);
+      const picker = u.searchParams.get('decisivePlayerPicker') || '';
+      const missionId = (flow && (flow.missionId || flow.id || flow.slug)) || u.searchParams.get('missionId') || '';
+      const token = window.__sorareCurrentRunToken || '';
+      return [token, missionId, picker, u.pathname].filter(Boolean).join('|');
+    } catch { return location.href; }
+  }
+  if (!window.__sorareSubmittedMissions) window.__sorareSubmittedMissions = new Map();
+  
+  function getSorareTaskKey(flow) {
+    try {
+      const u = new URL(location.href);
+      const picker = u.searchParams.get('decisivePlayerPicker') || '';
+      const taskMatch = decodeURIComponent(location.href).match(/Tasks::Task:[a-zA-Z0-9-]+/);
+      const taskId = (taskMatch && taskMatch[0]) || (flow && (flow.taskId || flow.id)) || '';
+      const token = window.__sorareCurrentRunToken || '';
+      return [token, taskId, picker].filter(Boolean).join('|');
+    } catch { return ''; }
+  }
+  if (!window.__sorareCompletedTasks) window.__sorareCompletedTasks = new Set();
+  if (!window.__sorareTaskConfirmCounts) window.__sorareTaskConfirmCounts = new Map();
+
+function getPickerSlotState() {
+    const bodyText = document.body ? (document.body.innerText || "") : "";
+    const inPicker = /decisivePlayerPicker/i.test(location.href) || /DECISIVE PICKER/i.test(bodyText);
+    if (!inPicker) return { inPicker: false, filled: 0, total: 3, confirmDisabled: null, debug: "" };
+
+    const pickerRoot = Array.from(document.querySelectorAll("div, section, aside, [role=\"dialog\"], [aria-modal=\"true\"]")).find((el) => {
+      if (!isVisibleEl(el)) return false;
+      const r = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+      if (!r || r.width < 400 || r.height < 300) return false;
+      const t = el.innerText || "";
+      return /DECISIVE PICKER/i.test(t) && /Conferma/i.test(t);
+    }) || document.body;
+
+    const confirmEl = Array.from(pickerRoot.querySelectorAll("button, [role=\"button\"]")).find((b) => {
+      const lbl = ((b.innerText || b.getAttribute("aria-label") || b.textContent || "")).replace(/\s+/g, " ").trim();
+      return /^conferma$/i.test(lbl);
+    }) || null;
+
+    const confirmDisabled = confirmEl
+      ? (Boolean(confirmEl.disabled) || String(confirmEl.getAttribute("aria-disabled") || "").toLowerCase() === "true")
+      : null;
+
+    const slotBtns = Array.from(pickerRoot.querySelectorAll("button, [role=\"button\"]")).filter((b) => {
+      if (!isVisibleEl(b)) return false;
+      const r = b.getBoundingClientRect ? b.getBoundingClientRect() : null;
+      if (!r || r.width < 28 || r.width > 160 || r.height < 28 || r.height > 160) return false;
+      const t = (b.innerText || "").trim();
+      return /^[1-3]$/.test(t) || /slot\s*[1-3]/i.test(t);
+    });
+
+    let filled = 0;
+    for (const sb of slotBtns) {
+      const host = sb.closest("div") || sb;
+      const hasImg = Boolean(host.querySelector("img"));
+      const hasAriaSelected = sb.getAttribute("aria-pressed") === "true" || sb.getAttribute("aria-selected") === "true";
+      const cls = String(sb.className || "") + " " + String(host.className || "");
+      if (hasImg || hasAriaSelected || /selected|active|filled|chosen/i.test(cls)) filled += 1;
+    }
+    filled = Math.min(3, filled);
+
+    return {
+      inPicker: true,
+      filled,
+      total: 3,
+      confirmDisabled,
+      debug: "slotBtns=" + slotBtns.length + ",confirmDisabled=" + confirmDisabled
+    };
+  }
+
+            try {
+        const mKey = getSorareMissionKey(typeof d !== 'undefined' ? d.flow : null);
+        const prevTs = window.__sorareSubmittedMissions && window.__sorareSubmittedMissions.get(mKey);
+        if (prevTs && (Date.now() - prevTs) < 5 * 60 * 1000 && !/decisivePlayerPicker/i.test(location.href)) {
+          console.log('[SorarePilot Ext] Skip already submitted mission:', mKey);
+          return;
+        }
+      } catch {}
+if (typeof window.__sorareModalConfirmCount !== 'number') window.__sorareModalConfirmCount = 0;
+      const slotState = getPickerSlotState();
+      const targetSlots = Math.min(3, desiredCount || 3);
+      const filledSlots = Number((slotState && (slotState.filled ?? slotState.selectedCount ?? slotState.count)) || 0);
+            const clickedCount = (typeof clickedCards !== 'undefined' && clickedCards && typeof clickedCards.size === 'number') ? clickedCards.size : 0;
+            const isConfirmDisabledEl = (el) => !el || Boolean(el.disabled) || String(el.getAttribute('aria-disabled') || '').toLowerCase() === 'true';
+            const allThreeSelected = filledSlots >= targetSlots || (slotState && slotState.confirmDisabled === false && filledSlots >= 2 && (clickedCount >= targetSlots || attempts >= 10));
+            const slotsReady = !slotState.inPicker || (allThreeSelected && slotState.confirmDisabled !== true) || (attempts >= 18 && slotState.confirmDisabled !== true);
+      if (slotState.inPicker && !slotsReady) {
+        if (attempts === 6 || attempts === 12 || attempts % 10 === 0) {
+          console.log('[SorarePilot Ext] Conferma bloccata: slot incompleti', `filled=${filledSlots}/${targetSlots} clicked=${clickedCount} attempts=${attempts}`, JSON.stringify(slotState));
+        }
+        setTimeout(step, 1100);
+        return;
+      }
+      if (typeof window.__sorareEmptyCloseCount !== 'number') window.__sorareEmptyCloseCount = 0;
+      let modalConfirm = (window.__sorareModalConfirmCount < 1 && !window.__sorareConfirmDoneForToken && window.__sorareEmptyCloseCount < 2 && typeof findModalConfirmButton === 'function') ? findModalConfirmButton() : null;
+      if (!modalConfirm && window.__sorareModalConfirmCount < 1 && !window.__sorareConfirmDoneForToken && window.__sorareEmptyCloseCount < 2 && /decisivePlayerPicker/i.test(location.href)) {
+        modalConfirm = Array.from(document.querySelectorAll('button, [role="button"]')).find((b) => {
+          if (!isVisibleEl(b)) return false;
+          if (b.disabled || String(b.getAttribute('aria-disabled') || '').toLowerCase() === 'true') return false;
+          const lbl = ((b.innerText || b.getAttribute('aria-label') || b.textContent || '')).replace(/\s+/g, ' ').trim();
+          return /^conferma$/i.test(lbl);
+        }) || null;
+      }
+      if (modalConfirm && !isConfirmDisabledEl(modalConfirm) && ((window.__sorareTaskConfirmCounts && window.__sorareTaskConfirmCounts.get((decodeURIComponent(location.href).match(/Tasks::Task:[a-zA-Z0-9-]+/) || [])[0] || '')) || 0) < 1 && (allThreeSelected || !slotState.inPicker || (slotState && slotState.confirmDisabled === false && filledSlots >= 2 && attempts >= 10) || attempts >= 18) && !window.__sorareConfirmClickedOnce) {
         window.__sorareConfirmClickedOnce = true;
-        console.log('[SorarePilot Ext] click modalConfirm (waiting for close/submit):', (modalConfirm.innerText || modalConfirm.textContent || '').trim());
-        triggerRealClick(modalConfirm);
-        setTimeout(step, 1400);
+        window.__sorareModalConfirmCount = (window.__sorareModalConfirmCount || 0) + 1;
+        const confirmTarget = (modalConfirm && modalConfirm.closest) ? (modalConfirm.closest('button') || modalConfirm) : modalConfirm;
+        console.log('[SorarePilot Ext] click modalConfirm (waiting for close/submit):', `filledSlots=${filledSlots}/${targetSlots} attempts=${attempts}`, (confirmTarget.innerText || confirmTarget.textContent || '').trim(), JSON.stringify(slotState));
+        try { confirmTarget.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch {}
+        triggerRealClick(confirmTarget);
+        setTimeout(() => {
+          const stillInUrl = /decisivePlayerPicker/i.test(location.href);
+          const stillConfirm = typeof findModalConfirmButton === 'function' ? Boolean(findModalConfirmButton()) : false;
+          const postState = typeof getPickerSlotState === 'function' ? getPickerSlotState() : null;
+          console.log('[SorarePilot Ext] Post-modalConfirm:', JSON.stringify({ stillInUrl, stillConfirm, postState }));
+          if (!stillInUrl && (!postState || postState.inPicker === false)) {
+            window.__sorareConfirmDoneForToken = true;
+            try {
+              const tKey = getSorareTaskKey(typeof d !== 'undefined' ? d.flow : null);
+              const taskOnly = (tKey.split('|')[1] || '');
+              if (taskOnly) window.__sorareCompletedTasks.add(taskOnly);
+              if (taskOnly) window.__sorareTaskConfirmCounts.set(taskOnly, (window.__sorareTaskConfirmCounts.get(taskOnly) || 0) + 1);
+            } catch {}
+            try { window.__sorareSubmittedMissions.set(getSorareMissionKey(d && d.flow), Date.now()); } catch {}
+            window.__sorareMissionFinished = true;
+            window.__sorareConfirmClickedOnce = false;
+            step();
+            return;
+          }
+          window.__sorareEmptyCloseCount = (window.__sorareEmptyCloseCount || 0) + 1;
+          window.__sorareConfirmClickedOnce = false;
+          if (window.__sorareEmptyCloseCount < 2) step();
+        }, 2500);
         return;
       }
 
       const submitBtn = typeof findSubmitButton === 'function' ? findSubmitButton(d.flow) : null;
       if (submitBtn && !window.__sorareConfirmClickedOnce) {
         window.__sorareConfirmClickedOnce = true;
+        window.__sorareModalConfirmCount = (window.__sorareModalConfirmCount || 0) + 1;
         window.__sorareMissionFinished = true;
         console.log('[SorarePilot Ext] click submitBtn (once at end):', (submitBtn.innerText || submitBtn.textContent || '').trim());
         triggerRealClick(submitBtn);
         return;
       }
 
+      if (!submitBtn && attempts >= 8 && !window.__sorareSubmitDiagLogged) {
+        window.__sorareSubmitDiagLogged = true;
+        const modalsNow = Array.from(document.querySelectorAll('[role="dialog"], .modal, [aria-modal="true"]')).filter(isVisibleEl).length;
+        const sampleBtns = Array.from(document.querySelectorAll('button, [role="button"], [type="submit"], a')).filter(isVisibleEl).slice(0, 25).map((b) => ({
+          tag: b.tagName,
+          role: b.getAttribute('role') || '',
+          type: b.getAttribute('type') || '',
+          disabled: Boolean(b.disabled) || b.getAttribute('aria-disabled') === 'true',
+          inDialog: Boolean(b.closest('[role="dialog"], .modal, [aria-modal="true"]')),
+          label: ((b.innerText || b.getAttribute('aria-label') || b.textContent || '')).trim().slice(0, 50)
+        }));
+        const candidates = Array.from(document.querySelectorAll('button, [role="button"], [type="submit"], a, [role="link"]')).map((b) => {
+          const r = b.getBoundingClientRect ? b.getBoundingClientRect() : { width: 0, height: 0, top: 0, bottom: 0 };
+          const lbl = ((b.innerText || b.getAttribute('aria-label') || b.textContent || '')).replace(/\s+/g, ' ').trim().slice(0, 60);
+          return {
+            tag: b.tagName,
+            type: b.getAttribute('type') || '',
+            role: b.getAttribute('role') || '',
+            vis: isVisibleEl(b),
+            dis: Boolean(b.disabled) || b.getAttribute('aria-disabled') === 'true',
+            dlg: Boolean(b.closest('[role="dialog"], .modal, [aria-modal="true"]')),
+            w: Math.round(r.width),
+            h: Math.round(r.height),
+            top: Math.round(r.top),
+            lbl
+          };
+        }).filter((x) => /conferm|invia|salva|submit|confirm|gioca|play|schiera|applica|avvia|valida|completa|prosegui|continua/i.test(x.lbl) || x.type === 'submit');
+        const shadowHints = [];
+        const walkShadow = (root) => {
+          const els = root.querySelectorAll ? root.querySelectorAll('*') : [];
+          for (const el of els) {
+            if (el.shadowRoot) {
+              const sBtns = Array.from(el.shadowRoot.querySelectorAll('button,[role="button"],[type="submit"],a')).map((sb) => ((sb.innerText || sb.getAttribute('aria-label') || sb.textContent || '')).replace(/\s+/g,' ').trim().slice(0,40)).filter(Boolean);
+              if (sBtns.length) shadowHints.push({ host: el.tagName, btns: sBtns.slice(0, 8) });
+              walkShadow(el.shadowRoot);
+            }
+          }
+        };
+        walkShadow(document);
+        console.log('[SorarePilot Diag] submitBtn=null', JSON.stringify({ url: (/\/football\/play\/missions\/play\/limited/i.test(location.href || "") ? location.href : MISSIONS_FOOTBALL_URL), modalsNow, confirmClicked: Boolean(window.__sorareConfirmClickedOnce), modalClicks: window.__sorareModalConfirmCount || 0, candidatesCount: candidates.length, candidates: candidates.slice(0, 20), shadowCount: shadowHints.length, shadowHints: shadowHints.slice(0, 5), sampleBtns }));
+      }
       if (attempts >= maxAttempts || (window.__sorareNoMoreCards && attempts >= 10)) {
         window.__sorareMissionFinished = true;
         console.log(
