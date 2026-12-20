@@ -2422,7 +2422,18 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
         return true;
       });
       if (fetchedList.length === 0) {
-        setMissions([]);
+        setMissions((prev) => {
+          if (Array.isArray(prev) && prev.length > 0) return prev;
+          try {
+            const now = new Date();
+            const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            const acct = localStorage.getItem('sorare_account_name') || 'default';
+            const raw = localStorage.getItem(`sorarepilot_daily_missions_${acct}_${day}`);
+            const parsed = raw ? JSON.parse(raw) : null;
+            if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          } catch {}
+          return [];
+        });
         setSubmitStatus('Non ci sono missioni disponibili fino all\x27arrivo delle nuove missioni del giorno successivo.');
         return;
       }
@@ -4539,7 +4550,36 @@ function App() {
   return saved ? JSON.parse(saved).filter(isFootballOnlyCard) : [];
  });
 
- const [missions, setMissions] = useState<DailyMission[]>([]);
+ const [missions, setMissions] = useState<DailyMission[]>(() => {
+  try {
+    const now = new Date();
+    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const acct = localStorage.getItem('sorare_account_name') || 'default';
+    const raw = localStorage.getItem(`sorarepilot_daily_missions_${acct}_${day}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+});
+
+useEffect(() => {
+  try {
+    if (!Array.isArray(missions) || missions.length === 0) return;
+    const now = new Date();
+    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const acct = accountName || localStorage.getItem('sorare_account_name') || 'default';
+    const prefix = `sorarepilot_daily_missions_${acct}_`;
+    localStorage.setItem(`${prefix}${day}`, JSON.stringify(missions));
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(prefix) && k !== `${prefix}${day}`) {
+        localStorage.removeItem(k);
+      }
+    }
+  } catch {}
+}, [missions, accountName]);
 
  useEffect(() => {
  localStorage.setItem('sorare_audio', String(audioActive));
@@ -5413,6 +5453,12 @@ if (accumulatedCards.length > 0) {
  }
  if (!token) setToken(activeToken);
   syncAllCardsInBackground(activeToken, false);
+  try {
+    const now = new Date();
+    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const acct = accountName || localStorage.getItem('sorare_account_name') || 'default';
+    localStorage.setItem(`sorarepilot_daily_sync_${acct}_${day}`, JSON.stringify({ syncedAt: Date.now(), day }));
+  } catch {}
   try { window.dispatchEvent(new CustomEvent('sorarepilot:sync-missions', { detail: { forceRefresh: true } })); } catch {}
  };
 
