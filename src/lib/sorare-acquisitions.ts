@@ -229,3 +229,104 @@ export function computeCardCapitalGain(
   };
 }
 
+
+export interface CardAcquisitionMeta {
+  badge: string;
+  detail: string;
+  kind: AcquisitionKind | 'unknown';
+  costEur: number | null;
+  isTrade: boolean;
+  counterparty: string | null;
+  acceptedAt: string | null;
+  historyCount: number;
+}
+
+export function formatCardAcquisitionMeta(
+  acquisition?: CardAcquisitionSummary | null
+): CardAcquisitionMeta {
+  const entry = acquisition?.latestAcquisition || null;
+  const history = Array.isArray(acquisition?.history) ? acquisition.history : [];
+  const kind: AcquisitionKind | 'unknown' = entry?.kind || 'unknown';
+  const costEur =
+    typeof entry?.costEur === 'number' && Number.isFinite(entry.costEur) ? entry.costEur : null;
+  const costUsd =
+    typeof entry?.costUsd === 'number' && Number.isFinite(entry.costUsd) ? entry.costUsd : null;
+  const counterparty = entry?.from || entry?.toUserSlug || null;
+  const acceptedAt = entry?.acceptedAt || null;
+
+  if (!entry) {
+    return {
+      badge: 'Origine N/D',
+      detail: 'Storico acquisizione non disponibile',
+      kind: 'unknown',
+      costEur: null,
+      isTrade: false,
+      counterparty: null,
+      acceptedAt: null,
+      historyCount: history.length,
+    };
+  }
+
+  if (kind === 'trade') {
+    const t = entry.trade;
+    const sentCount = t?.senderCards?.length || 0;
+    const recvCount = t?.receiverCards?.length || 0;
+    const cashPart =
+      costEur != null && costEur > 0
+        ? ` + €${costEur.toFixed(2)}`
+        : t?.senderEur
+          ? ` + €${t.senderEur.toFixed(2)}`
+          : t?.receiverEur
+            ? ` + €${t.receiverEur.toFixed(2)}`
+            : '';
+    const badge = sentCount > 0 ? `Scambio (${sentCount} carte${cashPart})` : `Scambio${cashPart}`;
+    const parts = [
+      sentCount ? `Cedute: ${t!.senderCards.join(', ')}` : null,
+      recvCount ? `Ricevute: ${t!.receiverCards.join(', ')}` : null,
+      counterparty ? `Con: ${counterparty}` : null,
+      acceptedAt ? new Date(acceptedAt).toLocaleDateString('it-IT') : null,
+    ].filter(Boolean);
+    return {
+      badge,
+      detail: parts.join(' · ') || 'Scambio carte',
+      kind: 'trade',
+      costEur,
+      isTrade: true,
+      counterparty,
+      acceptedAt,
+      historyCount: history.length,
+    };
+  }
+
+  const methodLabel =
+    kind === 'auction'
+      ? 'Asta'
+      : kind === 'direct_purchase'
+        ? 'Acquisto'
+        : entry.dealType || entry.transferType || 'Altro';
+
+  const priceLabel =
+    costEur != null && costEur > 0
+      ? `€${costEur.toFixed(2)}`
+      : costUsd != null && costUsd > 0
+        ? `$${costUsd.toFixed(2)}`
+        : null;
+
+  const badge = priceLabel ? `${methodLabel} · ${priceLabel}` : methodLabel;
+  const detailParts = [
+    priceLabel ? `Prezzo: ${priceLabel}` : null,
+    counterparty ? `Da: ${counterparty}` : null,
+    acceptedAt ? new Date(acceptedAt).toLocaleDateString('it-IT') : null,
+  ].filter(Boolean);
+
+  return {
+    badge,
+    detail: detailParts.join(' · ') || methodLabel,
+    kind,
+    costEur,
+    isTrade: false,
+    counterparty,
+    acceptedAt,
+    historyCount: history.length,
+  };
+}

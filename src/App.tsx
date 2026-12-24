@@ -135,7 +135,7 @@ import { PilotSelect } from './components/PilotSelect';
 import { playInsertCoinReady, formatInsertCoinReady } from './retroCue';
 import React, {useMemo, useState, useEffect, useRef} from 'react';
 import { fetchOfficialFloorPricesBySlugs, applyFloorPricesToCards } from './lib/sorare-floor-prices';
-import { fetchCardsAcquisitionBySlugs, type CardAcquisitionSummary } from './lib/sorare-acquisitions';
+import { fetchCardsAcquisitionBySlugs, formatCardAcquisitionMeta, type CardAcquisitionSummary, type CardAcquisitionMeta } from './lib/sorare-acquisitions';
 
 function applyAcquisitionsToCards(
   cardsList: any[],
@@ -151,17 +151,36 @@ function applyAcquisitionsToCards(
         : typeof card?.player?.slug === 'string'
         ? card.player.slug.trim()
         : '';
-    const summary = slug ? acquisitionsMap[slug] : undefined;
+    const summary: CardAcquisitionSummary | undefined = slug ? acquisitionsMap[slug] : undefined;
+    if (!summary) return card;
+
+    const meta: CardAcquisitionMeta = formatCardAcquisitionMeta(summary);
     const rawCost = Number(summary?.latestAcquisition?.costEur);
-    if (!Number.isFinite(rawCost) || rawCost <= 0) return card;
-    const costEur = Number(rawCost.toFixed(2));
+    const hasPositiveCost = Number.isFinite(rawCost) && rawCost > 0;
+    const costEur = hasPositiveCost ? Number(rawCost.toFixed(2)) : undefined;
+
     const existingBuy = Number(
       card?.buyPriceEur ?? card?.buyPrice ?? card?.purchasePriceEur ?? card?.purchasePrice ?? card?.boughtPriceEur ?? 0
     );
-    const nextBuyPriceEur = Number.isFinite(existingBuy) && existingBuy > 0 ? existingBuy : costEur;
+    const nextBuyPriceEur =
+      Number.isFinite(existingBuy) && existingBuy > 0
+        ? existingBuy
+        : costEur ?? card?.buyPriceEur;
+
     const existingCost = Number(card?.costEur ?? 0);
-    const nextCostEur = Number.isFinite(existingCost) && existingCost > 0 ? existingCost : costEur;
-    return { ...card, buyPriceEur: nextBuyPriceEur, costEur: nextCostEur };
+    const nextCostEur =
+      Number.isFinite(existingCost) && existingCost > 0
+        ? existingCost
+        : costEur ?? card?.costEur;
+
+    return {
+      ...card,
+      ...(nextBuyPriceEur !== undefined ? { buyPriceEur: nextBuyPriceEur } : {}),
+      ...(nextCostEur !== undefined ? { costEur: nextCostEur } : {}),
+      acquisitionSummary: summary,
+      acquisitionMeta: meta,
+      acquisitionHistory: Array.isArray(summary.history) ? summary.history : [],
+    };
   });
 }
 import { TelegramLogo, XLogo, DiscordLogo, YouTubeLogo } from "./components/SocialIcons";
