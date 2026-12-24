@@ -871,7 +871,7 @@ export const SettingModule: React.FC<SettingModuleProps> = ({
  <Trash2 className="h-4 w-4" />
  <span>{t('deleteAccountButton') || 'Elimina Account'}</span>
  </button>
- {deleteModalOpen && (<div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">Â·<form onSubmit={handleConfirmDeleteAccount} className="bg-[#16161a] border border-red-500/40 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-sm">Â·<h3 className="text-lg font-black text-red-400 uppercase">Conferma Eliminazione</h3>Â·<p className="text-xs text-zinc-300">Verranno eliminati solo i <strong>dati locali e la sessione dell'app</strong> per <strong>{accountName || 'questo account'}</strong> (non tocca il tuo account Sorare).</p>Â·<input type="text" value={deleteConfirmWord} onChange={(e) => { setDeleteConfirmWord(e.target.value); setDeleteError(''); }} placeholder="Digita ELIMINA" className="w-full bg-[#101014] border border-[#2c2c38] rounded-xl px-3.5 py-2.5 text-sm font-bold text-white uppercase outline-none" />{deleteError && <div className="bg-red-500/10 border border-red-500/30 text-red-300 text-xs font-bold px-3.5 py-2.5 rounded-xl">{deleteError}</div>}<div className="flex justify-end space-x-3 pt-2">Â·<button type="button" onClick={closeDeleteModal} className="px-4 py-2.5 rounded-xl text-xs font-bold text-zinc-300 bg-[#22222b] cursor-pointer">Annulla</button>Â·<button type="submit" disabled={!canConfirmDelete} className="px-5 py-2.5 rounded-xl text-xs font-black uppercase text-white bg-red-600 disabled:opacity-40 cursor-pointer">Elimina</button>Â·</div>Â·</form>Â·</div>)}
+ {deleteModalOpen && (<div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">·<form onSubmit={handleConfirmDeleteAccount} className="bg-[#16161a] border border-red-500/40 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-sm">·<h3 className="text-lg font-black text-red-400 uppercase">Conferma Eliminazione</h3>·<p className="text-xs text-zinc-300">Verranno eliminati solo i <strong>dati locali e la sessione dell'app</strong> per <strong>{accountName || 'questo account'}</strong> (non tocca il tuo account Sorare).</p>·<input type="text" value={deleteConfirmWord} onChange={(e) => { setDeleteConfirmWord(e.target.value); setDeleteError(''); }} placeholder="Digita ELIMINA" className="w-full bg-[#101014] border border-[#2c2c38] rounded-xl px-3.5 py-2.5 text-sm font-bold text-white uppercase outline-none" />{deleteError && <div className="bg-red-500/10 border border-red-500/30 text-red-300 text-xs font-bold px-3.5 py-2.5 rounded-xl">{deleteError}</div>}<div className="flex justify-end space-x-3 pt-2">·<button type="button" onClick={closeDeleteModal} className="px-4 py-2.5 rounded-xl text-xs font-bold text-zinc-300 bg-[#22222b] cursor-pointer">Annulla</button>·<button type="submit" disabled={!canConfirmDelete} className="px-5 py-2.5 rounded-xl text-xs font-black uppercase text-white bg-red-600 disabled:opacity-40 cursor-pointer">Elimina</button>·</div>·</form>·</div>)}
  </div>
  </div>
  );
@@ -1283,7 +1283,7 @@ const [accountFlash, setAccountFlash] = useState(false);
  className={`w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeLang === 'FR' ? 'bg-indigo-600 text-white' : 'text-zinc-300 hover:bg-[#202028]'}`}
  >
  <img src="https://flagcdn.com/w40/fr.png" alt="FR" className="w-5 h-3.5 object-cover rounded shadow-none" />
- <span>FranÃ§ais</span>
+ <span>Français</span>
  </button>
  <button
  type="button"
@@ -1291,7 +1291,7 @@ const [accountFlash, setAccountFlash] = useState(false);
  className={`w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeLang === 'ES' ? 'bg-indigo-600 text-white' : 'text-zinc-300 hover:bg-[#202028]'}`}
  >
  <img src="https://flagcdn.com/w40/es.png" alt="ES" className="w-5 h-3.5 object-cover rounded shadow-none" />
- <span>EspaÃ±ol</span>
+ <span>Español</span>
  </button>
  </div>
  )}
@@ -1501,7 +1501,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  // Sezioni in cui compaiono tutti i menu PRO completi
  const isProSection = ['MISSIONS', 'SCOUTING', 'ARENA', 'CALENDAR', 'SELLING', 'CRAFT', 'MY_CLUB', 'LIVE'].includes(activeTab);
 
- // In Home nessuno dei due Ã¨ selezionato. Nelle altre pagine si accende quello giusto.
+ // In Home nessuno dei due è selezionato. Nelle altre pagine si accende quello giusto.
  const isSetSelected = activeTab === 'SET';
  const isProSelected = isProSection; // Acceso solo nelle sezioni PRO (spento in HOME)
 
@@ -2002,7 +2002,7 @@ const SetModule: React.FC<{
     <p className="text-xs text-zinc-400 mt-1">
       {setSubTab === 'GALLERIA'
         ? `Collezione completa delle carte Set (${filteredSetCards.length} mostrate su ${setPoolCards.length} ? ${cards.length} totali).`
-        : `ModalitÃ  Ricicla â€” Tutte le carte del set disponibili (${filteredSetCards.length} su ${setPoolCards.length}).`}
+        : `Modalità  Ricicla — Tutte le carte del set disponibili (${filteredSetCards.length} su ${setPoolCards.length}).`}
     </p>
   </div>
 
@@ -2045,8 +2045,8 @@ const SetModule: React.FC<{
   >
     <span>
       {setSortBy === 'NOVITA' && 'Novità'}
-      {setSortBy === 'LEVEL_HIGH' && 'Livello piÃ¹ alto'}
-      {setSortBy === 'LEVEL_LOW' && 'Livello piÃ¹ basso'}
+      {setSortBy === 'LEVEL_HIGH' && 'Livello più alto'}
+      {setSortBy === 'LEVEL_LOW' && 'Livello più basso'}
       {setSortBy === 'SPECIAL_EDITIONS' && 'Edizioni Speciali'}
       {setSortBy === 'L10_DESC' && 'Punteggio medio massimo'}
       {setSortBy === 'PLAYER_NAME' && 'Nome del giocatore'}
@@ -2058,8 +2058,8 @@ const SetModule: React.FC<{
     <div className="absolute right-0 mt-2 w-64 rounded-xl bg-[#181922] border border-[#2c2d3a] shadow-2xl py-2 z-40">
       {[
         { id: 'NOVITA', label: 'Novità' },
-        { id: 'LEVEL_HIGH', label: 'Livello piÃ¹ alto' },
-        { id: 'LEVEL_LOW', label: 'Livello piÃ¹ basso' },
+        { id: 'LEVEL_HIGH', label: 'Livello più alto' },
+        { id: 'LEVEL_LOW', label: 'Livello più basso' },
         { id: 'SPECIAL_EDITIONS', label: 'Edizioni Speciali' },
         { id: 'L10_DESC', label: 'Punteggio medio massimo' },
         { id: 'PLAYER_NAME', label: 'Nome del giocatore' },
@@ -2184,7 +2184,7 @@ const SetModule: React.FC<{
  )}
  </div>
  <div className="flex items-center gap-1.5 text-[11px] text-zinc-300 px-0.5 min-h-[18px]">
- <span className="text-zinc-500 font-bold leading-none"> Â· </span>
+ <span className="text-zinc-500 font-bold leading-none"> · </span>
  {Number(card.priceEur || 0) > 0 ? (
  <span className="truncate font-semibold text-white">
  {Number(card.priceEth || (Number(card.priceEur) / 2800)).toFixed(4).replace('.', ',')} ETH{' '}
@@ -2779,9 +2779,9 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
 
  <div className="flex items-center space-x-1 text-xs text-zinc-300">
  {card.isHome ? (
- <span className="text-amber-400 font-bold flex items-center">Â·<HomeIcon className="h-3 w-3 mr-1" /> {t('homeVs')}</span>
+ <span className="text-amber-400 font-bold flex items-center">·<HomeIcon className="h-3 w-3 mr-1" /> {t('homeVs')}</span>
  ) : (
- <span className="text-cyan-400 font-bold flex items-center">Â·<Plane className="h-3 w-3 mr-1" /> {t('awayVs')}</span>
+ <span className="text-cyan-400 font-bold flex items-center">·<Plane className="h-3 w-3 mr-1" /> {t('awayVs')}</span>
  )}
  <span className="font-bold text-zinc-100 truncate">{card.opponent}</span>
  </div>
@@ -3526,7 +3526,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  </div>
 
  {sellingStatus && (
- <div className={`p-4 rounded-xl border text-xs font-bold ${sellingStatus.includes('âŒ') ? 'bg-red-500/10 border-red-500/30 text-red-400' : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'}`}>
+ <div className={`p-4 rounded-xl border text-xs font-bold ${sellingStatus.includes('❌') ? 'bg-red-500/10 border-red-500/30 text-red-400' : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'}`}>
  {sellingStatus}
  </div>
  )}
@@ -3721,7 +3721,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
             )}
             {hasFloor && (
               <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
-                Floor {cFloor.toFixed(2)}?
+                Floor {cFloor.toFixed(2)}
               </span>
             )}
             {diff !== null && (
@@ -3837,7 +3837,7 @@ const DEMO_SCOUT_PLAYERS: ScoutPlayerItem[] = [
  club: 'USG',
  league: 'Jupiler Pro League',
  status: 'TITOLARE',
- gwFixture: 'GW vs GNT Â· 78%',
+ gwFixture: 'GW vs GNT · 78%',
  l10Avg: 68.4,
  nextGwScore: 74.2,
  valueRatio: 9.4,
@@ -3854,7 +3854,7 @@ const DEMO_SCOUT_PLAYERS: ScoutPlayerItem[] = [
  club: 'Cagliari',
  league: 'Serie A',
  status: 'TITOLARE',
- gwFixture: 'GW vs LEC Â· 84%',
+ gwFixture: 'GW vs LEC · 84%',
  l10Avg: 65.1,
  nextGwScore: 72.8,
  valueRatio: 9.1,
@@ -3867,10 +3867,10 @@ const DEMO_SCOUT_PLAYERS: ScoutPlayerItem[] = [
  name: 'Noah Darvich',
  position: 'MID',
  age: 20,
- club: 'Barcelona AtlÃ¨tic',
+ club: 'Barcelona Atlètic',
  league: 'LaLiga / Squadre',
  status: 'IN ROTAZIONE',
- gwFixture: 'GW vs CEL Â· 62%',
+ gwFixture: 'GW vs CEL · 62%',
  l10Avg: 61.8,
  nextGwScore: 69.5,
  valueRatio: 8.8,
@@ -3887,7 +3887,7 @@ const DEMO_SCOUT_PLAYERS: ScoutPlayerItem[] = [
  club: 'Tottenham',
  league: 'Premier League',
  status: 'TITOLARE',
- gwFixture: 'GW vs BOU Â· 81%',
+ gwFixture: 'GW vs BOU · 81%',
  l10Avg: 71.2,
  nextGwScore: 77.6,
  valueRatio: 7.6,
@@ -3903,7 +3903,7 @@ const DEMO_SCOUT_PLAYERS: ScoutPlayerItem[] = [
  club: 'NEC Nijmegen',
  league: 'Eredivisie',
  status: 'TITOLARE',
- gwFixture: 'GW vs PEC Â· 79%',
+ gwFixture: 'GW vs PEC · 79%',
  l10Avg: 66.7,
  nextGwScore: 75.4,
  valueRatio: 8.9,
@@ -3920,7 +3920,7 @@ const DEMO_SCOUT_PLAYERS: ScoutPlayerItem[] = [
  club: 'LOSC Lille',
  league: 'Ligue 1',
  status: 'TITOLARE',
- gwFixture: 'GW vs STR Â· 86%',
+ gwFixture: 'GW vs STR · 86%',
  l10Avg: 69.0,
  nextGwScore: 76.1,
  valueRatio: 8.2,
@@ -4013,7 +4013,7 @@ const ScoutingModule: React.FC<{
  </div>
  </div>
  <span className="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 self-start sm:self-auto">
- Demo Locale â€” Solo Consultazione
+ Demo Locale — Solo Consultazione
  </span>
  </div>
 
@@ -4031,7 +4031,7 @@ const ScoutingModule: React.FC<{
  onClick={() => setPreset('VALUE')}
  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border ${preset === 'VALUE' ? 'bg-emerald-500/20 text-[#00ff66] border-[#00ff66]/60 shadow-[0_0_14px_rgba(0,255,102,0.35)]' : 'bg-[#0e0e12] text-zinc-300 border-[#2a2a32] hover:border-zinc-500'}`}
  >
- Occasioni miglior rapporto qualitÃ  /prezzo
+ Occasioni miglior rapporto qualità  /prezzo
  </button>
  <button
  type="button"
@@ -4096,7 +4096,7 @@ const ScoutingModule: React.FC<{
  <div className="bg-[#16161a] border border-[#2a2a32] rounded-2xl overflow-hidden shadow-xl">
  <div className="px-6 py-4 border-b border-[#262630] flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
  <span>Mostra risultati <strong className="text-white">{filteredPlayers.length}</strong> (anteprima demo locale)</span>
- <span>Ordine: {preset === 'VALUE' ? 'Miglior qualitÃ  /prezzo' : preset === 'NEXT_GW' ? 'Proiezione prossima GW' : preset === 'AUCTIONS' ? 'Aste attive' : 'Standard'}</span>
+ <span>Ordine: {preset === 'VALUE' ? 'Miglior qualità  /prezzo' : preset === 'NEXT_GW' ? 'Proiezione prossima GW' : preset === 'AUCTIONS' ? 'Aste attive' : 'Standard'}</span>
  </div>
  <div className="divide-y divide-[#22222b]">
  {filteredPlayers.map((player: ScoutPlayerItem) => (
@@ -4106,7 +4106,7 @@ const ScoutingModule: React.FC<{
  <span className="font-bold text-white text-sm">{player.name}</span>
  <span className="px-2 py-0.5 rounded bg-[#0e0e12] border border-[#2a2a32] text-[10px] font-bold text-zinc-300">{player.position}</span>
  </div>
- <div className="text-xs text-zinc-400 mt-0.5">{player.club} Â· {player.age} anni Â· {player.league}</div>
+ <div className="text-xs text-zinc-400 mt-0.5">{player.club} · {player.age} anni · {player.league}</div>
  </div>
 
  <div className="flex items-center gap-4">
@@ -4131,7 +4131,7 @@ const ScoutingModule: React.FC<{
  <div className="text-sm font-black text-emerald-400">{player.nextGwScore.toFixed(1)}</div>
  </div>
  <div className="text-right">
- <div className="text-[11px] text-zinc-400 uppercase">QualitÃ  / Prezzo</div>
+ <div className="text-[11px] text-zinc-400 uppercase">Qualità / Prezzo</div>
  <div className="text-sm font-black text-amber-300">{player.valueRatio.toFixed(1)}x</div>
  </div>
  <div className="text-right min-w-[92px]">
@@ -5131,7 +5131,7 @@ useEffect(() => {
             const wmoCode = Number(fcData.hourly.weather_code?.[slotIdx] ?? 0);
             return {
               condition: mapWmoToCondition(wmoCode),
-              temp: typeof tempNum === 'number' ? (Math.round(tempNum) + 'Â°C') : ('--Â°C'),
+              temp: typeof tempNum === 'number' ? (Math.round(tempNum) + '°C') : ('--°C'),
               rain: typeof rainNum === 'number' ? (Math.round(rainNum) + '%') : '--%',
               wind: typeof windNum === 'number' ? (Math.round(windNum) + ' km/h') : '-- km/h',
             };
@@ -6234,7 +6234,7 @@ if (accumulatedCards.length > 0) {
  </span>
  </div>
  <div className="flex items-center gap-1.5 text-[11px] text-zinc-300 px-0.5 min-h-[18px]">
- <span className="text-zinc-500 font-bold leading-none"> Â· </span>
+ <span className="text-zinc-500 font-bold leading-none"> · </span>
                   {(() => {
                     const galEur = Number(card.priceEur || card.floorPriceEur || card.marketValueEur || card.lastPriceEur || 0);
                     if (!(galEur > 0)) return null;
@@ -6332,7 +6332,7 @@ if (accumulatedCards.length > 0) {
  <p className="text-xs text-zinc-400 mt-1">
  {trainingSubTab === 'NEAR_LEVEL_UP'
  ? 'Carte a cui manca meno XP per salire di livello.'
- : 'Carte con il miglior rapporto tra qualitÃ  (media punteggi + raritÃ  Â· ) ed XP necessari.'}
+ : 'Carte con il miglior rapporto tra qualità  (media punteggi + rarità  · ) ed XP necessari.'}
  </p>
  </div>
  <div className="flex flex-wrap gap-2">
@@ -6348,7 +6348,7 @@ if (accumulatedCards.length > 0) {
  onClick={() => { if (audioActive) sounds.playClick(); setTrainingSubTab('QUALITY_XP_RATIO'); }}
  className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${trainingSubTab === 'QUALITY_XP_RATIO' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50' : 'bg-[#0e0e12] text-zinc-400 border-[#282834] hover:text-white'}`}
  >
- QualitÃ  / XP necessari
+ Qualità / XP necessari
  </button>
  </div>
  </div>
@@ -6380,16 +6380,16 @@ if (accumulatedCards.length > 0) {
                       {card.team} ? {card.position} ? {card.rarity}
                     </p>
                     <div className="flex items-center justify-between text-[11px] pt-0.5">
-                      <span className="text-zinc-400">Mancano: <strong className="text-white">{xpRemaining} XP</strong>Â·</span>
+                      <span className="text-zinc-400">Mancano: <strong className="text-white">{xpRemaining} XP</strong>·</span>
                       <span className="text-emerald-300 font-bold text-[10px]">Indice {qualityPer100Xp}</span>
                     </div>
                     <div className="w-full h-1.5 rounded-full bg-[#0e0e12] overflow-hidden">
                       <div className="h-full bg-gradient-to-r from-amber-500 to-emerald-400" style={{ width: `${progressPct}%` }} />
                     </div>
                     <div className="flex items-center justify-between text-[10px] text-zinc-400 pt-0.5">
-                      <span>L10: <strong className="text-zinc-200">{Number(card.l10Average || 0).toFixed(1)}</strong>Â·</span>
-                      <span>QualitÃ : <strong className="text-zinc-200">{qualityScore}</strong>Â·</span>
-                      <span>Â·<strong className="text-amber-300">{progressPct}%</strong>Â·</span>
+                      <span>L10: <strong className="text-zinc-200">{Number(card.l10Average || 0).toFixed(1)}</strong>·</span>
+                      <span>Qualità: <strong className="text-zinc-200">{qualityScore}</strong>·</span>
+                      <span>·<strong className="text-amber-300">{progressPct}%</strong>·</span>
                     </div>
                   </div>
                 </div>
@@ -6666,7 +6666,7 @@ if (accumulatedCards.length > 0) {
  : 'bg-[#0e0e12] border-[#2a2a32] text-zinc-400 hover:text-white'
  }`}
  >
-                      <span className="inline-flex items-center gap-1.5 font-semibold"><span>Tutte</span><span>Â·</span><span className="text-sm leading-none">âš½</span><span>{calGameWeeks.reduce((acc: number, g: any) => acc + ((g.fixtures || []).length), 0)}</span></span>
+                      <span className="inline-flex items-center gap-1.5 font-semibold"><span>Tutte</span><span>·</span><span className="text-sm leading-none">⚽</span><span>{calGameWeeks.reduce((acc: number, g: any) => acc + ((g.fixtures || []).length), 0)}</span></span>
  </button>
  {calGameWeeks.map((gw: any) => {
  const isSelected = selectedCalGw?.id === gw.id;
@@ -6714,7 +6714,7 @@ if (accumulatedCards.length > 0) {
                   })()
  }`}
  >
-                        <span className="inline-flex items-center gap-1.5 font-semibold">{gw.number ? `GW ${gw.number}` : gw.name}{gw.status === 'OPEN' ? ' ' : gw.status === 'UPCOMING' ? ' (NEXT)' : ''}{fxCount > 0 ? <><span>Â·</span><span className="text-sm leading-none">âš½</span><span>{fxCount}</span></> : ''}</span>
+                        <span className="inline-flex items-center gap-1.5 font-semibold">{gw.number ? `GW ${gw.number}` : gw.name}{gw.status === 'OPEN' ? ' ' : gw.status === 'UPCOMING' ? ' (NEXT)' : ''}{fxCount > 0 ? <><span>·</span><span className="text-sm leading-none">⚽</span><span>{fxCount}</span></> : ''}</span>
  </button>
  );
  })}
@@ -6727,7 +6727,7 @@ if (accumulatedCards.length > 0) {
  <div>
  <h3 className="text-lg font-bold text-white">Match-up</h3>
  <p className="text-xs text-zinc-400">
-                      {selectedCalGw ? `${String(selectedCalGw.name || '').replace(/game\s*week/gi, 'Game Week')} Â· ${(selectedCalGw.fixtures || []).length} incontri in programma` : 'Nessuna Game Week selezionata'}
+                      {selectedCalGw ? `${String(selectedCalGw.name || '').replace(/game\s*week/gi, 'Game Week')} · ${(selectedCalGw.fixtures || []).length} incontri in programma` : 'Nessuna Game Week selezionata'}
  </p>
  </div>
  </div>
@@ -6746,7 +6746,7 @@ if (accumulatedCards.length > 0) {
  const fxKey = fx?.id !== undefined && fx?.id !== null && String(fx.id).trim() !== ''
       ? String(fx.id)
       : `${String(fx?.homeTeam || '')}__${String(fx?.awayTeam || '')}__${String(fx?.date || '')}__${idx}`;
-    const w = fixtureWeatherMap[fxKey] || { condition: 'Dato non disponibile', temp: '--Â°C', wind: '-- km/h', rain: '--%' };
+    const w = fixtureWeatherMap[fxKey] || { condition: 'Dato non disponibile', temp: '--°C', wind: '-- km/h', rain: '--%' };
  const renderWeatherIcon = (cond: string) => {
  if (cond === 'Sereno') {
  return (
