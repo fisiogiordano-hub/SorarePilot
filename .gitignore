@@ -37,3 +37,5 @@ data/
 *.bak_*
 
 sales-tracker.json
+
+_auth_audit_report.json
