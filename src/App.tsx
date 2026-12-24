@@ -1,5 +1,4 @@
-﻿import { CraftModule as CraftModuleView } from './components/CraftModule';
-
+﻿
 const SORARE_DB_NAME = 'sorare_pilot_cards_db';
 const SORARE_STORE_NAME = 'cards_store';
 const SORARE_CARDS_KEY = 'synced_cards_v1';
@@ -135,7 +134,7 @@ import { PilotSelect } from './components/PilotSelect';
 import { playInsertCoinReady, formatInsertCoinReady } from './retroCue';
 import React, {useMemo, useState, useEffect, useRef} from 'react';
 import { fetchOfficialFloorPricesBySlugs, applyFloorPricesToCards } from './lib/sorare-floor-prices';
-import { fetchCardsAcquisitionBySlugs, formatCardAcquisitionMeta, type CardAcquisitionSummary, type CardAcquisitionMeta } from './lib/sorare-acquisitions';
+import { fetchCardsAcquisitionBySlugs, type CardAcquisitionSummary } from './lib/sorare-acquisitions';
 
 function applyAcquisitionsToCards(
   cardsList: any[],
@@ -151,36 +150,17 @@ function applyAcquisitionsToCards(
         : typeof card?.player?.slug === 'string'
         ? card.player.slug.trim()
         : '';
-    const summary: CardAcquisitionSummary | undefined = slug ? acquisitionsMap[slug] : undefined;
-    if (!summary) return card;
-
-    const meta: CardAcquisitionMeta = formatCardAcquisitionMeta(summary);
+    const summary = slug ? acquisitionsMap[slug] : undefined;
     const rawCost = Number(summary?.latestAcquisition?.costEur);
-    const hasPositiveCost = Number.isFinite(rawCost) && rawCost > 0;
-    const costEur = hasPositiveCost ? Number(rawCost.toFixed(2)) : undefined;
-
+    if (!Number.isFinite(rawCost) || rawCost <= 0) return card;
+    const costEur = Number(rawCost.toFixed(2));
     const existingBuy = Number(
       card?.buyPriceEur ?? card?.buyPrice ?? card?.purchasePriceEur ?? card?.purchasePrice ?? card?.boughtPriceEur ?? 0
     );
-    const nextBuyPriceEur =
-      Number.isFinite(existingBuy) && existingBuy > 0
-        ? existingBuy
-        : costEur ?? card?.buyPriceEur;
-
+    const nextBuyPriceEur = Number.isFinite(existingBuy) && existingBuy > 0 ? existingBuy : costEur;
     const existingCost = Number(card?.costEur ?? 0);
-    const nextCostEur =
-      Number.isFinite(existingCost) && existingCost > 0
-        ? existingCost
-        : costEur ?? card?.costEur;
-
-    return {
-      ...card,
-      ...(nextBuyPriceEur !== undefined ? { buyPriceEur: nextBuyPriceEur } : {}),
-      ...(nextCostEur !== undefined ? { costEur: nextCostEur } : {}),
-      acquisitionSummary: summary,
-      acquisitionMeta: meta,
-      acquisitionHistory: Array.isArray(summary.history) ? summary.history : [],
-    };
+    const nextCostEur = Number.isFinite(existingCost) && existingCost > 0 ? existingCost : costEur;
+    return { ...card, buyPriceEur: nextBuyPriceEur, costEur: nextCostEur };
   });
 }
 import { TelegramLogo, XLogo, DiscordLogo, YouTubeLogo } from "./components/SocialIcons";
@@ -453,7 +433,7 @@ export const AssistenzaModule: React.FC<{
  title: "GRUPPO BOT AVATAR",
  url: "https://t.me/SorareAvatarBot",
  displayUrl: "t.me/SorareAvatarBot",
- icon: "🤖",
+ icon: "\uD83E\uDD16",
  bgBadge: "bg-sky-500/20 text-sky-400 border-sky-500/30"
  },
  {
@@ -539,7 +519,7 @@ export const CommunityModule: React.FC<{
  title: "GRUPPO BOT AVATAR",
  url: "https://t.me/SorareAvatarBot",
  displayUrl: "t.me/SorareAvatarBot",
- icon: "🤖",
+ icon: "\uD83E\uDD16",
  bgBadge: "bg-sky-500/20 text-sky-400 border-sky-500/30"
  },
  {
@@ -890,7 +870,7 @@ export const SettingModule: React.FC<SettingModuleProps> = ({
  <Trash2 className="h-4 w-4" />
  <span>{t('deleteAccountButton') || 'Elimina Account'}</span>
  </button>
- {deleteModalOpen && (<div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">·<form onSubmit={handleConfirmDeleteAccount} className="bg-[#16161a] border border-red-500/40 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-sm">·<h3 className="text-lg font-black text-red-400 uppercase">Conferma Eliminazione</h3>·<p className="text-xs text-zinc-300">Verranno eliminati solo i <strong>dati locali e la sessione dell'app</strong> per <strong>{accountName || 'questo account'}</strong> (non tocca il tuo account Sorare).</p>·<input type="text" value={deleteConfirmWord} onChange={(e) => { setDeleteConfirmWord(e.target.value); setDeleteError(''); }} placeholder="Digita ELIMINA" className="w-full bg-[#101014] border border-[#2c2c38] rounded-xl px-3.5 py-2.5 text-sm font-bold text-white uppercase outline-none" />{deleteError && <div className="bg-red-500/10 border border-red-500/30 text-red-300 text-xs font-bold px-3.5 py-2.5 rounded-xl">{deleteError}</div>}<div className="flex justify-end space-x-3 pt-2">·<button type="button" onClick={closeDeleteModal} className="px-4 py-2.5 rounded-xl text-xs font-bold text-zinc-300 bg-[#22222b] cursor-pointer">Annulla</button>·<button type="submit" disabled={!canConfirmDelete} className="px-5 py-2.5 rounded-xl text-xs font-black uppercase text-white bg-red-600 disabled:opacity-40 cursor-pointer">Elimina</button>·</div>·</form>·</div>)}
+ {deleteModalOpen && (<div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">\u00B7<form onSubmit={handleConfirmDeleteAccount} className="bg-[#16161a] border border-red-500/40 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-sm">\u00B7<h3 className="text-lg font-black text-red-400 uppercase">Conferma Eliminazione</h3>\u00B7<p className="text-xs text-zinc-300">Verranno eliminati solo i <strong>dati locali e la sessione dell'app</strong> per <strong>{accountName || 'questo account'}</strong> (non tocca il tuo account Sorare).</p>\u00B7<input type="text" value={deleteConfirmWord} onChange={(e) => { setDeleteConfirmWord(e.target.value); setDeleteError(''); }} placeholder="Digita ELIMINA" className="w-full bg-[#101014] border border-[#2c2c38] rounded-xl px-3.5 py-2.5 text-sm font-bold text-white uppercase outline-none" />{deleteError && <div className="bg-red-500/10 border border-red-500/30 text-red-300 text-xs font-bold px-3.5 py-2.5 rounded-xl">{deleteError}</div>}<div className="flex justify-end space-x-3 pt-2">\u00B7<button type="button" onClick={closeDeleteModal} className="px-4 py-2.5 rounded-xl text-xs font-bold text-zinc-300 bg-[#22222b] cursor-pointer">Annulla</button>\u00B7<button type="submit" disabled={!canConfirmDelete} className="px-5 py-2.5 rounded-xl text-xs font-black uppercase text-white bg-red-600 disabled:opacity-40 cursor-pointer">Elimina</button>\u00B7</div>\u00B7</form>\u00B7</div>)}
  </div>
  </div>
  );
@@ -1302,7 +1282,7 @@ const [accountFlash, setAccountFlash] = useState(false);
  className={`w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeLang === 'FR' ? 'bg-indigo-600 text-white' : 'text-zinc-300 hover:bg-[#202028]'}`}
  >
  <img src="https://flagcdn.com/w40/fr.png" alt="FR" className="w-5 h-3.5 object-cover rounded shadow-none" />
- <span>Français</span>
+ <span>Fran\u00E7ais</span>
  </button>
  <button
  type="button"
@@ -1310,7 +1290,7 @@ const [accountFlash, setAccountFlash] = useState(false);
  className={`w-full flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeLang === 'ES' ? 'bg-indigo-600 text-white' : 'text-zinc-300 hover:bg-[#202028]'}`}
  >
  <img src="https://flagcdn.com/w40/es.png" alt="ES" className="w-5 h-3.5 object-cover rounded shadow-none" />
- <span>Español</span>
+ <span>Espa\u00F1ol</span>
  </button>
  </div>
  )}
@@ -1520,7 +1500,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  // Sezioni in cui compaiono tutti i menu PRO completi
  const isProSection = ['MISSIONS', 'SCOUTING', 'ARENA', 'CALENDAR', 'SELLING', 'CRAFT', 'MY_CLUB', 'LIVE'].includes(activeTab);
 
- // In Home nessuno dei due è selezionato. Nelle altre pagine si accende quello giusto.
+ // In Home nessuno dei due \u00E8 selezionato. Nelle altre pagine si accende quello giusto.
  const isSetSelected = activeTab === 'SET';
  const isProSelected = isProSection; // Acceso solo nelle sezioni PRO (spento in HOME)
 
@@ -2021,7 +2001,7 @@ const SetModule: React.FC<{
     <p className="text-xs text-zinc-400 mt-1">
       {setSubTab === 'GALLERIA'
         ? `Collezione completa delle carte Set (${filteredSetCards.length} mostrate su ${setPoolCards.length} ? ${cards.length} totali).`
-        : `Modalità  Ricicla — Tutte le carte del set disponibili (${filteredSetCards.length} su ${setPoolCards.length}).`}
+        : `Modalit\u00E0 Ricicla \u2014 Tutte le carte del set disponibili (${filteredSetCards.length} su ${setPoolCards.length}).`}
     </p>
   </div>
 
@@ -2063,22 +2043,22 @@ const SetModule: React.FC<{
     className="inline-flex items-center gap-2.5 bg-[#1b1c24] hover:bg-[#23242f] border border-[#2f303d] text-white text-xs font-bold px-4 py-2 rounded-lg shadow-sm cursor-pointer transition-colors"
   >
     <span>
-      {setSortBy === 'NOVITA' && 'Novità'}
-      {setSortBy === 'LEVEL_HIGH' && 'Livello più alto'}
-      {setSortBy === 'LEVEL_LOW' && 'Livello più basso'}
+      {setSortBy === 'NOVITA' && 'Novit\u00E0'}
+      {setSortBy === 'LEVEL_HIGH' && 'Livello pi? alto'}
+      {setSortBy === 'LEVEL_LOW' && 'Livello pi? basso'}
       {setSortBy === 'SPECIAL_EDITIONS' && 'Edizioni Speciali'}
       {setSortBy === 'L10_DESC' && 'Punteggio medio massimo'}
       {setSortBy === 'PLAYER_NAME' && 'Nome del giocatore'}
     </span>
-    <span className="text-[10px] text-zinc-300 leading-none">{sortMenuOpen ? 'â–²' : 'â–¼'}</span>
+    <span className="text-[10px] text-zinc-300 leading-none">{sortMenuOpen ? '\u25B2' : '\u25BC'}</span>
   </button>
 
   {sortMenuOpen && (
     <div className="absolute right-0 mt-2 w-64 rounded-xl bg-[#181922] border border-[#2c2d3a] shadow-2xl py-2 z-40">
       {[
-        { id: 'NOVITA', label: 'Novità' },
-        { id: 'LEVEL_HIGH', label: 'Livello più alto' },
-        { id: 'LEVEL_LOW', label: 'Livello più basso' },
+        { id: 'NOVITA', label: 'Novit\u00E0' },
+        { id: 'LEVEL_HIGH', label: 'Livello pi? alto' },
+        { id: 'LEVEL_LOW', label: 'Livello pi? basso' },
         { id: 'SPECIAL_EDITIONS', label: 'Edizioni Speciali' },
         { id: 'L10_DESC', label: 'Punteggio medio massimo' },
         { id: 'PLAYER_NAME', label: 'Nome del giocatore' },
@@ -2203,12 +2183,12 @@ const SetModule: React.FC<{
  )}
  </div>
  <div className="flex items-center gap-1.5 text-[11px] text-zinc-300 px-0.5 min-h-[18px]">
- <span className="text-zinc-500 font-bold leading-none"> · </span>
+ <span className="text-zinc-500 font-bold leading-none"> \u00B7 </span>
  {Number(card.priceEur || 0) > 0 ? (
  <span className="truncate font-semibold text-white">
  {Number(card.priceEth || (Number(card.priceEur) / 2800)).toFixed(4).replace('.', ',')} ETH{' '}
  <span className="text-zinc-400 font-normal">
- {Number(card.priceEur).toFixed(2).replace('.', ',')} € 
+ {Number(card.priceEur).toFixed(2).replace('.', ',')} \u20AC 
  </span>
  </span>
  ) : (
@@ -2798,9 +2778,9 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
 
  <div className="flex items-center space-x-1 text-xs text-zinc-300">
  {card.isHome ? (
- <span className="text-amber-400 font-bold flex items-center">·<HomeIcon className="h-3 w-3 mr-1" /> {t('homeVs')}</span>
+ <span className="text-amber-400 font-bold flex items-center">\u00B7<HomeIcon className="h-3 w-3 mr-1" /> {t('homeVs')}</span>
  ) : (
- <span className="text-cyan-400 font-bold flex items-center">·<Plane className="h-3 w-3 mr-1" /> {t('awayVs')}</span>
+ <span className="text-cyan-400 font-bold flex items-center">\u00B7<Plane className="h-3 w-3 mr-1" /> {t('awayVs')}</span>
  )}
  <span className="font-bold text-zinc-100 truncate">{card.opponent}</span>
  </div>
@@ -3466,7 +3446,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  const handleCopySelectedQueue = async () => {
  if (selectedSaleCards.length === 0) return;
  const summary = selectedSaleCards
- .map((c: any, idx: number) => `${idx + 1}. ${c.name || c.player?.displayName || c.id} (${c.rarity || 'PRO'}) -> €${computePreparedPrice(c).toFixed(2)} | ${bulkDurationDays}d`)
+ .map((c: any, idx: number) => `${idx + 1}. ${c.name || c.player?.displayName || c.id} (${c.rarity || 'PRO'}) -> \u20AC${computePreparedPrice(c).toFixed(2)} | ${bulkDurationDays}d`)
  .join('\n');
  try {
  await navigator.clipboard?.writeText(summary);
@@ -3495,7 +3475,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  setCopiedCardId(cardId);
  setTimeout(() => setCopiedCardId((prev) => (prev === cardId ? null : prev)), 1500);
  } catch {
- setSellingStatus(`Prezzo copiato: €${formatted}`);
+ setSellingStatus(`Prezzo copiato: \u20AC${formatted}`);
  }
  };
 
@@ -3503,7 +3483,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  if (selectedSaleCards.length === 0) return;
  // Flusso 100% locale: nessuna chiamata all'estensione o apertura di pagine esterne
  await handleCopySelectedQueue();
- setSellingStatus(`âœ“ Coda pronta per ${selectedSaleCards.length} carte (Totale €${preparedTotalEur.toFixed(2)}). Usa 'Copia €' e 'Apri su Sorare â†—' qui sotto.`);
+ setSellingStatus(`\u2713 Coda pronta per ${selectedSaleCards.length} carte (Totale \u20AC${preparedTotalEur.toFixed(2)}). Usa 'Copia \u20AC' e 'Apri su Sorare \u2197' qui sotto.`);
  };
 
 
@@ -3538,14 +3518,14 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  Coda Assistita
  </span>
  <span className="text-[10px] text-zinc-400">
- {selectedSaleCards.length > 0 ? `${selectedSaleCards.length} carte pronte (€${preparedTotalEur.toFixed(2)})` : "Seleziona le carte per preparare i prezzi"}
+ {selectedSaleCards.length > 0 ? `${selectedSaleCards.length} carte pronte (\u20AC${preparedTotalEur.toFixed(2)})` : "Seleziona le carte per preparare i prezzi"}
  </span>
  </div>
  </div>
  </div>
 
  {sellingStatus && (
- <div className={`p-4 rounded-xl border text-xs font-bold ${sellingStatus.includes('❌') ? 'bg-red-500/10 border-red-500/30 text-red-400' : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'}`}>
+ <div className={`p-4 rounded-xl border text-xs font-bold ${sellingStatus.includes('\u274C') ? 'bg-red-500/10 border-red-500/30 text-red-400' : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'}`}>
  {sellingStatus}
  </div>
  )}
@@ -3560,7 +3540,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  <label htmlFor="sell-sort-select" className="text-xs font-black text-zinc-300 uppercase tracking-wider shrink-0">
  ORDINA PER:
  </label>
- <PilotSelect id="sell-sort-select" value={sellSortBy} onChange={(val) => { if (audioActive) sounds.playClick(); setSellSortBy(val); }} className="w-[270px] max-w-full shrink-0" buttonClassName="bg-[#0e0e12] border-[#2e2e3a] focus:border-[#ff003c] text-white text-sm font-bold rounded-xl px-4 py-2.5" options={[{ value: 'novita', label: 'Novità' }, { value: 'punteggio_max', label: 'Punteggio Medio Massimo (L10)' }, { value: 'prezzo_max', label: 'Prezzo Massimo' }, { value: 'prezzo_min', label: 'Prezzo Minimo' }, { value: 'nome', label: 'Nome Giocatore (A-Z)' }, { value: 'sealing', label: 'Valore Sealing' }]} />
+ <PilotSelect id="sell-sort-select" value={sellSortBy} onChange={(val) => { if (audioActive) sounds.playClick(); setSellSortBy(val); }} className="w-[270px] max-w-full shrink-0" buttonClassName="bg-[#0e0e12] border-[#2e2e3a] focus:border-[#ff003c] text-white text-sm font-bold rounded-xl px-4 py-2.5" options={[{ value: 'novita', label: 'Novit\u00E0' }, { value: 'punteggio_max', label: 'Punteggio Medio Massimo (L10)' }, { value: 'prezzo_max', label: 'Prezzo Massimo' }, { value: 'prezzo_min', label: 'Prezzo Minimo' }, { value: 'nome', label: 'Nome Giocatore (A-Z)' }, { value: 'sealing', label: 'Valore Sealing' }]} />
  </div>
  </div>
 
@@ -3601,12 +3581,12 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  {selectedSaleCards.length} selezionate
  </span>
  <span className="text-xs font-bold text-emerald-400">
- Totale stimato: €{preparedTotalEur.toFixed(2)}
+ Totale stimato: \u20AC{preparedTotalEur.toFixed(2)}
  </span>
  </div>
 
  <div className="flex flex-wrap items-center gap-2">
- <PilotSelect value={bulkPriceMode} onChange={(val) => setBulkPriceMode(val as 'PERCENT' | 'FIXED')} className="min-w-[190px]" buttonClassName="bg-[#0e0e12] border-[#2e2e3a] text-white text-xs font-bold rounded-xl px-3 py-2" options={[{ value: 'PERCENT', label: 'Variazione % su prezzo base' }, { value: 'FIXED', label: 'Prezzo fisso (€)' }]} />
+ <PilotSelect value={bulkPriceMode} onChange={(val) => setBulkPriceMode(val as 'PERCENT' | 'FIXED')} className="min-w-[190px]" buttonClassName="bg-[#0e0e12] border-[#2e2e3a] text-white text-xs font-bold rounded-xl px-3 py-2" options={[{ value: 'PERCENT', label: 'Variazione % su prezzo base' }, { value: 'FIXED', label: 'Prezzo fisso (\u20AC)' }]} />
 
  {bulkPriceMode === 'PERCENT' ? (
  <input
@@ -3624,7 +3604,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  min="0.01"
  value={bulkFixedPriceEur}
  onChange={(e) => setBulkFixedPriceEur(e.target.value)}
- placeholder="Prezzo €"
+ placeholder="Prezzo \u20AC"
  className="w-28 bg-[#0e0e12] border border-[#2e2e3a] text-white text-xs font-bold rounded-xl px-3 py-2 outline-none"
  />
  )}
@@ -3636,7 +3616,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  onClick={handleCopySelectedQueue}
  className="px-3 py-2 rounded-xl bg-[#0e0e12] hover:bg-[#1f1f27] border border-[#2e2e3a] text-xs font-bold text-zinc-200 cursor-pointer"
  >
- {copiedQueue ? 'Coda copiata âœ“' : 'Copia riepilogo'}
+ {copiedQueue ? 'Coda copiata \u2713' : 'Copia riepilogo'}
  </button>
 
  <button
@@ -3662,7 +3642,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  <span className="font-bold text-white">{c.name}</span>
  <span className="text-zinc-500 ml-1.5">({c.rarity})</span>
                     <span className="text-emerald-400 font-black ml-2">?{price.toFixed(2)}</span>
-                    <span className="text-[10px] text-zinc-400 ml-1.5">({(price / 2800).toFixed(4)} ETH ≈ ${(price / 0.92).toFixed(2)})</span>
+                    <span className="text-[10px] text-zinc-400 ml-1.5">({(price / 2800).toFixed(4)} ETH \u2248 ${(price / 0.92).toFixed(2)})</span>
  </div>
  <div className="flex items-center gap-1.5 shrink-0">
  <button
@@ -3670,7 +3650,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  onClick={() => handleCopySinglePrice(idStr, price)}
  className="px-2.5 py-1 rounded-lg bg-[#16161a] hover:bg-[#23232c] border border-[#2e2e3a] text-[11px] font-bold text-zinc-200 cursor-pointer"
  >
- {copiedCardId === idStr ? 'Copiato âœ“' : 'Copia €'}
+ {copiedCardId === idStr ? 'Copiato \u2713' : 'Copia \u20AC'}
  </button>
  <a
  href={getSorareCardUrl(c)}
@@ -3740,12 +3720,12 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
             )}
             {hasFloor && (
               <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
-                Floor {cFloor.toFixed(2)}
+                Floor {cFloor.toFixed(2)}?
               </span>
             )}
             {diff !== null && (
               <span className={`px-1.5 py-0.5 rounded border ${isGain ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/35" : isLoss ? "bg-rose-500/15 text-rose-300 border-rose-500/35" : "bg-zinc-800 text-zinc-300 border-zinc-700"}`}>
-                {diff >= 0 ? "+" : ""}{diff.toFixed(2)}€{pct !== null ? ` (${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%)` : ""}
+                {diff >= 0 ? "+" : ""}{diff.toFixed(2)}\u20AC{pct !== null ? ` (${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%)` : ""}
               </span>
             )}
           </div>
@@ -3793,10 +3773,10 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  const fmt = (n: number) => `${n.toFixed(2).replace('.', ',')}`;
  return (
  <span className="text-emerald-400 font-bold text-right">
- {t('priceLabel')}: {displayVal !== null ? `${fmt(displayVal)} €` : '--'}
+ {t('priceLabel')}: {displayVal !== null ? `${fmt(displayVal)} \u20AC` : '--'}
  {delta !== null && (
  <span className={`ml-1 text-[11px] font-semibold ${delta >= 0 ? 'text-emerald-300' : 'text-rose-400'}`}>
- ({delta >= 0 ? '+' : '-'}{fmt(Math.abs(delta))} €)
+ ({delta >= 0 ? '+' : '-'}{fmt(Math.abs(delta))} \u20AC)
  </span>
  )}
  </span>
@@ -3812,19 +3792,41 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  );
 };
 
-const CraftModule: React.FC<{
-  cards?: any[];
-  audioActive: boolean;
-  notifications: AppNotification[];
-  onClearNotifications: () => void;
-  currentLang?: 'IT' | 'EN' | 'FR' | 'ES';
-}> = (props) => (
-  <CraftModuleView
-    {...props}
-    translations={translations}
-    CapsuleIcon={CraftingCapsuleIcon}
-  />
-);
+const CraftModule: React.FC<{ 
+ audioActive: boolean;
+ notifications: AppNotification[];
+ onClearNotifications: () => void;
+ currentLang?: 'IT' | 'EN' | 'FR' | 'ES';
+}> = ({ audioActive, notifications, onClearNotifications, currentLang = 'IT' }) => {
+ void audioActive; void notifications; void onClearNotifications;
+ const t = (key: string) => translations[currentLang]?.[key] || translations['IT']?.[key] || key;
+
+ return (
+ <div className="space-y-6 w-full">
+ <div className="flex justify-end items-center mb-2">
+ </div>
+ <div className="bg-[#16161a] border border-[#2a2a32] p-8 rounded-2xl flex items-center space-x-4 text-white shadow-md">
+ <div className="w-14 h-14 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-xl shrink-0">
+ <CraftingCapsuleIcon className="h-7 w-7" />
+ </div>
+ <div>
+ <h2 className="text-2xl font-bold">{t('craftingManager')}</h2>
+ <p className="text-xs text-zinc-400 mt-0.5">{t('craftingSubtitle')}</p>
+ </div>
+ </div>
+
+ <div className="bg-[#16161a] border border-[#2a2a32] p-16 rounded-2xl flex flex-col items-center justify-center text-center shadow-md space-y-3">
+ <div className="w-16 h-16 rounded-2xl bg-[#d000ff]/20 text-[#d000ff] border border-[#d000ff]/30 flex items-center justify-center text-2xl font-black shadow-[0_0_3px_rgba(208,0,255,0.35)]">
+ ?
+ </div>
+ <h3 className="text-xl font-black text-white uppercase tracking-wider">{t('crafting')}</h3>
+ <p className="text-sm font-bold text-[#d000ff] uppercase tracking-widest bg-[#d000ff]/10 px-4 py-1.5 rounded-full border border-[#d000ff]/20">
+ {t('comingSoon')}
+ </p>
+ </div>
+ </div>
+ );
+};
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 const REDIRECT_URI = import.meta.env.VITE_REDIRECT_URI || window.location.origin;
@@ -3856,7 +3858,7 @@ const DEMO_SCOUT_PLAYERS: ScoutPlayerItem[] = [
  club: 'USG',
  league: 'Jupiler Pro League',
  status: 'TITOLARE',
- gwFixture: 'GW vs GNT · 78%',
+ gwFixture: 'GW vs GNT \u00B7 78%',
  l10Avg: 68.4,
  nextGwScore: 74.2,
  valueRatio: 9.4,
@@ -3873,7 +3875,7 @@ const DEMO_SCOUT_PLAYERS: ScoutPlayerItem[] = [
  club: 'Cagliari',
  league: 'Serie A',
  status: 'TITOLARE',
- gwFixture: 'GW vs LEC · 84%',
+ gwFixture: 'GW vs LEC \u00B7 84%',
  l10Avg: 65.1,
  nextGwScore: 72.8,
  valueRatio: 9.1,
@@ -3886,10 +3888,10 @@ const DEMO_SCOUT_PLAYERS: ScoutPlayerItem[] = [
  name: 'Noah Darvich',
  position: 'MID',
  age: 20,
- club: 'Barcelona Atlètic',
+ club: 'Barcelona Atl\u00E8tic',
  league: 'LaLiga / Squadre',
  status: 'IN ROTAZIONE',
- gwFixture: 'GW vs CEL · 62%',
+ gwFixture: 'GW vs CEL \u00B7 62%',
  l10Avg: 61.8,
  nextGwScore: 69.5,
  valueRatio: 8.8,
@@ -3906,7 +3908,7 @@ const DEMO_SCOUT_PLAYERS: ScoutPlayerItem[] = [
  club: 'Tottenham',
  league: 'Premier League',
  status: 'TITOLARE',
- gwFixture: 'GW vs BOU · 81%',
+ gwFixture: 'GW vs BOU \u00B7 81%',
  l10Avg: 71.2,
  nextGwScore: 77.6,
  valueRatio: 7.6,
@@ -3922,7 +3924,7 @@ const DEMO_SCOUT_PLAYERS: ScoutPlayerItem[] = [
  club: 'NEC Nijmegen',
  league: 'Eredivisie',
  status: 'TITOLARE',
- gwFixture: 'GW vs PEC · 79%',
+ gwFixture: 'GW vs PEC \u00B7 79%',
  l10Avg: 66.7,
  nextGwScore: 75.4,
  valueRatio: 8.9,
@@ -3939,7 +3941,7 @@ const DEMO_SCOUT_PLAYERS: ScoutPlayerItem[] = [
  club: 'LOSC Lille',
  league: 'Ligue 1',
  status: 'TITOLARE',
- gwFixture: 'GW vs STR · 86%',
+ gwFixture: 'GW vs STR \u00B7 86%',
  l10Avg: 69.0,
  nextGwScore: 76.1,
  valueRatio: 8.2,
@@ -4032,7 +4034,7 @@ const ScoutingModule: React.FC<{
  </div>
  </div>
  <span className="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 self-start sm:self-auto">
- Demo Locale — Solo Consultazione
+ Demo Locale \u2014 Solo Consultazione
  </span>
  </div>
 
@@ -4050,7 +4052,7 @@ const ScoutingModule: React.FC<{
  onClick={() => setPreset('VALUE')}
  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border ${preset === 'VALUE' ? 'bg-emerald-500/20 text-[#00ff66] border-[#00ff66]/60 shadow-[0_0_14px_rgba(0,255,102,0.35)]' : 'bg-[#0e0e12] text-zinc-300 border-[#2a2a32] hover:border-zinc-500'}`}
  >
- Occasioni miglior rapporto qualità  /prezzo
+ Occasioni miglior rapporto qualit\u00E0 /prezzo
  </button>
  <button
  type="button"
@@ -4115,7 +4117,7 @@ const ScoutingModule: React.FC<{
  <div className="bg-[#16161a] border border-[#2a2a32] rounded-2xl overflow-hidden shadow-xl">
  <div className="px-6 py-4 border-b border-[#262630] flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
  <span>Mostra risultati <strong className="text-white">{filteredPlayers.length}</strong> (anteprima demo locale)</span>
- <span>Ordine: {preset === 'VALUE' ? 'Miglior qualità  /prezzo' : preset === 'NEXT_GW' ? 'Proiezione prossima GW' : preset === 'AUCTIONS' ? 'Aste attive' : 'Standard'}</span>
+ <span>Ordine: {preset === 'VALUE' ? 'Miglior qualit\u00E0 /prezzo' : preset === 'NEXT_GW' ? 'Proiezione prossima GW' : preset === 'AUCTIONS' ? 'Aste attive' : 'Standard'}</span>
  </div>
  <div className="divide-y divide-[#22222b]">
  {filteredPlayers.map((player: ScoutPlayerItem) => (
@@ -4125,7 +4127,7 @@ const ScoutingModule: React.FC<{
  <span className="font-bold text-white text-sm">{player.name}</span>
  <span className="px-2 py-0.5 rounded bg-[#0e0e12] border border-[#2a2a32] text-[10px] font-bold text-zinc-300">{player.position}</span>
  </div>
- <div className="text-xs text-zinc-400 mt-0.5">{player.club} · {player.age} anni · {player.league}</div>
+ <div className="text-xs text-zinc-400 mt-0.5">{player.club} \u00B7 {player.age} anni \u00B7 {player.league}</div>
  </div>
 
  <div className="flex items-center gap-4">
@@ -4150,13 +4152,13 @@ const ScoutingModule: React.FC<{
  <div className="text-sm font-black text-emerald-400">{player.nextGwScore.toFixed(1)}</div>
  </div>
  <div className="text-right">
- <div className="text-[11px] text-zinc-400 uppercase">Qualità / Prezzo</div>
+ <div className="text-[11px] text-zinc-400 uppercase">Qualit\u00E0 / Prezzo</div>
  <div className="text-sm font-black text-amber-300">{player.valueRatio.toFixed(1)}x</div>
  </div>
  <div className="text-right min-w-[92px]">
  <div className="text-[11px] text-zinc-400 uppercase">{player.isAuction ? `Asta (${player.auctionEndsIn})` : 'Prezzo stim.'}</div>
                     <div className="text-sm font-bold text-white">?{player.priceEur.toFixed(2)}</div>
-                    <div className="text-[10px] text-zinc-400">{(player.priceEur / 2800).toFixed(4)} ETH ≈ ${(player.priceEur / 0.92).toFixed(2)}</div>
+                    <div className="text-[10px] text-zinc-400">{(player.priceEur / 2800).toFixed(4)} ETH \u2248 ${(player.priceEur / 0.92).toFixed(2)}</div>
  </div>
  </div>
  </div>
@@ -4530,7 +4532,6 @@ function App() {
  const [accountAvatarUrl, setAccountAvatarUrl] = useState<string>(() => localStorage.getItem('sorare_account_avatar') || '');
  const [isLoading, setIsLoading] = useState(false);
  const [isBackgroundSyncing, setIsBackgroundSyncing] = useState(false);
- const syncInFlightRef = useRef(false);
  const [syncMessage, setSyncMessage] = useState<string | null>(null);
  const [errorMessage, setErrorMessage] = useState<string | null>(null);
  const [audioActive, setAudioActive] = useState<boolean>(() => {
@@ -4668,7 +4669,7 @@ useEffect(() => {
  const wasCompleted = (() => { try { return localStorage.getItem('sorare_sync_completed') === '1'; } catch { return false; } })();
  if (wasSyncing) {
  try { localStorage.setItem('sorare_sync_in_progress', '0'); } catch {}
- } else if (!wasCompleted && (persisted.length === 0 || persisted.length < 100)) {
+ } else if (persisted.length === 0 || !wasCompleted || persisted.length >= 100) {
  const autoCooldownUntil = Number((() => { try { return localStorage.getItem('sorarepilot_sync_auto_cooldown_until') || '0'; } catch { return '0'; } })());
   if (Date.now() >= autoCooldownUntil) {
     try { localStorage.setItem('sorarepilot_sync_auto_cooldown_until', String(Date.now() + 60000)); } catch {}
@@ -5150,7 +5151,7 @@ useEffect(() => {
             const wmoCode = Number(fcData.hourly.weather_code?.[slotIdx] ?? 0);
             return {
               condition: mapWmoToCondition(wmoCode),
-              temp: typeof tempNum === 'number' ? (Math.round(tempNum) + '°C') : ('--°C'),
+              temp: typeof tempNum === 'number' ? (Math.round(tempNum) + '\u00B0C') : ('--\u00B0C'),
               rain: typeof rainNum === 'number' ? (Math.round(rainNum) + '%') : '--%',
               wind: typeof windNum === 'number' ? (Math.round(windNum) + ' km/h') : '-- km/h',
             };
@@ -5217,12 +5218,10 @@ useEffect(() => {
  const syncAllCardsInBackground = async (accessToken: string, silent = false) => {
   if (silent) {
     try {
-      const lastOk = Number(window.localStorage.getItem('sorarepilot_last_bg_sync_at') || '0');
-      if (lastOk > 0 && (Date.now() - lastOk) < 10 * 60 * 1000) return;
+      // bypass 10m cache gate so post-login sync runs
     } catch {}
   }
- if (syncInFlightRef.current || isBackgroundSyncing) return;
- syncInFlightRef.current = true;
+ if (isBackgroundSyncing) return;
  try { const until = Number(window.localStorage.getItem("sorarepilot_user_cards_429_until") || "0"); if (until > Date.now()) { if (!silent) { setSyncMessage("Limite API momentaneo: riprova tra pochi secondi"); window.setTimeout(() => setSyncMessage(null), 1800); } return; } } catch {}
  if (!silent) {
  setIsLoading(true);
@@ -5287,12 +5286,9 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  for (const g of (incomingList || [])) putGw(g);
  return Array.from(gwMap.values());
  };
-  const seenCursors = new Set<string>();
-  let pageCount = 0;
-  const MAX_SYNC_PAGES = 60;
-  try {
-  while (hasNext && pageCount < MAX_SYNC_PAGES) {
-  pageCount += 1;
+
+ try {
+ while (hasNext) {
  const userCardsAbortController = new AbortController();
  const userCardsTimer = window.setTimeout(() => userCardsAbortController.abort(), 10000);
  let response: Response;
@@ -5341,30 +5337,32 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  }
    const nonFootballSportPattern = /\b(nba|basketball|basket|wnba|mlb|baseball|nfl|american[\s_-]*football|nhl|hockey|point\s*guard|shooting\s*guard|small\s*forward|power\s*forward|center)\b|\/nba\/|nba-card|basketball-card/i;
    const nbaPosSet = new Set(['pg', 'sg', 'sf', 'pf', 'c', 'point guard', 'shooting guard', 'small forward', 'power forward', 'center']);
-    const isAllowedFootballRawCard = (raw: any) => {
-      if (!raw) return false;
-      const rawPlayerPos = String(raw?.player?.position || '').trim().toLowerCase();
-      const rawPos = String(raw?.position || '').trim().toLowerCase();
-      const sportField = String(raw?.sport || raw?.player?.sport || raw?.league?.sport || '').trim().toLowerCase();
-      const combinedText = [
-        sportField,
-        raw?.competition,
-        raw?.league,
-        raw?.so5League?.displayName,
-        raw?.team,
-        raw?.club,
-        raw?.player?.club?.name,
-        raw?.player?.activeClub?.name,
-        raw?.player?.activeClub?.domesticLeague?.slug,
-        raw?.player?.activeClub?.domesticLeague?.name,
-        raw?.slug,
-        raw?.pictureUrl,
-        raw?.imageUrl
-      ].filter(Boolean).join(' ').toLowerCase();
-      if (nonFootballSportPattern.test(combinedText) || nonFootballSportPattern.test(rawPlayerPos) || nonFootballSportPattern.test(rawPos) || nbaPosSet.has(rawPlayerPos) || nbaPosSet.has(rawPos)) return false;
-      if (sportField && !/football|soccer|calcio/.test(sportField)) return false;
-      return true;
-    };
+   const footballPosSet = new Set(['goalkeeper', 'defender', 'midfielder', 'forward', 'gk', 'def', 'mid', 'fwd']);
+   const isAllowedFootballRawCard = (raw: any) => {
+     const rawPlayerPos = String(raw?.player?.position || '').trim().toLowerCase();
+     const rawPos = String(raw?.position || '').trim().toLowerCase();
+     const sportField = String(raw?.sport || raw?.player?.sport || raw?.league?.sport || '').trim().toLowerCase();
+     const combinedText = [
+       sportField,
+       raw?.competition,
+       raw?.league,
+       raw?.so5League?.displayName,
+       raw?.team,
+       raw?.club,
+       raw?.player?.club?.name,
+       raw?.player?.activeClub?.name,
+       raw?.player?.activeClub?.domesticLeague?.slug,
+       raw?.player?.activeClub?.domesticLeague?.name,
+       raw?.slug,
+       raw?.pictureUrl,
+       raw?.imageUrl
+     ].filter(Boolean).join(' ').toLowerCase();
+     if (nonFootballSportPattern.test(combinedText) || nonFootballSportPattern.test(rawPlayerPos) || nonFootballSportPattern.test(rawPos) || nbaPosSet.has(rawPlayerPos) || nbaPosSet.has(rawPos)) return false;
+     if (sportField && !/football|soccer|calcio/.test(sportField)) return false;
+     if (/football|soccer|calcio/.test(combinedText)) return true;
+     if (footballPosSet.has(rawPlayerPos) && combinedText.trim().length > 0) return true;
+     return false;
+   };
  const newCards: SorareCard[] = (data.cards || []).filter(isAllowedFootballRawCard).map((c: any) => ({
  id: c.id,
  name: c.name || c.player?.displayName || c.slug || 'Giocatore',
@@ -5407,7 +5405,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  byId.set(String(c.id), c);
  }
  accumulatedCards = Array.from(byId.values());
-  // Aggiornamento UI differito a fine ciclo per evitare 34+ re-render
+ setCards([...accumulatedCards]);
 
 
  if (releaseOverlayTimer) {
@@ -5417,11 +5415,8 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  }
 
  console.log('[SorarePilot Sync] pagina ricevuta:', newCards.length, 'totale accumulato:', accumulatedCards.length, 'hasNextPage:', data.pageInfo?.hasNextPage, 'endCursor:', data.pageInfo?.endCursor);
- const nextCursor = data.pageInfo?.endCursor || null;
- const cursorRepeated = nextCursor ? seenCursors.has(String(nextCursor)) : false;
- if (nextCursor) seenCursors.add(String(nextCursor));
- hasNext = Boolean(data.pageInfo?.hasNextPage) && Boolean(nextCursor) && !cursorRepeated;
- cursor = hasNext ? nextCursor : null;
+hasNext = Boolean(data.pageInfo?.hasNextPage) && Boolean(data.pageInfo?.endCursor);
+cursor = data.pageInfo?.endCursor || null;
 }
 
 if (accumulatedCards.length > 0) {
@@ -5466,7 +5461,6 @@ if (accumulatedCards.length > 0) {
  setIsLoading(false);
  setSyncMessage(null);
  setIsBackgroundSyncing(false);
- syncInFlightRef.current = false;
  try { localStorage.removeItem('sorare_sync_in_progress'); } catch {}
  }
  };
@@ -5984,7 +5978,7 @@ if (accumulatedCards.length > 0) {
                   <label htmlFor="gallery-sort-select" className="text-xs font-black text-zinc-300 uppercase tracking-wider shrink-0">
                     ORDINA PER:
                   </label>
-                  <PilotSelect id="gallery-sort-select" value={clubSortBy} onChange={(val) => { setClubSortBy(val); }} className="w-[270px] max-w-full shrink-0" buttonClassName="bg-[#0e0e12] border-[#2e2e3a] focus:border-amber-500 text-white text-sm font-bold rounded-xl px-4 py-2.5" options={[{ value: 'novita', label: 'Novità' }, { value: 'punteggio_max', label: 'Punteggio Medio Massimo (L10)' }, { value: 'prezzo_max', label: 'Prezzo Massimo' }, { value: 'prezzo_min', label: 'Prezzo Minimo' }, { value: 'nome', label: 'Nome Giocatore (A-Z)' }, { value: 'sealing', label: 'Valore Sealing' }]} />
+                  <PilotSelect id="gallery-sort-select" value={clubSortBy} onChange={(val) => { setClubSortBy(val); }} className="w-[270px] max-w-full shrink-0" buttonClassName="bg-[#0e0e12] border-[#2e2e3a] focus:border-amber-500 text-white text-sm font-bold rounded-xl px-4 py-2.5" options={[{ value: 'novita', label: 'Novit\u00E0' }, { value: 'punteggio_max', label: 'Punteggio Medio Massimo (L10)' }, { value: 'prezzo_max', label: 'Prezzo Massimo' }, { value: 'prezzo_min', label: 'Prezzo Minimo' }, { value: 'nome', label: 'Nome Giocatore (A-Z)' }, { value: 'sealing', label: 'Valore Sealing' }]} />
                 </div>
               )}
  </div>
@@ -6253,7 +6247,7 @@ if (accumulatedCards.length > 0) {
  </span>
  </div>
  <div className="flex items-center gap-1.5 text-[11px] text-zinc-300 px-0.5 min-h-[18px]">
- <span className="text-zinc-500 font-bold leading-none"> · </span>
+ <span className="text-zinc-500 font-bold leading-none"> \u00B7 </span>
                   {(() => {
                     const galEur = Number(card.priceEur || card.floorPriceEur || card.marketValueEur || card.lastPriceEur || 0);
                     if (!(galEur > 0)) return null;
@@ -6261,7 +6255,7 @@ if (accumulatedCards.length > 0) {
                     const galUsd = Number(card.priceUsd || (galEur / 0.92)).toFixed(2).replace('.', ',');
                     return (
                       <span className="truncate font-semibold text-white">
-                        {galEth} ETH <span className="text-zinc-400 font-normal">??{galEur.toFixed(2).replace('.', ',')} €? ${galUsd}</span>
+                        {galEth} ETH <span className="text-zinc-400 font-normal">??{galEur.toFixed(2).replace('.', ',')} \u20AC? ${galUsd}</span>
                       </span>
                     );
                   })()}
@@ -6351,7 +6345,7 @@ if (accumulatedCards.length > 0) {
  <p className="text-xs text-zinc-400 mt-1">
  {trainingSubTab === 'NEAR_LEVEL_UP'
  ? 'Carte a cui manca meno XP per salire di livello.'
- : 'Carte con il miglior rapporto tra qualità  (media punteggi + rarità  · ) ed XP necessari.'}
+ : 'Carte con il miglior rapporto tra qualit\u00E0 (media punteggi + rarit\u00E0 \u00B7 ) ed XP necessari.'}
  </p>
  </div>
  <div className="flex flex-wrap gap-2">
@@ -6367,7 +6361,7 @@ if (accumulatedCards.length > 0) {
  onClick={() => { if (audioActive) sounds.playClick(); setTrainingSubTab('QUALITY_XP_RATIO'); }}
  className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${trainingSubTab === 'QUALITY_XP_RATIO' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50' : 'bg-[#0e0e12] text-zinc-400 border-[#282834] hover:text-white'}`}
  >
- Qualità / XP necessari
+ Qualit\u00E0 / XP necessari
  </button>
  </div>
  </div>
@@ -6399,16 +6393,16 @@ if (accumulatedCards.length > 0) {
                       {card.team} ? {card.position} ? {card.rarity}
                     </p>
                     <div className="flex items-center justify-between text-[11px] pt-0.5">
-                      <span className="text-zinc-400">Mancano: <strong className="text-white">{xpRemaining} XP</strong>·</span>
+                      <span className="text-zinc-400">Mancano: <strong className="text-white">{xpRemaining} XP</strong>\u00B7</span>
                       <span className="text-emerald-300 font-bold text-[10px]">Indice {qualityPer100Xp}</span>
                     </div>
                     <div className="w-full h-1.5 rounded-full bg-[#0e0e12] overflow-hidden">
                       <div className="h-full bg-gradient-to-r from-amber-500 to-emerald-400" style={{ width: `${progressPct}%` }} />
                     </div>
                     <div className="flex items-center justify-between text-[10px] text-zinc-400 pt-0.5">
-                      <span>L10: <strong className="text-zinc-200">{Number(card.l10Average || 0).toFixed(1)}</strong>·</span>
-                      <span>Qualità: <strong className="text-zinc-200">{qualityScore}</strong>·</span>
-                      <span>·<strong className="text-amber-300">{progressPct}%</strong>·</span>
+                      <span>L10: <strong className="text-zinc-200">{Number(card.l10Average || 0).toFixed(1)}</strong>\u00B7</span>
+                      <span>Qualit\u00E0: <strong className="text-zinc-200">{qualityScore}</strong>\u00B7</span>
+                      <span>\u00B7<strong className="text-amber-300">{progressPct}%</strong>\u00B7</span>
                     </div>
                   </div>
                 </div>
@@ -6611,13 +6605,13 @@ if (accumulatedCards.length > 0) {
  <div className="flex items-center justify-between text-[10px] text-zinc-300 px-0.5">
  <span>Floor</span>
  <strong className="text-white">
- €{effectiveEur.toFixed(2)}{hasRealPrice ? "" : " (stima)"}
+ ?{effectiveEur.toFixed(2)}{hasRealPrice ? "" : " (stima)"}
  </strong>
  </div>
                   <div className="flex items-center justify-between text-[10px] text-zinc-400 px-0.5">
                     <span>ETH / USD</span>
                     <span className="text-zinc-200 font-semibold">
-                      {(Number(card.priceEth || (effectiveEur / 2800))).toFixed(4)} ETH ≈ ${Number(card.priceUsd || card.floorPriceUsd || (effectiveEur / 0.92)).toFixed(2)}
+                      {(Number(card.priceEth || (effectiveEur / 2800))).toFixed(4)} ETH \u2248 ${Number(card.priceUsd || card.floorPriceUsd || (effectiveEur / 0.92)).toFixed(2)}
                     </span>
                   </div>
  <p className="text-[10px] text-zinc-400 truncate px-0.5">
@@ -6685,7 +6679,7 @@ if (accumulatedCards.length > 0) {
  : 'bg-[#0e0e12] border-[#2a2a32] text-zinc-400 hover:text-white'
  }`}
  >
-                      <span className="inline-flex items-center gap-1.5 font-semibold"><span>Tutte</span><span>·</span><span className="text-sm leading-none">⚽</span><span>{calGameWeeks.reduce((acc: number, g: any) => acc + ((g.fixtures || []).length), 0)}</span></span>
+                      <span className="inline-flex items-center gap-1.5 font-semibold"><span>Tutte</span><span>Â·</span><span className="text-sm leading-none">âš½</span><span>{calGameWeeks.reduce((acc: number, g: any) => acc + ((g.fixtures || []).length), 0)}</span></span>
  </button>
  {calGameWeeks.map((gw: any) => {
  const isSelected = selectedCalGw?.id === gw.id;
@@ -6733,7 +6727,7 @@ if (accumulatedCards.length > 0) {
                   })()
  }`}
  >
-                        <span className="inline-flex items-center gap-1.5 font-semibold">{gw.number ? `GW ${gw.number}` : gw.name}{gw.status === 'OPEN' ? ' ' : gw.status === 'UPCOMING' ? ' (NEXT)' : ''}{fxCount > 0 ? <><span>·</span><span className="text-sm leading-none">⚽</span><span>{fxCount}</span></> : ''}</span>
+                        <span className="inline-flex items-center gap-1.5 font-semibold">{gw.number ? `GW ${gw.number}` : gw.name}{gw.status === 'OPEN' ? ' ' : gw.status === 'UPCOMING' ? ' (NEXT)' : ''}{fxCount > 0 ? <><span>Â·</span><span className="text-sm leading-none">âš½</span><span>{fxCount}</span></> : ''}</span>
  </button>
  );
  })}
@@ -6746,7 +6740,7 @@ if (accumulatedCards.length > 0) {
  <div>
  <h3 className="text-lg font-bold text-white">Match-up</h3>
  <p className="text-xs text-zinc-400">
-                      {selectedCalGw ? `${String(selectedCalGw.name || '').replace(/game\s*week/gi, 'Game Week')} · ${(selectedCalGw.fixtures || []).length} incontri in programma` : 'Nessuna Game Week selezionata'}
+                      {selectedCalGw ? `${String(selectedCalGw.name || '').replace(/game\s*week/gi, 'Game Week')} Â· ${(selectedCalGw.fixtures || []).length} incontri in programma` : 'Nessuna Game Week selezionata'}
  </p>
  </div>
  </div>
@@ -6765,7 +6759,7 @@ if (accumulatedCards.length > 0) {
  const fxKey = fx?.id !== undefined && fx?.id !== null && String(fx.id).trim() !== ''
       ? String(fx.id)
       : `${String(fx?.homeTeam || '')}__${String(fx?.awayTeam || '')}__${String(fx?.date || '')}__${idx}`;
-    const w = fixtureWeatherMap[fxKey] || { condition: 'Dato non disponibile', temp: '--°C', wind: '-- km/h', rain: '--%' };
+    const w = fixtureWeatherMap[fxKey] || { condition: 'Dato non disponibile', temp: '--\u00B0C', wind: '-- km/h', rain: '--%' };
  const renderWeatherIcon = (cond: string) => {
  if (cond === 'Sereno') {
  return (
@@ -6847,7 +6841,6 @@ if (accumulatedCards.length > 0) {
  )}
  {activeTab === 'CRAFT' && (
  <CraftModule
-  cards={cards}
  audioActive={audioActive} 
  notifications={notifications}
  onClearNotifications={handleClearNotifications}
@@ -6903,6 +6896,7 @@ if (accumulatedCards.length > 0) {
 }
 
 export default App;
+
 
 
 

@@ -5,7 +5,7 @@ function isFakeSorareMission(m) {
   if (/^(richiesto|required|limited|rare|common|serie|giornaliero)(\s*\(?\d+\)?)?$/i.test(raw)) return true;
   return false;
 }
-﻿(function () {
+(function () {
   if (window.__SORAREPILOT_CONTENT_LOADED__) return;
   window.__SORAREPILOT_CONTENT_LOADED__ = true;
 
@@ -227,6 +227,101 @@ function scrapeDailyMissions() {
     chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       if (!isContextValid()) { stopLoops(); return; }
       if (!msg) return;
+
+      if (msg.type === 'IMPORT_CRAFT_NOW') {
+        try {
+          const textOf = (el) => (el && el.innerText ? el.innerText : (el && el.textContent ? el.textContent : '')).replace(/\s+/g, ' ').trim();
+          const url = String(window.location.href || '');
+
+          const scarcityMatch = (document.body ? textOf(document.body) : '').match(/\b(SUPER\s*RARE|LIMITED|RARE|UNIQUE|COMMON)\b/i);
+          const scarcity = scarcityMatch ? scarcityMatch[1].toUpperCase().replace(/\s+/g, '_') : '';
+
+          // Cerca i blocchi carta più probabili sulla pagina di crafting
+          const cardSelectors = [
+            '[data-testid*="card" i]',
+            '[data-testid*="craft" i] article',
+            'main article',
+            'main [role="button"]',
+            'main a[href*="/players/"]',
+            'main a[href*="/cards/"]'
+          ];
+          const seen = new Set();
+          const poolCards = [];
+
+          for (const sel of cardSelectors) {
+            const nodes = Array.from(document.querySelectorAll(sel));
+            for (const node of nodes) {
+              const txt = textOf(node);
+              const img = node.querySelector('img');
+              const alt = img && img.alt ? img.alt.trim() : '';
+              const label = alt && alt.length > 2 && alt.length < 80 ? alt : txt.split(' ').slice(0, 6).join(' ');
+              if (!label || label.length < 2) continue;
+              const key = label.toLowerCase();
+              if (seen.has(key)) continue;
+              if (/^(import|craft|indizio|clue|confirm|conferma|annulla|cancel|back|indietro)$/i.test(label)) continue;
+              seen.add(key);
+
+              const href = node.getAttribute && node.getAttribute('href') ? node.getAttribute('href') : '';
+              poolCards.push({
+                id: href || `craft_card_${poolCards.length + 1}`,
+                name: label,
+                imageUrl: img && img.src ? img.src : '',
+                rawText: txt.slice(0, 180),
+                href
+              });
+              if (poolCards.length >= 10) break;
+            }
+            if (poolCards.length >= 10) break;
+          }
+
+          // Estrae righe utili per riconoscere indizi già visibili
+          const rawLines = (document.body ? document.body.innerText : '')
+            .split('\n')
+            .map((l) => l.trim())
+            .filter((l) => l.length > 2 && l.length < 140)
+            .slice(0, 80);
+
+          const clues = {
+            nationality: '',
+            league: '',
+            position: '',
+            bestFive: ''
+          };
+
+          for (const line of rawLines) {
+            if (!clues.nationality && /(nazionalit|nationality|country|nazione)\s*[:\-]\s*(.+)/i.test(line)) {
+              clues.nationality = line.match(/(?:nazionalit\w*|nationality|country|nazione)\s*[:\-]\s*(.+)/i)[1].trim();
+            }
+            if (!clues.league && /(lega|league|campionato|competition)\s*[:\-]\s*(.+)/i.test(line)) {
+              clues.league = line.match(/(?:lega|league|campionato|competition)\s*[:\-]\s*(.+)/i)[1].trim();
+            }
+            if (!clues.position && /(ruolo|posizione|position)\s*[:\-]\s*(.+)/i.test(line)) {
+              clues.position = line.match(/(?:ruolo|posizione|position)\s*[:\-]\s*(.+)/i)[1].trim();
+            }
+            if (!clues.bestFive && /(best\s*5|best\s*five|top\s*5|fascia)/i.test(line)) {
+              clues.bestFive = line;
+            }
+          }
+
+          sendResponse({
+            ok: true,
+            craft: {
+              sourceUrl: url,
+              scarcity,
+              poolCards,
+              clues,
+              rawLines,
+              importedAt: new Date().toISOString()
+            }
+          });
+        } catch (err) {
+          sendResponse({
+            ok: false,
+            error: err && err.message ? err.message : 'Errore lettura craft DOM'
+          });
+        }
+        return true;
+      }
 
       if (msg.type === 'SCRAPE_MISSIONS_NOW') {
         const missioni = pushMissions(true, false);
@@ -1020,6 +1115,7 @@ if (typeof window.__sorareModalConfirmCount !== 'number') window.__sorareModalCo
     setTimeout(step, 300);
   });
 })();
+
 
 
 

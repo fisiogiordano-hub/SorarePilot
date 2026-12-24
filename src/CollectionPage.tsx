@@ -13,8 +13,6 @@ interface Card {
   xpPercentage?: number;
   serialNumber?: number;
   maxSerial?: number;
-  acquisitionMeta?: { badge?: string; detail?: string; isTrade?: boolean; historyCount?: number };
-  acquisitionHistory?: Array<{ kind?: string; costEur?: number | null; from?: string | null; acceptedAt?: string | null; trade?: { senderCards?: string[]; receiverCards?: string[] } | null }>;
 }
 
 interface CollectionPageProps {
@@ -171,40 +169,6 @@ export const CollectionPage: React.FC<CollectionPageProps> = ({
                 <p className="text-xs text-gray-400 mt-1">
                   {(card.position || []).join(', ') || 'N/D'}
                 </p>
-{card.acquisitionMeta?.badge && (
-  <div
-    title={card.acquisitionMeta.detail || card.acquisitionMeta.badge}
-    className={`mt-2 inline-flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded border ${
-      card.acquisitionMeta.isTrade
-        ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
-        : 'bg-slate-800/80 border-slate-700 text-slate-200'
-    }`}
-  >
-    <span>{card.acquisitionMeta.badge}</span>
-  </div>
-)}
-{Array.isArray(card.acquisitionHistory) && card.acquisitionHistory.length > 0 && (
-  <details className="mt-2 text-[11px] text-gray-400">
-    <summary className="cursor-pointer hover:text-gray-200 select-none">
-      Storico ({card.acquisitionHistory.length})
-    </summary>
-    <ul className="mt-1 space-y-1 pl-2 border-l border-[#1e2638]">
-      {card.acquisitionHistory.slice(0, 5).map((h, idx) => {
-        const sent = h.trade?.senderCards?.length ? `cedute: ${h.trade.senderCards.join(', ')}` : '';
-        const recv = h.trade?.receiverCards?.length ? `ricevute: ${h.trade.receiverCards.join(', ')}` : '';
-        const tradeTxt = [sent, recv].filter(Boolean).join(' · ');
-        return (
-          <li key={idx} className="leading-snug">
-            <span className="text-gray-200">{h.kind || 'evento'}</span>
-            {typeof h.costEur === 'number' && h.costEur > 0 ? ` · €${h.costEur.toFixed(2)}` : ''}
-            {h.from ? ` · da ${h.from}` : ''}
-            {tradeTxt ? ` (${tradeTxt})` : ''}
-          </li>
-        );
-      })}
-    </ul>
-  </details>
-)}
               </div>
               <div className="mt-4 pt-3 border-t border-[#1e2638] flex justify-between items-center text-xs">
                 <span className="text-gray-400">L5: <strong className="text-white">{card.l5Score ?? '—'}</strong></span>

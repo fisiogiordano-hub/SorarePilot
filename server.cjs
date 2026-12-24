@@ -1,4 +1,4 @@
-require('dotenv').config();
+﻿require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
@@ -19,7 +19,7 @@ const SORARE_CLIENT_ID = process.env.SORARE_CLIENT_ID || '';
 const SORARE_CLIENT_SECRET = process.env.SORARE_CLIENT_SECRET || '';
 const SORARE_REDIRECT_URI = process.env.SORARE_REDIRECT_URI || '';
 
-// Parametri di scalabilità e cache configurabili via env
+// Parametri di scalabilitÃ  e cache configurabili via env
 const SORARE_MAX_CONCURRENCY = Math.max(1, Number(process.env.SORARE_MAX_CONCURRENCY) || 3);
 const SORARE_REQUEST_TIMEOUT_MS = Math.max(2000, Number(process.env.SORARE_REQUEST_TIMEOUT_MS) || 12000);
 const USER_PROFILE_CACHE_TTL_MS = Math.max(5000, Number(process.env.USER_PROFILE_CACHE_TTL_MS) || 30000);
@@ -663,22 +663,23 @@ app.post('/api/floor-prices', async (req, res) => {
   try {
     const rawSlugs = Array.isArray(req.body?.slugs) ? req.body.slugs : [];
     const slugs = Array.from(
-      new Set(rawSlugs.map((s) => (typeof s === 'string' ? s.trim() : '')).filter(Boolean))
+      new Set(rawSlugs.map((s) => (typeof s === "string" ? s.trim() : "")).filter(Boolean))
     ).slice(0, 40);
     if (slugs.length === 0) return res.json({ prices: {} });
 
-    const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
-    const apiKey = process.env.SORARE_API_KEY || req.headers['x-sorare-api-key'] || '';
-    if (String(apiKey).trim()) headers['API-KEY'] = String(apiKey).trim();
-    const authHeader = req.headers['authorization'] || process.env.SORARE_AUTHORIZATION || '';
-    if (String(authHeader).trim()) headers['Authorization'] = String(authHeader).trim();
+    const headers = { "Content-Type": "application/json", "Accept": "application/json" };
+    const apiKey = process.env.SORARE_API_KEY || req.headers["x-sorare-api-key"] || "";
+    if (String(apiKey).trim()) headers["API-KEY"] = String(apiKey).trim();
+    const authHeader = req.headers["authorization"] || process.env.SORARE_AUTHORIZATION || "";
+    if (String(authHeader).trim()) headers["Authorization"] = String(authHeader).trim();
 
     const toEur = (v) => {
-      const n = typeof v === 'number' ? v : Number(v);
+      const n = typeof v === "number" ? v : Number(v);
       return Number.isFinite(n) && n > 0 ? Number((n / 100).toFixed(2)) : null;
     };
 
     const prices = {};
+    const errors = [];
     const dumpBundle = { marketCards: [], fallbackAcquisitions: {} };
 
     const marketQuery = `
@@ -707,16 +708,22 @@ app.post('/api/floor-prices', async (req, res) => {
     `;
 
     const chunkSize = 20;
-    for (let i = 0; i < slugs.length; i += chunkSize) {
-      const batch = slugs.slice(i, i + chunkSize);
+    for (let k = 0; k < slugs.length; k += chunkSize) {
+      const batch = slugs.slice(k, k + chunkSize);
       try {
-        const resp = await fetch('https://api.sorare.com/graphql', {
-          method: 'POST',
+        const resp = await fetch("https://api.sorare.com/graphql", {
+          method: "POST",
           headers,
           body: JSON.stringify({ query: marketQuery, variables: { slugs: batch } })
         });
-        if (!resp.ok) continue;
+        if (!resp.ok) {
+          errors.push({ stage: "market", status: resp.status });
+          continue;
+        }
         const json = await resp.json().catch(() => null);
+        if (Array.isArray(json?.errors) && json.errors.length) {
+          errors.push({ stage: "market_gql", messages: json.errors.map((e) => e.message) });
+        }
         const cards = json?.data?.anyCards;
         if (Array.isArray(cards)) {
           dumpBundle.marketCards.push(...cards);
@@ -737,10 +744,12 @@ app.post('/api/floor-prices', async (req, res) => {
             }
           }
         }
-      } catch {}
+      } catch (e) {
+        errors.push({ stage: "market_net", message: e?.message || String(e) });
+      }
     }
 
-    const missingSlugs = slugs.filter((s) => !(typeof prices[s] === 'number' && prices[s] > 0));
+    const missingSlugs = slugs.filter((s) => !(typeof prices[s] === "number" && prices[s] > 0));
     if (missingSlugs.length > 0) {
       const acqQuery = `
         query FloorFallbackAcquisitions($slugs: [String!]) {
@@ -758,16 +767,22 @@ app.post('/api/floor-prices', async (req, res) => {
         }
       `;
 
-      for (let i = 0; i < missingSlugs.length; i += 10) {
-        const batch = missingSlugs.slice(i, i + 10);
+      for (let k = 0; k < missingSlugs.length; k += 10) {
+        const batch = missingSlugs.slice(k, k + 10);
         try {
-          const resp = await fetch('https://api.sorare.com/graphql', {
-            method: 'POST',
+          const resp = await fetch("https://api.sorare.com/graphql", {
+            method: "POST",
             headers,
             body: JSON.stringify({ query: acqQuery, variables: { slugs: batch } })
           });
-          if (!resp.ok) continue;
+          if (!resp.ok) {
+            errors.push({ stage: "acq", status: resp.status });
+            continue;
+          }
           const json = await resp.json().catch(() => null);
+          if (Array.isArray(json?.errors) && json.errors.length) {
+            errors.push({ stage: "acq_gql", messages: json.errors.map((e) => e.message) });
+          }
           const cards = json?.data?.anyCards;
           if (!Array.isArray(cards)) continue;
           for (const c of cards) {
@@ -778,11 +793,7 @@ app.post('/api/floor-prices', async (req, res) => {
             for (const h of hist) {
               const cand =
                 toEur(h?.amounts?.eurCents) ??
-                toEur(h?.amounts?.usdCents) ??
-                toEur(h?.deal?.senderSide?.amounts?.eurCents) ??
-                toEur(h?.deal?.senderSide?.amounts?.usdCents) ??
-                toEur(h?.deal?.receiverSide?.amounts?.eurCents) ??
-                toEur(h?.deal?.receiverSide?.amounts?.usdCents);
+                toEur(h?.amounts?.usdCents);
               if (cand !== null && cand > 0) {
                 bestHistEur = cand;
               }
@@ -792,17 +803,21 @@ app.post('/api/floor-prices', async (req, res) => {
               prices[slug] = bestHistEur;
             }
           }
-        } catch {}
+        } catch (e) {
+          errors.push({ stage: "acq_net", message: e?.message || String(e) });
+        }
       }
     }
 
-    dumpSorareGraphQLData('floorPrices', 'FloorPricesBySlugs', { slugs }, dumpBundle);
-    return res.json({ prices });
+    if (errors.length) {
+      console.warn("[/api/floor-prices] warnings:", JSON.stringify(errors));
+    }
+    dumpSorareGraphQLData("floorPrices", "FloorPricesBySlugs", { slugs }, dumpBundle);
+    return res.json({ prices, ...(errors.length ? { warnings: errors } : {}) });
   } catch (err) {
-    return res.json({ prices: {}, warning: err?.message || 'floor_error' });
+    return res.json({ prices: {}, warning: err?.message || "floor_error" });
   }
 });
-
 const ACQUISITION_BATCH_SIZE = 15;
 
 function toEurFromAmountObj(amounts, usdRate = Number(process.env.USD_TO_EUR) || 0.92) {
@@ -1367,7 +1382,7 @@ function mapFixturesToMissionEntries(fixtureNodes = []) {
       id: String(fixture.id || fixture.slug || `fixture-${idx + 1}`),
       title: `${label}${gwPart}`,
       type: 'DECISIVE',
-      description: `Stato: ${fixture.aasmState || 'n/d'} • Formazioni utente: ${lineupsCount}`,
+      description: `Stato: ${fixture.aasmState || 'n/d'} Ã¢â‚¬Â¢ Formazioni utente: ${lineupsCount}`,
       reward: 'Premio Competizione Sorare',
       requiredCount: 3,
       selectedCards: [null, null, null],
@@ -3038,7 +3053,7 @@ app.post('/api/submit-missions', async (req, res) => {
 
   if (invalidSubmission) {
     return res.status(400).json({
-      error: 'Una o più missioni contengono dati non validi.'
+      error: 'Una o piÃ¹ missioni contengono dati non validi.'
     });
   }
 
@@ -3068,7 +3083,7 @@ app.post('/api/submit-missions', async (req, res) => {
             fixtureSlug: sub.fixtureSlug || null,
             gameWeek: sub.gameWeek ?? null,
             status: 'ERROR',
-            message: 'Fixture già avviata (stato: started); invio formazione bloccato.'
+            message: 'Fixture giÃ  avviata (stato: started); invio formazione bloccato.'
           };
         }
 
@@ -3233,11 +3248,11 @@ if (typeof app !== 'undefined' && typeof app.get === 'function') {
 }
 const server = app.listen(PORT, () => {
   console.log('======================================');
-  console.log('🚀 SERVER SORAREPILOT ATTIVO');
-  console.log(`🌐 Porta: ${PORT}`);
-  console.log(`📂 Tracker vendite: ${SALES_TRACKER_FILE}`);
-  console.log(`📦 Frontend dist: ${DIST_DIR}`);
-  console.log(`⚡ Max concorrenza Sorare: ${SORARE_MAX_CONCURRENCY}`);
+  console.log('ðŸš€ SERVER SORAREPILOT ATTIVO');
+  console.log(`ðŸŒ Porta: ${PORT}`);
+  console.log(`ðŸ“ Tracker vendite: ${SALES_TRACKER_FILE}`);
+  console.log(`ðŸ“¦ Frontend dist: ${DIST_DIR}`);
+  console.log(`âš¡ Max concorrenza Sorare: ${SORARE_MAX_CONCURRENCY}`);
   console.log('======================================');
 });
 
