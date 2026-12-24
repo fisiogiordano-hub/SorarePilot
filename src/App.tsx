@@ -2189,7 +2189,7 @@ const SetModule: React.FC<{
  <span className="truncate font-semibold text-white">
  {Number(card.priceEth || (Number(card.priceEur) / 2800)).toFixed(4).replace('.', ',')} ETH{' '}
  <span className="text-zinc-400 font-normal">
- {Number(card.priceEur).toFixed(2).replace('.', ',')} â‚¬ 
+ {Number(card.priceEur).toFixed(2).replace('.', ',')} € 
  </span>
  </span>
  ) : (
@@ -3447,7 +3447,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  const handleCopySelectedQueue = async () => {
  if (selectedSaleCards.length === 0) return;
  const summary = selectedSaleCards
- .map((c: any, idx: number) => `${idx + 1}. ${c.name || c.player?.displayName || c.id} (${c.rarity || 'PRO'}) -> â‚¬${computePreparedPrice(c).toFixed(2)} | ${bulkDurationDays}d`)
+ .map((c: any, idx: number) => `${idx + 1}. ${c.name || c.player?.displayName || c.id} (${c.rarity || 'PRO'}) -> €${computePreparedPrice(c).toFixed(2)} | ${bulkDurationDays}d`)
  .join('\n');
  try {
  await navigator.clipboard?.writeText(summary);
@@ -3476,7 +3476,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  setCopiedCardId(cardId);
  setTimeout(() => setCopiedCardId((prev) => (prev === cardId ? null : prev)), 1500);
  } catch {
- setSellingStatus(`Prezzo copiato: â‚¬${formatted}`);
+ setSellingStatus(`Prezzo copiato: €${formatted}`);
  }
  };
 
@@ -3484,7 +3484,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  if (selectedSaleCards.length === 0) return;
  // Flusso 100% locale: nessuna chiamata all'estensione o apertura di pagine esterne
  await handleCopySelectedQueue();
- setSellingStatus(`âœ“ Coda pronta per ${selectedSaleCards.length} carte (Totale â‚¬${preparedTotalEur.toFixed(2)}). Usa 'Copia â‚¬' e 'Apri su Sorare â†—' qui sotto.`);
+ setSellingStatus(`âœ“ Coda pronta per ${selectedSaleCards.length} carte (Totale €${preparedTotalEur.toFixed(2)}). Usa 'Copia €' e 'Apri su Sorare â†—' qui sotto.`);
  };
 
 
@@ -3519,7 +3519,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  Coda Assistita
  </span>
  <span className="text-[10px] text-zinc-400">
- {selectedSaleCards.length > 0 ? `${selectedSaleCards.length} carte pronte (â‚¬${preparedTotalEur.toFixed(2)})` : "Seleziona le carte per preparare i prezzi"}
+ {selectedSaleCards.length > 0 ? `${selectedSaleCards.length} carte pronte (€${preparedTotalEur.toFixed(2)})` : "Seleziona le carte per preparare i prezzi"}
  </span>
  </div>
  </div>
@@ -3582,12 +3582,12 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  {selectedSaleCards.length} selezionate
  </span>
  <span className="text-xs font-bold text-emerald-400">
- Totale stimato: â‚¬{preparedTotalEur.toFixed(2)}
+ Totale stimato: €{preparedTotalEur.toFixed(2)}
  </span>
  </div>
 
  <div className="flex flex-wrap items-center gap-2">
- <PilotSelect value={bulkPriceMode} onChange={(val) => setBulkPriceMode(val as 'PERCENT' | 'FIXED')} className="min-w-[190px]" buttonClassName="bg-[#0e0e12] border-[#2e2e3a] text-white text-xs font-bold rounded-xl px-3 py-2" options={[{ value: 'PERCENT', label: 'Variazione % su prezzo base' }, { value: 'FIXED', label: 'Prezzo fisso (â‚¬)' }]} />
+ <PilotSelect value={bulkPriceMode} onChange={(val) => setBulkPriceMode(val as 'PERCENT' | 'FIXED')} className="min-w-[190px]" buttonClassName="bg-[#0e0e12] border-[#2e2e3a] text-white text-xs font-bold rounded-xl px-3 py-2" options={[{ value: 'PERCENT', label: 'Variazione % su prezzo base' }, { value: 'FIXED', label: 'Prezzo fisso (€)' }]} />
 
  {bulkPriceMode === 'PERCENT' ? (
  <input
@@ -3605,7 +3605,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  min="0.01"
  value={bulkFixedPriceEur}
  onChange={(e) => setBulkFixedPriceEur(e.target.value)}
- placeholder="Prezzo â‚¬"
+ placeholder="Prezzo €"
  className="w-28 bg-[#0e0e12] border border-[#2e2e3a] text-white text-xs font-bold rounded-xl px-3 py-2 outline-none"
  />
  )}
@@ -3643,7 +3643,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  <span className="font-bold text-white">{c.name}</span>
  <span className="text-zinc-500 ml-1.5">({c.rarity})</span>
                     <span className="text-emerald-400 font-black ml-2">?{price.toFixed(2)}</span>
-                    <span className="text-[10px] text-zinc-400 ml-1.5">({(price / 2800).toFixed(4)} ETH â‰ˆ ${(price / 0.92).toFixed(2)})</span>
+                    <span className="text-[10px] text-zinc-400 ml-1.5">({(price / 2800).toFixed(4)} ETH ≈ ${(price / 0.92).toFixed(2)})</span>
  </div>
  <div className="flex items-center gap-1.5 shrink-0">
  <button
@@ -3651,7 +3651,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  onClick={() => handleCopySinglePrice(idStr, price)}
  className="px-2.5 py-1 rounded-lg bg-[#16161a] hover:bg-[#23232c] border border-[#2e2e3a] text-[11px] font-bold text-zinc-200 cursor-pointer"
  >
- {copiedCardId === idStr ? 'Copiato âœ“' : 'Copia â‚¬'}
+ {copiedCardId === idStr ? 'Copiato âœ“' : 'Copia €'}
  </button>
  <a
  href={getSorareCardUrl(c)}
@@ -3726,7 +3726,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
             )}
             {diff !== null && (
               <span className={`px-1.5 py-0.5 rounded border ${isGain ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/35" : isLoss ? "bg-rose-500/15 text-rose-300 border-rose-500/35" : "bg-zinc-800 text-zinc-300 border-zinc-700"}`}>
-                {diff >= 0 ? "+" : ""}{diff.toFixed(2)}â‚¬{pct !== null ? ` (${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%)` : ""}
+                {diff >= 0 ? "+" : ""}{diff.toFixed(2)}€{pct !== null ? ` (${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%)` : ""}
               </span>
             )}
           </div>
@@ -3774,10 +3774,10 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  const fmt = (n: number) => `${n.toFixed(2).replace('.', ',')}`;
  return (
  <span className="text-emerald-400 font-bold text-right">
- {t('priceLabel')}: {displayVal !== null ? `${fmt(displayVal)} â‚¬` : '--'}
+ {t('priceLabel')}: {displayVal !== null ? `${fmt(displayVal)} €` : '--'}
  {delta !== null && (
  <span className={`ml-1 text-[11px] font-semibold ${delta >= 0 ? 'text-emerald-300' : 'text-rose-400'}`}>
- ({delta >= 0 ? '+' : '-'}{fmt(Math.abs(delta))} â‚¬)
+ ({delta >= 0 ? '+' : '-'}{fmt(Math.abs(delta))} €)
  </span>
  )}
  </span>
@@ -4137,7 +4137,7 @@ const ScoutingModule: React.FC<{
  <div className="text-right min-w-[92px]">
  <div className="text-[11px] text-zinc-400 uppercase">{player.isAuction ? `Asta (${player.auctionEndsIn})` : 'Prezzo stim.'}</div>
                     <div className="text-sm font-bold text-white">?{player.priceEur.toFixed(2)}</div>
-                    <div className="text-[10px] text-zinc-400">{(player.priceEur / 2800).toFixed(4)} ETH â‰ˆ ${(player.priceEur / 0.92).toFixed(2)}</div>
+                    <div className="text-[10px] text-zinc-400">{(player.priceEur / 2800).toFixed(4)} ETH ≈ ${(player.priceEur / 0.92).toFixed(2)}</div>
  </div>
  </div>
  </div>
@@ -6242,7 +6242,7 @@ if (accumulatedCards.length > 0) {
                     const galUsd = Number(card.priceUsd || (galEur / 0.92)).toFixed(2).replace('.', ',');
                     return (
                       <span className="truncate font-semibold text-white">
-                        {galEth} ETH <span className="text-zinc-400 font-normal">??{galEur.toFixed(2).replace('.', ',')} â‚¬? ${galUsd}</span>
+                        {galEth} ETH <span className="text-zinc-400 font-normal">??{galEur.toFixed(2).replace('.', ',')} €? ${galUsd}</span>
                       </span>
                     );
                   })()}
@@ -6592,13 +6592,13 @@ if (accumulatedCards.length > 0) {
  <div className="flex items-center justify-between text-[10px] text-zinc-300 px-0.5">
  <span>Floor</span>
  <strong className="text-white">
- ?{effectiveEur.toFixed(2)}{hasRealPrice ? "" : " (stima)"}
+ €{effectiveEur.toFixed(2)}{hasRealPrice ? "" : " (stima)"}
  </strong>
  </div>
                   <div className="flex items-center justify-between text-[10px] text-zinc-400 px-0.5">
                     <span>ETH / USD</span>
                     <span className="text-zinc-200 font-semibold">
-                      {(Number(card.priceEth || (effectiveEur / 2800))).toFixed(4)} ETH â‰ˆ ${Number(card.priceUsd || card.floorPriceUsd || (effectiveEur / 0.92)).toFixed(2)}
+                      {(Number(card.priceEth || (effectiveEur / 2800))).toFixed(4)} ETH ≈ ${Number(card.priceUsd || card.floorPriceUsd || (effectiveEur / 0.92)).toFixed(2)}
                     </span>
                   </div>
  <p className="text-[10px] text-zinc-400 truncate px-0.5">
