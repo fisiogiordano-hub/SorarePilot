@@ -1,4 +1,4 @@
-﻿import { CraftModule as CraftModuleView } from './components/CraftModule';
+import { CraftModule as CraftModuleView } from './components/CraftModule';
 
 const SORARE_DB_NAME = 'sorare_pilot_cards_db';
 const SORARE_STORE_NAME = 'cards_store';
@@ -1825,7 +1825,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  )}
  </div>
   {activeTab === 'HOME' && Boolean(accountName) && (
-    <div ref={jukeboxAnchorRef} className="-mt-2 w-full overflow-visible relative z-20">
+    <div ref={(el) => { jukeboxAnchorRef.current = el; if (typeof window !== "undefined") (window as any).__sorareJukeboxAnchorEl = el; }} className="-mt-2 w-full overflow-visible relative z-20">
       <img
         src="/jukebox-sidebar.jpg"
         alt="Juke Box Saturday Night"
@@ -1845,6 +1845,9 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
           type="button"
           data-music-active={musicActive ? "true" : "false"}
           onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
+      onMouseDown={(e) => { e.preventDefault(); const el = e.currentTarget; el.style.transition = 'none'; el.style.transform = 'scale(1.05)'; }}
+      onMouseUp={(e) => { const el = e.currentTarget; el.style.transition = ''; el.style.transform = ''; }}
+      onMouseLeave={(e) => { const el = e.currentTarget; el.style.transition = ''; el.style.transform = ''; }}
           onClick={onToggleMusic}
           title={musicActive ? (t('disableMusic') || 'Disattiva Musica') : (t('enableMusic') || 'Attiva Musica')}
           style={{
@@ -1861,7 +1864,6 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
         >
           <Music className="w-6 h-6" />
         </button>
-          <YouTubeJukebox open={musicActive} onClose={onToggleMusic} anchorRef={jukeboxAnchorRef} />
       </div>
     </div>
   )}
@@ -5594,7 +5596,8 @@ if (accumulatedCards.length > 0) {
  </div>
  ) : (
  <div key={activeTab} className="vg-screen-enter vg-scan-wipe min-h-0 w-full">
- {activeTab === 'HOME' && (
+  {activeTab === 'HOME' && (
+    <>
  <HomeModule 
  setActiveTab={navigateToTab} 
  onOpenSync={() => {}} 
@@ -5612,7 +5615,31 @@ if (accumulatedCards.length > 0) {
  currentLang={currentLang}
  setCurrentLang={handleLanguageChange}
  />
- )}
+    <a
+      href="https://www.youtube.com/@sorare.avatar?sub_confirmation=1"
+      target="_blank"
+      rel="noopener noreferrer"
+      title="Iscriviti a Sorare Avatar su YouTube"
+      onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
+      onMouseDown={(e) => { e.preventDefault(); }}
+      onClick={() => { if (audioActive) sounds.playClick(); }}
+      className="avatar-badge-btn fixed bottom-5 right-8 z-30 hidden sm:flex flex-col items-center gap-1.5 bg-transparent border-0 shadow-none p-0 cursor-pointer select-none "
+    >
+      <img
+        src="/avatar-logo.png"
+        alt="Logo Sorare Avatar"
+        draggable={false}
+        className="h-24 w-24 shrink-0 rounded-2xl object-cover border border-zinc-700/80"
+      />
+      <img
+        src="/by-avatar.png"
+        alt="by Avatar"
+        draggable={false}
+        className="h-8 w-auto max-w-[160px] shrink-0 object-contain select-none"
+      />
+    </a>
+    </>
+  )}
  {activeTab === 'SET' && (
  <SetModule 
  cards={cards} 
@@ -6898,7 +6925,10 @@ if (accumulatedCards.length > 0) {
  </div>
  )}
  </main>
- </div>
+      <div className={musicActive ? "" : "hidden"} aria-hidden={!musicActive}>
+        <YouTubeJukebox open={musicActive} onClose={handleToggleMusic} visibleOnPage={activeTab === 'HOME'} />
+      </div>
+</div>
  );
 }
 

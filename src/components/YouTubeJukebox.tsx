@@ -71,7 +71,8 @@ export const YouTubeJukebox: React.FC<{
   open: boolean;
   onClose?: () => void;
   anchorRef?: React.RefObject<HTMLElement | null>;
-}> = ({ open, onClose, anchorRef }) => {
+  visibleOnPage?: boolean;
+}> = ({ open, onClose, anchorRef, visibleOnPage = true }) => {
   const [tracks, setTracks] = useState<JukeboxTrack[]>(() => loadSavedTracks());
   const [currentId, setCurrentId] = useState<string>(() => loadSavedCurrentId(tracks));
   const [autoplay, setAutoplay] = useState<boolean>(false);
@@ -89,6 +90,7 @@ export const YouTubeJukebox: React.FC<{
   const tracksRef = useRef<JukeboxTrack[]>(tracks);
   const currentIndexRef = useRef<number>(0);
   const lastEndedAtRef = useRef<number>(0);
+  const lastPillRectRef = useRef<PillRect | null>(null);
 
   useEffect(() => { try { window.localStorage.setItem(STORAGE_TRACKS_KEY, JSON.stringify(tracks)); } catch {} }, [tracks]);
   useEffect(() => { try { currentId ? window.localStorage.setItem(STORAGE_CURRENT_KEY, currentId) : window.localStorage.removeItem(STORAGE_CURRENT_KEY); } catch {} }, [currentId]);
@@ -150,17 +152,20 @@ export const YouTubeJukebox: React.FC<{
 
   useEffect(() => {
     const updateAnchor = () => {
-      const el = anchorRef?.current;
+      const winAnchor = typeof window !== 'undefined' ? (window as any).__sorareJukeboxAnchorEl as HTMLElement | null : null;
+      const el = anchorRef?.current ?? winAnchor;
       if (!el) {
-        setPillRect(null);
+        if (lastPillRectRef.current) setPillRect(lastPillRectRef.current);
         return;
       }
       const r = el.getBoundingClientRect();
       if (r.width === 0 && r.height === 0) return;
-      setPillRect({
+      const nextRect = {
         left: Math.max(8, r.right - 82),
         top: Math.max(8, r.top + 38),
-      });
+      };
+      lastPillRectRef.current = nextRect;
+      setPillRect(nextRect);
     };
     updateAnchor();
     const ro = typeof ResizeObserver !== 'undefined' && anchorRef?.current
@@ -205,7 +210,6 @@ export const YouTubeJukebox: React.FC<{
     return () => window.removeEventListener('message', onMessage);
   }, [open]);
 
-  if (!open) return null;
 
   const handleReset = () => {
     setTracks(DEFAULT_TRACKS); setCurrentId(''); setAutoplay(false); setError('');
@@ -236,11 +240,11 @@ export const YouTubeJukebox: React.FC<{
     ? `https://www.youtube-nocookie.com/embed/${currentTrack.videoId}?rel=0&enablejsapi=1&autoplay=${autoplay ? 1 : 0}${originParam}`
     : '';
 
-  const effectivePillPos: PillRect = pillRect ?? { left: pos.x + 255 - 78, top: pos.y + 8 };
+  const effectivePillPos: PillRect = pillRect ?? lastPillRectRef.current ?? { left: pos.x + 255 - 78, top: pos.y + 8 };
 
   return (
     <>
-      {minimized && (
+      {open && minimized && visibleOnPage && (
         <button
           type="button"
           onClick={() => setMinimized(false)}
@@ -255,8 +259,8 @@ export const YouTubeJukebox: React.FC<{
 
       <div
         style={{ left: pos.x, top: pos.y }}
-        className={`fixed z-50 w-[255px] max-w-[calc(100vw-16px)] max-h-[340px] overflow-y-auto rounded-xl bg-[#121217]/95 backdrop-blur border border-[#ff1fb8]/60 p-2 text-zinc-100 shadow-2xl ${minimized ? 'opacity-0 pointer-events-none -left-[9999px] top-0' : ''}`}
-        aria-hidden={minimized}
+        className={`fixed z-50 w-[255px] max-w-[calc(100vw-16px)] max-h-[340px] overflow-y-auto rounded-xl bg-[#121217]/95 backdrop-blur border border-[#ff1fb8]/60 p-2 text-zinc-100 shadow-2xl ${(!open || minimized || !visibleOnPage) ? 'hidden opacity-0 pointer-events-none' : ''}`}
+        aria-hidden={!open || minimized || !visibleOnPage}
       >
         <div className="flex items-center justify-between mb-1 gap-1">
           <div
