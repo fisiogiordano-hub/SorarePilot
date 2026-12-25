@@ -9,7 +9,7 @@ const path = require('path');
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
-const SALES_TRACKER_FILE = path.join(__dirname, 'sales-tracker.json');
+const SALES_TRACKER_FILE = process.env.SALES_TRACKER_FILE ? path.resolve(process.env.SALES_TRACKER_FILE) : path.join(__dirname, 'sales-tracker.json');
 const DIST_DIR = path.join(__dirname, 'dist');
 const SORARE_API = process.env.SORARE_API_URL || 'https://api.sorare.com/graphql';
 const SORARE_TOKEN_URL = process.env.SORARE_TOKEN_URL || 'https://api.sorare.com/oauth/token';
@@ -53,7 +53,7 @@ const corsOptions = {
 
 app.disable('x-powered-by');
 app.use(cors(corsOptions));
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '10mb' }));
 
 // -------------------------------------------------------------
 // RATE LIMITER LEGGERO IN MEMORIA PER IP
@@ -2195,6 +2195,38 @@ async function fetchActiveLineupCardSets(token, userKey = 'default') {
 
   return { cardIds, cardSlugs, fixtureNodes };
 }
+app.post('/api/admin/sales-tracker/import', async (req, res) => {
+  try {
+    const expected = process.env.ADMIN_IMPORT_TOKEN;
+    const authHeader = req.get('authorization') || '';
+    const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const provided = req.get('x-admin-token') || bearer;
+    if (!expected || provided !== expected) {
+      return res.status(401).json({ ok: false, error: 'Unauthorized' });
+    }
+    const incoming = req.body;
+    if (!incoming || typeof incoming !== 'object' || !incoming.users || typeof incoming.users !== 'object') {
+      return res.status(400).json({ ok: false, error: 'Invalid payload' });
+    }
+    const current = await loadSalesTrackerAsync();
+    const mergedUsers = { ...(current.users || {}) };
+    for (const [userKey, userObj] of Object.entries(incoming.users)) {
+      if (!userObj || typeof userObj !== 'object') continue;
+      const prev = mergedUsers[userKey] || { initialized: false, cards: {} };
+      mergedUsers[userKey] = {
+        ...prev,
+        ...userObj,
+        initialized: Boolean(prev.initialized || userObj.initialized),
+        cards: { ...(prev.cards || {}), ...(userObj.cards || {}) }
+      };
+    }
+    await saveSalesTrackerAsync({ ...current, users: mergedUsers });
+    return res.json({ ok: true, usersCount: Object.keys(mergedUsers).length, file: SALES_TRACKER_FILE });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 app.post('/api/user-cards', async (req, res) => {
   const { token, after = null } = req.body || {};
 
