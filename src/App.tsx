@@ -1095,33 +1095,48 @@ const [accountFlash, setAccountFlash] = useState(false);
 
 {/* ---> PULSANTE MY CLUB AGGIORNATO <--- */}
  <div className="absolute left-7 top-1/13 z-30 flex flex-col items-start gap-12" style={{ transform: 'translateY(calc(-50% + 5.2cm))' }}>
- <button
+ <button data-home-live="true"
   type="button"
   onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
   onClick={() => {
     if (audioActive) sounds.playClick();
     setActiveTab('LIVE');
   }}
-  className="hover:scale-105 hover:shadow-[0_0_22px_rgba(239,68,68,0.85)] shadow-[0_0_12px_rgba(239,68,68,0.45)] px-10 py-6 rounded-2xl flex items-center space-x-3 bg-red-600/90 hover:bg-red-600 text-white font-black text-base uppercase tracking-wider transition-all border-2 border-red-300 hover:border-red-400 active:shadow-[0_0_18px_rgba(239,68,68,0.75)] active:scale-95 cursor-pointer relative group"
+  className="px-10 py-6 rounded-2xl flex items-center justify-center space-x-3 bg-red-600/90 hover:bg-red-600 text-white font-black text-base uppercase tracking-wider transition-all border-2 border-red-500 hover:border-red-400 active:scale-95 cursor-pointer relative group"
   title={t('liveScoresTitle') || 'Segui i punteggi in diretta'}
 >
   <span className="w-3 h-3 rounded-full bg-white shrink-0"></span>
   <span className="tracking-widest">{t('live') || 'LIVE'}</span>
 </button>
  
-  <button
- type="button"
- onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
- onClick={() => {
- if (audioActive) sounds.playClick();
- setActiveTab('MY_CLUB');
- }}
- className="px-6 py-6 rounded-2xl bg-amber-600 hover:bg-amber-300 text-slate-10 font-black text-sm uppercase tracking-wider transition-all shadow-[0_0_12px_rgba(245,158,11,0.45)] border-2 border-amber-300 hover:scale-105 cursor-pointer flex items-center space-x-2.5"
- title={t('goToMyClub') || 'Vai al tuo club'}
- >
- <ShieldCheck className="h-8 w-8" />
- <span>{t('myClub') || 'Il Mio Club'}</span>
- </button>
+  <div className="relative inline-block translate-y-[2mm] group select-none">
+    <div
+      aria-hidden="true"
+      className="absolute inset-0 translate-y-[6px] bg-amber-950/95 transition-transform duration-150 group-hover:translate-y-[7px] group-active:translate-y-[2px]"
+      style={{ clipPath: 'polygon(14px 0%, calc(100% - 14px) 0%, 100% 28%, 100% 72%, calc(100% - 14px) 100%, 14px 100%, 0% 72%, 0% 28%)' }}
+    />
+    <button data-no-ring-3d
+      type="button"
+      onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
+      onClick={() => {
+        if (audioActive) sounds.playClick();
+        setActiveTab('MY_CLUB');
+      }}
+      title={t('goToMyClub') || 'Vai al tuo club'}
+      className="relative px-7 py-6 bg-gradient-to-b from-amber-400 via-amber-500 to-amber-700 text-slate-950 font-black text-sm uppercase tracking-wider transition-transform duration-150 ease-out hover:scale-[1.04] hover:-translate-y-[2px] hover:brightness-105 active:scale-[0.98] active:translate-y-[4px] cursor-pointer flex items-center space-x-2.5"
+      style={{ clipPath: 'polygon(14px 0%, calc(100% - 14px) 0%, 100% 28%, 100% 72%, calc(100% - 14px) 100%, 14px 100%, 0% 72%, 0% 28%)' }}
+    >
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-amber-400 via-amber-500 to-amber-700"
+        style={{ clipPath: 'polygon(14px 2px, calc(100% - 14px) 2px, calc(100% - 2px) 28%, calc(100% - 2px) 72%, calc(100% - 14px) calc(100% - 2px), 14px calc(100% - 2px), 2px 72%, 2px 28%)', boxShadow: 'inset 0 0 0 1px rgba(120, 53, 15, 0.25)' }}
+      />
+      <span className="relative z-10 flex items-center space-x-2.5 drop-shadow-[0_1px_0_rgba(255,255,255,0.45)]">
+        <ShieldCheck className="h-8 w-8 shrink-0" />
+        <span>{t('myClub') || 'Il Mio Club'}</span>
+      </span>
+    </button>
+  </div>
 </div>
 
  {/* 1. BLOCCO SUPERIORE ESTREMO IN ALTO A DESTRA */}
@@ -1135,7 +1150,7 @@ const [accountFlash, setAccountFlash] = useState(false);
     if (audioActive) sounds.playClick();
     setActiveTab('CALENDAR');
   }}
-  className="bg-[#16161a] hover:bg-[#202028] border-2 border-[#00ff66] px-4 py-3 rounded-2xl flex items-center translate-y-2 space-x-3 transition-all group shadow-sm cursor-pointer shrink-0"
+  className="translate-y-[2mm] bg-[#16161a] hover:bg-[#202028] border-2 border-[#00ff66] px-4 py-3 rounded-2xl flex items-center space-x-3 transition-all group shadow-sm cursor-pointer fixed right-6 top-[252px] z-30"
   style={{ filter: 'drop-shadow(0 0 6px rgba(0, 255, 102, 0.6))' }}
 >
   <div className="w-9 h-9 rounded-full bg-[#00ff66]/20 text-[#00ff66] border border-[#00ff66]/40 flex items-center justify-center shrink-0 shadow-[0_0_2px_rgba(0,255,102,0.2)]">
@@ -1161,10 +1176,11 @@ const [accountFlash, setAccountFlash] = useState(false);
   onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
   onClick={handleSyncClick}
   disabled={isSyncing}
-  className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all shadow-sm relative group bg-[#16161a] hover:bg-[#202028] border-2 border-zinc-700 hover:border-indigo-500 cursor-pointer disabled:opacity-55 ${(() => { try { const n = Number(localStorage.getItem(`sorarepilot_last_sync_click_${accountName || 'default'}`) || 0); return n > 0 && (Date.now() - n) >= 43200000; } catch { return false; } })() ? 'animate-pulse border-amber-400 shadow-[0_0_18px_rgba(251,191,36,0.85)]' : ''}`}
+  className={`h-12 px-4 rounded-2xl inline-flex items-center gap-2 whitespace-nowrap transition-all shadow-sm relative group bg-white hover:bg-blue-600 text-blue-700 hover:text-white border-2 border-blue-600 hover:border-blue-700 ring-2 ring-blue-500/35 hover:ring-2 hover:ring-blue-500/45 hover:shadow-[0_0_16px_rgba(37,99,235,0.55)] hover:-translate-y-0.5 hover:scale-[1.02] cursor-pointer disabled:opacity-55 ${(() => { try { const n = Number(localStorage.getItem(`sorarepilot_last_sync_click_${accountName || 'default'}`) || 0); return n > 0 && (Date.now() - n) >= 43200000; } catch { return false; } })() ? 'animate-pulse border-amber-400 shadow-[0_0_18px_rgba(251,191,36,0.85)]' : ''}`}
   title={t('syncAccount') || 'Sincronizza account'}
   >
-  <RefreshCw className={`h-5 w-5 text-indigo-400 transition-transform ${isSyncing ? 'animate-spin' : 'group-hover:scale-110'}`} />
+  <RefreshCw className={`h-4 w-4 text-blue-600 shrink-0 transition-transform ${isSyncing ? 'animate-spin' : 'group-hover:scale-110 group-hover:rotate-45 group-hover:text-white'} uppercase`} />
+  <span className="text-xs font-black tracking-wide text-blue-700 group-hover:text-white uppercase">Aggiorna account</span>
   </button>
   {showSyncSuccess && (
   <span className="pointer-events-none absolute top-full mt-1.5 left-1/2 -translate-x-1/2 z-30 inline-flex items-center space-x-1.5 bg-emerald-950/95 border border-emerald-500/60 px-3 py-1.5 rounded-xl text-xs font-black text-emerald-300 tracking-wide whitespace-nowrap shadow-lg">
@@ -1219,6 +1235,35 @@ const [accountFlash, setAccountFlash] = useState(false);
  <p className="text-[10px] font-bold text-zinc-400 uppercase">{t('sorareAccount') || 'Account Sorare'}</p>
  <p className="text-xs font-black text-white truncate">{accountName}</p>
  </div>
+ <button
+ type="button"
+ onClick={() => {
+ setUserMenuOpen(false);
+ if (audioActive) sounds.playClick();
+ setActiveTab('SETTING');
+ window.dispatchEvent(new CustomEvent("sorarepilot:focus-extension"));
+ }}
+ className="w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-xs font-bold text-zinc-200 hover:bg-zinc-800 hover:text-white transition-all cursor-pointer"
+ >
+ <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" aria-hidden="true">
+ <path d="M12 2.5L4.5 6v6.2c0 5.1 3.2 8.9 7.5 9.8 4.3-.9 7.5-4.7 7.5-9.8V6L12 2.5z" fill="#1e293b" stroke="#38bdf8" strokeWidth="1.8" />
+ <path d="M12 6.8l3.6 5.2-3.6 2.2-3.6-2.2L12 6.8z" fill="#38bdf8" />
+ <path d="M12 15.3l3.6-2.2L12 18.2l-3.6-5.1 3.6 2.2z" fill="#818cf8" />
+ </svg>
+ <span>Estensione</span>
+ </button>
+ <button
+ type="button"
+ onClick={() => {
+ setUserMenuOpen(false);
+ if (audioActive) sounds.playClick();
+ setActiveTab('SETTING');
+ }}
+ className="w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-xs font-bold text-zinc-200 hover:bg-zinc-800 hover:text-white transition-all cursor-pointer"
+ >
+ <Settings strokeWidth={2.4} className="h-4 w-4 text-amber-400 shrink-0" />
+ <span>{t("settings") || "Impostazioni"}</span>
+ </button>
  <button
  type="button"
  onClick={() => {
@@ -1456,7 +1501,7 @@ const [accountFlash, setAccountFlash] = useState(false);
  style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
  className={`absolute top-52 -left-20 sm:top-56 sm:left-[64px] group flex flex-col items-center transition-all z-20 pointer-events-auto ${accountName ? 'hover:scale-110' : 'opacity-40'}`}
  >
- <div className="w-14 h-14 sm:w-18 sm:h-18 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-2xl group-hover:border-[#d000ff]">
+ <div className="-translate-y-[1mm] w-14 h-14 sm:w-18 sm:h-18 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-2xl group-hover:border-[#d000ff]">
  <CraftingCapsuleIcon className="h-7 w-7 sm:h-9 sm:w-9" />
  </div>
  <span className="text-[11px] font-black text-white mt-1 uppercase tracking-wider bg-black/80 px-2 py-0.5 rounded-md border border-white/10 shadow">
@@ -1475,7 +1520,7 @@ const [accountFlash, setAccountFlash] = useState(false);
  style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
  className={`absolute top-52 -right-20 sm:top-56 sm:right-[64px] group flex flex-col items-center transition-all z-20 pointer-events-auto ${accountName ? 'hover:scale-110' : 'opacity-40'}`}
  >
- <div className="w-14 h-14 sm:w-18 sm:h-18 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-2xl group-hover:border-[#ff003c]">
+ <div className="-translate-x-[1mm] -translate-y-[1mm] w-14 h-14 sm:w-18 sm:h-18 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-2xl group-hover:border-[#ff003c]">
  <DollarSign strokeWidth={2.8} className="h-7 w-7 sm:h-9 sm:w-9 text-[#ff003c]" style={{ filter: 'drop-shadow(0 0 12px rgba(255, 0, 60, 0.95)) drop-shadow(0 0 22px rgba(255, 0, 60, 0.65))' }} />
  </div>
  <span className="text-[11px] font-black text-white mt-1 uppercase tracking-wider bg-black/80 px-2 py-0.5 rounded-md border border-white/10 shadow">
@@ -4250,7 +4295,7 @@ const GlobalTopRightBar: React.FC<{
  return (
  <div className="flex items-center space-x-2.5 z-30">
   {!hideLiveButton && (
- <button
+ <button data-live-label="true"
  type="button"
  onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
  onClick={() => {
@@ -4276,10 +4321,11 @@ const GlobalTopRightBar: React.FC<{
  try { localStorage.setItem(`sorarepilot_last_sync_click_${accountName || 'default'}`, String(Date.now())); } catch {} setIsSyncOverdue(false); onSyncClick();
  }}
  disabled={isSyncing}
- className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all relative group bg-[#16161a] hover:bg-[#202028] border-2 border-zinc-700 hover:border-indigo-500 active:border-indigo-400 active:shadow-[0_0_16px_rgba(99,102,241,0.65)] active:scale-95 cursor-pointer disabled:opacity-55 ${isSyncOverdue && !isSyncing ? 'animate-pulse border-amber-400 shadow-[0_0_18px_rgba(251,191,36,0.85)]' : ''}`}
+ className={`h-12 px-4 rounded-2xl inline-flex items-center gap-2 whitespace-nowrap transition-all relative group bg-white hover:bg-blue-600 text-blue-700 hover:text-white border-2 border-blue-600 hover:border-blue-700 ring-2 ring-blue-500/35 hover:ring-2 hover:ring-blue-500/45 hover:shadow-[0_0_16px_rgba(37,99,235,0.55)] hover:-translate-y-0.5 hover:scale-[1.02] active:scale-95 cursor-pointer disabled:opacity-55 ${isSyncOverdue && !isSyncing ? 'animate-pulse ring-2 ring-blue-500/75' : ''}`}
  title={t('syncAccount') || 'Sincronizza account'}
  >
- <RefreshCw className={`h-5 w-5 text-indigo-400 transition-transform ${isSyncing ? 'animate-spin' : 'group-hover:scale-110'}`} />
+ <RefreshCw className={`h-4 w-4 text-blue-600 shrink-0 transition-transform ${isSyncing ? 'animate-spin' : 'group-hover:scale-110 group-hover:rotate-45 group-hover:text-white'} uppercase`} />
+  <span className="text-xs font-black tracking-wide text-blue-700 group-hover:text-white uppercase">Aggiorna account</span>
  </button>
  {showSyncSuccess && (
  <span className="absolute top-full left-1/2 -translate-x-1/2 mt-1.5 z-40 inline-flex items-center space-x-1 bg-emerald-950/95 border border-emerald-500/60 px-2.5 py-1 rounded-xl text-[11px] font-black text-emerald-300 tracking-wide whitespace-nowrap shadow-lg">
@@ -4338,6 +4384,35 @@ const GlobalTopRightBar: React.FC<{
  <p className="text-[10px] font-bold text-zinc-400 uppercase">{t('sorareAccount') || 'Account Sorare'}</p>
  <p className="text-xs font-black text-white truncate">{accountName}</p>
  </div>
+ <button
+ type="button"
+ onClick={() => {
+ setUserMenuOpen(false);
+ if (audioActive) sounds.playClick();
+ /* handled by focus-extension */
+ window.dispatchEvent(new CustomEvent("sorarepilot:focus-extension"));
+ }}
+ className="w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-xs font-bold text-zinc-200 hover:bg-zinc-800 hover:text-white transition-all cursor-pointer"
+ >
+ <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" aria-hidden="true">
+ <path d="M12 2.5L4.5 6v6.2c0 5.1 3.2 8.9 7.5 9.8 4.3-.9 7.5-4.7 7.5-9.8V6L12 2.5z" fill="#1e293b" stroke="#38bdf8" strokeWidth="1.8" />
+ <path d="M12 6.8l3.6 5.2-3.6 2.2-3.6-2.2L12 6.8z" fill="#38bdf8" />
+ <path d="M12 15.3l3.6-2.2L12 18.2l-3.6-5.1 3.6 2.2z" fill="#818cf8" />
+ </svg>
+ <span>Estensione</span>
+ </button>
+ <button
+ type="button"
+ onClick={() => {
+ setUserMenuOpen(false);
+ if (audioActive) sounds.playClick();
+ window.dispatchEvent(new CustomEvent("sorarepilot:open-settings"));
+ }}
+ className="w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-xs font-bold text-zinc-200 hover:bg-zinc-800 hover:text-white transition-all cursor-pointer"
+ >
+ <Settings strokeWidth={2.4} className="h-4 w-4 text-amber-400 shrink-0" />
+ <span>{t("settings") || "Impostazioni"}</span>
+ </button>
  <button
  type="button"
  onClick={() => {
@@ -5568,7 +5643,7 @@ if (accumulatedCards.length > 0) {
  <h1 className="text-3xl font-black text-white uppercase tracking-wide">
  {translations[currentLang]?.syncAccount || 'Accedi a SorarePilot'}
  </h1>
- <p className="text-xs text-zinc-400">
+ <p className="text-xs text-zinc-400 uppercase">
  Collega il tuo account ufficiale Sorare tramite OAuth per accedere a SorarePilot in modo sicuro.
  </p>
  </div>
@@ -6933,19 +7008,3 @@ if (accumulatedCards.length > 0) {
 }
 
 export default App;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
