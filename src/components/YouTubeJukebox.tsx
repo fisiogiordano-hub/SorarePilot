@@ -141,6 +141,13 @@ export const YouTubeJukebox: React.FC<{
     triggerPlayTrack(nextId);
   };
 
+  const postPlayerCommand = (func: 'playVideo' | 'pauseVideo') => {
+    try {
+      const win = iframeRef.current?.contentWindow;
+      if (!win) return;
+      win.postMessage(JSON.stringify({ event: 'command', func, args: [] }), '*');
+    } catch { /* ignore */ }
+  };
   const sendPlayerHandshake = () => {
     const win = iframeRef.current?.contentWindow;
     if (!win) return;
@@ -150,6 +157,13 @@ export const YouTubeJukebox: React.FC<{
     } catch {}
   };
 
+  useEffect(() => {
+    if (!open) {
+      postPlayerCommand('pauseVideo');
+    } else if (autoplay && currentId) {
+      postPlayerCommand('playVideo');
+    }
+  }, [open, autoplay, currentId]);
   useEffect(() => {
     const updateAnchor = () => {
       const winAnchor = typeof window !== 'undefined' ? (window as any).__sorareJukeboxAnchorEl as HTMLElement | null : null;
