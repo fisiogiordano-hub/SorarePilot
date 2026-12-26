@@ -1495,6 +1495,8 @@ async function loadFormattedMissionsCached(token = null) {
         };
       });
       source = gqlMissions.length > 0 ? 'extension-sync+graphql' : 'extension-sync';
+      const gqlCompletedCount = gqlMissions.filter(x => Boolean(x && x.completed)).length;
+      const sampleGql = gqlMissions.slice(0, 3).map(x => ({ id: x.id, title: x.title, completed: Boolean(x.completed) }));
     }
 
     const payload = {
@@ -1503,6 +1505,9 @@ async function loadFormattedMissionsCached(token = null) {
       missions: uniqueMissions,
       total: uniqueMissions.length,
       date: new Date().toISOString(),
+      gqlCount: gqlMissions.length,
+      gqlCompletedCount: typeof gqlCompletedCount === 'number' ? gqlCompletedCount : 0,
+      sampleGql: typeof sampleGql !== 'undefined' ? sampleGql : [],
       ...(layoutError ? { warning: layoutError } : {})
     };
 
@@ -1647,7 +1652,8 @@ const isJunkMission = (t, d) => {
 const normalized = rawList
   .map(m => ({
     titolo: String((m && (m.titolo || m.title)) || '').trim(),
-    descrizione: sanitizeDailyMissionDescription(String((m && (m.descrizione || m.description)) || '').trim())
+    descrizione: sanitizeDailyMissionDescription(String((m && (m.descrizione || m.description)) || '').trim()),
+    completed: Boolean(m && (m.completed || m.isCompleted || m.submitted || m.claimed))
   }))
   .filter(m => {
     if (isJunkMission(m.titolo, m.descrizione) || isExtensionMissionButtonNoise(m.titolo)) return false;
