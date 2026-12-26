@@ -1454,17 +1454,6 @@ async function loadFormattedMissionsCached(token = null) {
     if (again) return again;
 
     const diskMissions = typeof readExtensionMissionsFromDisk === 'function' ? readExtensionMissionsFromDisk() : [];
-    if (diskMissions.length > 0) {
-      const extPayload = {
-        success: true,
-        source: 'extension-sync',
-        missions: diskMissions,
-        total: diskMissions.length,
-        date: new Date().toISOString()
-      };
-      responseCache.set(cacheKey, extPayload, MISSIONS_CACHE_TTL_MS);
-      return extPayload;
-    }
 
     let gqlData = null;
     let usedAuth = false;
@@ -1494,19 +1483,41 @@ async function loadFormattedMissionsCached(token = null) {
 
     const extractedEntries = Array.isArray(gqlData && gqlData.dailyMissions) ? gqlData.dailyMissions : [];
     const layoutMissions = gqlData ? extractMissionsFromLayoutData(gqlData) : [];
-    const uniqueMissions = [];
-    const seenTitles = new Set();
+    const gqlMissions = [];
+    const seenGql = new Set();
     for (const m of [...mapRawMissionEntries(extractedEntries), ...layoutMissions]) {
-      const key = `${m.id}|${m.title}`.toLowerCase();
-      if (!seenTitles.has(key)) {
-        seenTitles.add(key);
-        uniqueMissions.push(m);
+      const key = `${m.id || ''}|${m.title || ''}`.toLowerCase();
+      if (!seenGql.has(key)) {
+        seenGql.add(key);
+        gqlMissions.push(m);
       }
+    }
+
+    const gqlByTitle = new Map();
+    for (const gm of gqlMissions) {
+      const tKey = String(gm.title || gm.label || '').trim().toLowerCase();
+      if (tKey) gqlByTitle.set(tKey, gm);
+    }
+
+    let uniqueMissions = gqlMissions;
+    let source = usedAuth ? 'graphql-layout-auth' : 'graphql-layout';
+
+    if (diskMissions.length > 0) {
+      uniqueMissions = diskMissions.map((dm) => {
+        const tKey = String(dm.title || dm.label || dm.titolo || '').trim().toLowerCase();
+        const gm = tKey ? gqlByTitle.get(tKey) : null;
+        return {
+          ...dm,
+          completed: Boolean(dm.completed || (gm && gm.completed)),
+          progress: dm.progress ?? (gm ? gm.progress : undefined)
+        };
+      });
+      source = gqlMissions.length > 0 ? 'extension-sync+graphql' : 'extension-sync';
     }
 
     const payload = {
       success: true,
-      source: usedAuth ? 'graphql-layout-auth' : 'graphql-layout',
+      source,
       missions: uniqueMissions,
       total: uniqueMissions.length,
       date: new Date().toISOString(),
