@@ -2329,22 +2329,6 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
 
  const [activeSubTab, setActiveSubTab] = useState<'DAILY' | 'COLLECTION'>('DAILY');
  const [replacingSlot, setReplacingSlot] = useState<{ missionId: string; slotIndex: number } | null>(null);
-  const [missionsCompletedToday, setMissionsCompletedToday] = useState<boolean>(() => {
-    try {
-      const day = getMissionDayKey(new Date(), 9);
-      const acct = localStorage.getItem('sorare_account_name') || 'default';
-      return localStorage.getItem(`sorarepilot_missions_completed_${acct}_${day}`) === '1';
-    } catch { return false; }
-  });
-  const setDayCompletedFlag = (done: boolean) => {
-    setMissionsCompletedToday(done);
-    try {
-      const day = getMissionDayKey(new Date(), 9);
-      const acct = localStorage.getItem('sorare_account_name') || 'default';
-      if (done) localStorage.setItem(`sorarepilot_missions_completed_${acct}_${day}`, '1');
-      else localStorage.removeItem(`sorarepilot_missions_completed_${acct}_${day}`);
-    } catch {}
-  };
  const [searchQuery, setSearchQuery] = useState('');
  const [isSubmitting, setIsSubmitting] = useState(false);
  const [submitStatus, setSubmitStatus] = useState<string | null>(null);
@@ -2795,17 +2779,8 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
  </div>
  )}
 
-  <div className="flex flex-wrap items-center justify-end gap-2 mb-3">
-    <button
-      type="button"
-      onClick={() => setDayCompletedFlag(!missionsCompletedToday)}
-      className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase border transition-colors ${missionsCompletedToday ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/25' : 'bg-[#1c1c22] text-zinc-300 border-[#2f2f3d] hover:border-amber-400/50'}`}
-    >
-      {missionsCompletedToday ? 'Riattiva missioni oggi' : 'Segna completate oggi'}
-    </button>
-  </div>
   <div className="space-y-4">
-  {missionsCompletedToday ? (
+  {(missions.length > 0 && missions.every((m: any) => Boolean(m?.completed))) ? (
     <div className="bg-emerald-950/25 border border-emerald-500/40 p-8 rounded-2xl text-center text-emerald-200 text-sm font-bold space-y-1">
       <div className="uppercase tracking-wide">Missioni di oggi completate</div>
       <div className="text-xs text-emerald-300/80 font-medium">Non ci sono missioni disponibili fino all'arrivo delle nuove missioni del giorno successivo.</div>
