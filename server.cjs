@@ -1692,9 +1692,15 @@ if (currentMissions.length === 0) {
     (typeof getDefaultExtensionSeedMissions === 'function' ? getDefaultExtensionSeedMissions() : []);
   if (fallbackList.length > 0) {
     const safePayload = (payload && typeof payload === 'object') ? payload : {};
-    safePayload.missions = fallbackList;
-    safePayload.total = fallbackList.length;
+    safePayload.missions = fallbackList.map((m, idx) => ({
+      ...(m && typeof m === 'object' ? m : {}),
+      id: String((m && (m.id || m.slug)) || `ext-mission-${idx + 1}`),
+      title: String((m && (m.title || m.titolo || m.label || m.name)) || `Missione ${idx + 1}`).trim(),
+      completed: Boolean(m && (m.completed || m.isCompleted || m.submitted || m.claimed))
+    }));
+    safePayload.total = safePayload.missions.length;
     safePayload.source = 'extension-fetch-fallback';
+    safePayload.fallbackReason = safePayload.warning || (token ? 'graphql-empty-with-token' : 'graphql-empty-no-token');
     return res.json(safePayload);
   }
 }
