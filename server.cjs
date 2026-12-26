@@ -1537,7 +1537,9 @@ totale: missioni.length,
 missioni
 };
 }
-const EXTENSION_MISSIONS_FILE = require('path').join(__dirname, 'data', 'missions-extension.json');
+const pathMod = require('path');
+const EXTENSION_MISSIONS_DIR = process.env.EXTENSION_MISSIONS_DIR || pathMod.join(__dirname, 'data');
+const EXTENSION_MISSIONS_FILE = process.env.EXTENSION_MISSIONS_FILE || pathMod.join(EXTENSION_MISSIONS_DIR, 'missions-extension.json');
 let cachedExtensionMissions = null;
 
 function isExtensionMissionButtonNoise(value) {
