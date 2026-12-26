@@ -1542,6 +1542,15 @@ const EXTENSION_MISSIONS_DIR = process.env.EXTENSION_MISSIONS_DIR || pathMod.joi
 const EXTENSION_MISSIONS_FILE = process.env.EXTENSION_MISSIONS_FILE || pathMod.join(EXTENSION_MISSIONS_DIR, 'missions-extension.json');
 let cachedExtensionMissions = null;
 
+function getDefaultExtensionSeedMissions() {
+  return [
+    { id: 'ext-mission-1', title: 'Decisive Picker', description: "Earn 200 XP for each player you select who gets a positive decisive action in today's matches.", type: 'LIMITED' },
+    { id: 'ext-mission-2', title: 'Gol - Tutte le partite', description: 'Classic: scegli un giocatore che segni almeno 1 gol in qualsiasi partita.', type: 'LIMITED' },
+    { id: 'ext-mission-3', title: 'Passaggio - Tutte le partite', description: 'Missione giornaliera: passaggi completati in tutte le partite.', type: 'LIMITED' },
+    { id: 'ext-mission-4', title: 'Duelli - Tutte le partite', description: 'Missione giornaliera: duelli vinti in tutte le partite.', type: 'LIMITED' }
+  ];
+}
+
 function isExtensionMissionButtonNoise(value) {
   const s = String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
   if (!s) return false;
@@ -1611,6 +1620,19 @@ function readExtensionMissionsFromDisk() {
 }
 
 app.post('/api/extension/missions', async (req, res) => {
+  const incomingList = Array.isArray(req.body?.missions) ? req.body.missions : [];
+  if (incomingList.length === 0) {
+    const existing = cachedExtensionMissions || (typeof readExtensionMissionsFromDisk === 'function' ? readExtensionMissionsFromDisk() : null) || getDefaultExtensionSeedMissions();
+    cachedExtensionMissions = existing;
+    return res.json({
+      success: true,
+      ignoredEmpty: true,
+      total: existing.length,
+      source: 'extension-cache-preserved',
+      missions: existing,
+      date: new Date().toISOString()
+    });
+  }
 try {
 const body = req.body || {};
 const rawList = Array.isArray(body.missioni) ? body.missioni : (Array.isArray(body.missions) ? body.missions : []);
