@@ -4763,13 +4763,25 @@ useEffect(() => {
  const wasCompleted = (() => { try { return localStorage.getItem('sorare_sync_completed') === '1'; } catch { return false; } })();
  if (wasSyncing) {
  try { localStorage.setItem('sorare_sync_in_progress', '0'); } catch {}
- } else if (!wasCompleted && (persisted.length === 0 || persisted.length < 100)) {
- const autoCooldownUntil = Number((() => { try { return localStorage.getItem('sorarepilot_sync_auto_cooldown_until') || '0'; } catch { return '0'; } })());
-  if (Date.now() >= autoCooldownUntil) {
-    try { localStorage.setItem('sorarepilot_sync_auto_cooldown_until', String(Date.now() + 60000)); } catch {}
-    syncAllCardsInBackground(savedToken, true);
+ } else {
+  const forceFullOnLogin = (() => { try { return localStorage.getItem('sorarepilot_force_full_sync_on_login') === '1'; } catch { return false; } })();
+  if (forceFullOnLogin) {
+    try {
+      localStorage.removeItem('sorarepilot_force_full_sync_on_login');
+      localStorage.setItem('sorare_sync_completed', '0');
+    } catch {}
+    void syncAllCardsInBackground(savedToken, false);
+    window.setTimeout(() => {
+      try { window.dispatchEvent(new Event('sorarepilot:sync-missions')); } catch {}
+    }, 1500);
+  } else if (!wasCompleted && (persisted.length === 0 || persisted.length < 100)) {
+    const autoCooldownUntil = Number((() => { try { return localStorage.getItem('sorarepilot_sync_auto_cooldown_until') || '0'; } catch { return '0'; } })());
+    if (Date.now() >= autoCooldownUntil) {
+      try { localStorage.setItem('sorarepilot_sync_auto_cooldown_until', String(Date.now() + 60000)); } catch {}
+      void syncAllCardsInBackground(savedToken, true);
+    }
   }
- }
+  }
  }
  };
  initSessionAndCards();
