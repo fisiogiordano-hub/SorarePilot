@@ -1622,7 +1622,11 @@ function readExtensionMissionsFromDisk() {
 app.post('/api/extension/missions', async (req, res) => {
   const incomingList = Array.isArray(req.body?.missions) ? req.body.missions : [];
   if (incomingList.length === 0) {
-    const existing = cachedExtensionMissions || (typeof readExtensionMissionsFromDisk === 'function' ? readExtensionMissionsFromDisk() : null) || getDefaultExtensionSeedMissions();
+    const diskMissions = (typeof readExtensionMissionsFromDisk === 'function') ? readExtensionMissionsFromDisk() : null;
+    const existing =
+      (Array.isArray(cachedExtensionMissions) && cachedExtensionMissions.length > 0) ? cachedExtensionMissions :
+      (Array.isArray(diskMissions) && diskMissions.length > 0) ? diskMissions :
+      getDefaultExtensionSeedMissions();
     cachedExtensionMissions = existing;
     return res.json({
       success: true,
