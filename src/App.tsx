@@ -2502,12 +2502,13 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
           } catch {}
         }
         if (recoveredMissions.length > 0) {
-          setMissions(recoveredMissions);
-          if (recoveredMissions.every((item: any) => Boolean(item?.completed))) {
-            setSubmitStatus('Non ci sono missioni disponibili fino all\x27arrivo delle nuove missioni del giorno successivo.');
-          } else {
-            setSubmitStatus('Sync vuoto dal server: ripristinate le missioni salvate in cache locale.');
-          }
+          try {
+            const acct = localStorage.getItem('sorare_account_name') || 'default';
+            const day = new Date().toISOString().slice(0, 10);
+            localStorage.removeItem(`sorarepilot_daily_missions_${acct}_${day}`);
+          } catch {}
+          setMissions([]);
+          setSubmitStatus('Nessuna missione disponibile oggi: attendi il giorno successivo.');
         } else {
           setMissions([]);
           setSubmitStatus('Errore di sincronizzazione o cache vuota: riprova la sync con l\x27estensione Sorare.');
