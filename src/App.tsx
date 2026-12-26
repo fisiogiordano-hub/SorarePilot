@@ -2508,10 +2508,8 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
             localStorage.removeItem(`sorarepilot_daily_missions_${acct}_${day}`);
           } catch {}
           setMissions([]);
-          setSubmitStatus('Nessuna missione disponibile oggi: attendi il giorno successivo.');
         } else {
           setMissions([]);
-          setSubmitStatus('Errore di sincronizzazione o cache vuota: riprova la sync con l\x27estensione Sorare.');
         }
         return;
       }
