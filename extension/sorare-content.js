@@ -221,7 +221,8 @@ function scrapeDailyMissions() {
     }
     const missioni = scrapeDailyMissions();
     const serialized = JSON.stringify(missioni);
-    if (missioni.length > 0 && (force || serialized !== lastPayload)) {
+    const onMissionsUrl = /\/missions(\b|\/|$)/i.test(location.pathname || "");
+    if ((missioni.length > 0 || (force && onMissionsUrl)) && (force || serialized !== lastPayload)) {
       lastPayload = serialized;
       if (emitEvent) {
         safeSendMessage({

@@ -2786,8 +2786,9 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
       <div className="text-xs text-emerald-300/80 font-medium">Non ci sono missioni disponibili fino all'arrivo delle nuove missioni del giorno successivo.</div>
     </div>
   ) : missions.length === 0 ? (
-    <div className="bg-[#16161a] border border-[#2a2a32] p-8 rounded-2xl text-center text-zinc-400 text-sm font-bold uppercase">
-      {t('noMissionsSynced')}
+    <div className="bg-[#16161a] border border-[#2a2a32] p-8 rounded-2xl text-center space-y-1">
+      <div className="text-zinc-300 text-sm font-bold uppercase tracking-wide">Nessuna missione disponibile oggi</div>
+      <div className="text-xs text-zinc-400 font-medium">Le missioni e i relativi slot non sono disponibili: attendi il giorno successivo per le nuove missioni.</div>
     </div>
   ) : (
  missions.map((mission) => {
