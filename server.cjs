@@ -1394,40 +1394,22 @@ function extractMissionsFromLayoutData(node, out = []) {
     'description' in node || 'subtitle' in node || 'reward' in node || 'rewards' in node ||
     'progress' in node || 'completed' in node || 'rarity' in node || 'taskType' in node || 'missionType' in node
   );
-  if (looksLikeMission) {
-    out.push({
-      id: node.id || node.slug || `mission-${out.length + 1}`,
-      title: titleCandidate.trim(),
-      description: typeof descCandidate === 'string' ? descCandidate.trim() : '',
-      type: node.type || node.missionType || node.taskType || 'LIMITED'
-    });
-  }
-  for (const val of Object.values(node)) {
-    if (val && typeof val === 'object') extractMissionsFromLayoutData(val, out);
-  }
-  return out;
-}
-
-
-
-function extractMissionsFromLayoutData(node, out = []) {
-  if (!node || typeof node !== 'object') return out;
-  if (Array.isArray(node)) {
-    for (const item of node) extractMissionsFromLayoutData(item, out);
-    return out;
-  }
-  const titleCandidate = node.title || node.name || node.label || node.displayName;
-  const descCandidate = node.description || node.subtitle || node.rules || node.objective || '';
-  const looksLikeMission = typeof titleCandidate === 'string' && titleCandidate.trim().length > 0 && (
-    'description' in node || 'subtitle' in node || 'reward' in node || 'rewards' in node ||
-    'progress' in node || 'completed' in node || 'rarity' in node || 'taskType' in node || 'missionType' in node
+  const statusNorm = String(node.status || node.state || '').toLowerCase();
+  const isCompletedNode = Boolean(
+    node.completed ||
+    node.isCompleted ||
+    node.submitted ||
+    node.claimed ||
+    ['completed', 'complete', 'submitted', 'claimed', 'done', 'finished'].includes(statusNorm)
   );
   if (looksLikeMission) {
     out.push({
       id: node.id || node.slug || `mission-${out.length + 1}`,
       title: titleCandidate.trim(),
       description: typeof descCandidate === 'string' ? descCandidate.trim() : '',
-      type: node.type || node.missionType || node.taskType || 'LIMITED'
+      type: node.type || node.missionType || node.taskType || 'LIMITED',
+      completed: isCompletedNode,
+      progress: node.progress
     });
   }
   for (const val of Object.values(node)) {
