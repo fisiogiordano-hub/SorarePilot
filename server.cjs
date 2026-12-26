@@ -1,4 +1,4 @@
-﻿require('dotenv').config();
+require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
@@ -1556,44 +1556,55 @@ function sanitizeDailyMissionDescription(rawDesc) {
   return d;
 }
 
+function normalizeExtensionMissionsList(list) {
+  const safe = Array.isArray(list) ? list : [];
+  const dedup = new Map();
+  safe.forEach((m, idx) => {
+    if (!m || typeof m !== 'object') return;
+    const title = String(m.titolo || m.title || '').trim();
+    const desc = sanitizeDailyMissionDescription(m.descrizione || m.description || '');
+    if (!title || isExtensionMissionButtonNoise(title)) return;
+    if (m.completed === true || m.aasmState === 'started' || m.status === 'completed' || m.status === 'expired') return;
+    const key = title.toLowerCase();
+    if (!dedup.has(key)) {
+      dedup.set(key, {
+        id: m.id || `ext-mission-${idx + 1}`,
+        title,
+        description: desc,
+        type: m.tipo || m.type || 'LIMITED'
+      });
+    }
+  });
+  return Array.from(dedup.values());
+}
+
 function saveExtensionMissionsToDisk(missions, sourceUrl = '') {
-  try { cachedExtensionMissions = { updatedAt: new Date().toISOString(), sourceUrl, missions: Array.isArray(missions) ? missions.map((m, idx) => ({ id: m.id || `ext-mission-${idx + 1}`, title: String(m.titolo || m.title || '').trim(), description: sanitizeDailyMissionDescription(m.descrizione || m.description || ''), type: m.tipo || m.type || 'LIMITED' })) : [] }; } catch (_) {}
-  const dir = require('path').dirname(EXTENSION_MISSIONS_FILE);
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  const normalized = normalizeExtensionMissionsList(missions);
   const payload = {
     updatedAt: new Date().toISOString(),
     sourceUrl,
-    missions: missions.filter((m) => !isExtensionMissionButtonNoise(m && (m.titolo || m.title))).map((m, idx) => ({
-      id: m.id || `ext-mission-${idx + 1}`,
-      title: String(m.titolo || m.title || '').trim(),
-      description: sanitizeDailyMissionDescription(m.descrizione || m.description || ''),
-      type: m.tipo || m.type || 'LIMITED'
-    }))
+    missions: normalized
   };
-  fs.writeFileSync(EXTENSION_MISSIONS_FILE, JSON.stringify(payload, null, 2), 'utf8');
+  try { cachedExtensionMissions = { ...payload }; } catch (_) {}
+  try {
+    const dir = require('path').dirname(EXTENSION_MISSIONS_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(EXTENSION_MISSIONS_FILE, JSON.stringify(payload, null, 2), 'utf8');
+  } catch (_) {}
   return payload;
 }
 
 function readExtensionMissionsFromDisk() {
-  try { if (!fs.existsSync(EXTENSION_MISSIONS_FILE) && cachedExtensionMissions && Array.isArray(cachedExtensionMissions.missions) && cachedExtensionMissions.missions.length > 0) { return cachedExtensionMissions.missions.filter((m) => m && typeof m === 'object' && String(m.title || m.titolo || '').trim() && !(m.completed === true || m.aasmState === 'started' || m.status === 'completed' || m.status === 'expired')).map((m) => ({ ...m, description: sanitizeDailyMissionDescription(m.description || m.descrizione || '') })); } } catch (_) {}
+  const cachedList = (cachedExtensionMissions && Array.isArray(cachedExtensionMissions.missions))
+    ? normalizeExtensionMissionsList(cachedExtensionMissions.missions)
+    : [];
   try {
-    if (!fs.existsSync(EXTENSION_MISSIONS_FILE)) return [];
+    if (!fs.existsSync(EXTENSION_MISSIONS_FILE)) return cachedList;
     const parsed = JSON.parse(fs.readFileSync(EXTENSION_MISSIONS_FILE, 'utf8'));
-    const list = Array.isArray(parsed && parsed.missions) ? parsed.missions : [];
-    return list
-      .filter((m) => {
-        if (!m || typeof m !== 'object') return false;
-        const title = String(m.title || m.titolo || '').trim();
-        if (!title) return false;
-        if (m.completed === true || m.aasmState === 'started' || m.status === 'completed' || m.status === 'expired') return false;
-        return true;
-      })
-      .map((m) => ({
-        ...m,
-        description: sanitizeDailyMissionDescription(m.description || m.descrizione || '')
-      }));
+    const diskList = normalizeExtensionMissionsList(parsed && parsed.missions);
+    return diskList.length > 0 ? diskList : cachedList;
   } catch (_) {
-    return [];
+    return cachedList;
   }
 }
 
