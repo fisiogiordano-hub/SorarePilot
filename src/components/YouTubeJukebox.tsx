@@ -272,7 +272,7 @@ export const YouTubeJukebox: React.FC<{
       )}
 
       <div
-        style={{ left: pos.x, top: pos.y }}
+        style={{ left: pos.x, top: `calc(${pos.y}px + 3mm)` }}
         className={`fixed z-50 w-[255px] max-w-[calc(100vw-16px)] max-h-[340px] overflow-y-auto rounded-xl bg-[#121217]/95 backdrop-blur border border-[#ff1fb8]/60 p-2 text-zinc-100 shadow-2xl ${(!open || minimized || !visibleOnPage) ? 'hidden opacity-0 pointer-events-none' : ''}`}
         aria-hidden={!open || minimized || !visibleOnPage}
       >

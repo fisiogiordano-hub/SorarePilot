@@ -1094,7 +1094,7 @@ const [accountFlash, setAccountFlash] = useState(false);
 </div>
 
 {/* ---> PULSANTE MY CLUB AGGIORNATO <--- */}
- <div className="absolute left-7 top-1/13 z-30 flex flex-col items-start gap-12" style={{ transform: 'translateY(calc(-50% + 5.2cm))' }}>
+ <div className="absolute left-7 top-1/13 z-30 flex flex-col items-start gap-12" style={{ transform: 'translateY(calc(-50% + 5.2cm + 3mm))' }}>
  <button data-home-live="true"
   type="button"
   onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
@@ -1109,7 +1109,7 @@ const [accountFlash, setAccountFlash] = useState(false);
   <span className="tracking-widest">{t('live') || 'LIVE'}</span>
 </button>
  
-  <div className="relative inline-block translate-y-[2mm] group select-none">
+  <div className="relative inline-block translate-y-[5mm] group select-none">
     <div
       aria-hidden="true"
       className="absolute inset-0 translate-y-[6px] bg-amber-950/95 transition-transform duration-150 group-hover:translate-y-[7px] group-active:translate-y-[2px]"
@@ -1150,7 +1150,7 @@ const [accountFlash, setAccountFlash] = useState(false);
     if (audioActive) sounds.playClick();
     setActiveTab('CALENDAR');
   }}
-  className="translate-y-[2mm] bg-[#16161a] hover:bg-[#202028] border-2 border-[#00ff66] px-4 py-3 rounded-2xl flex items-center space-x-3 transition-all group shadow-sm cursor-pointer fixed right-6 top-[252px] z-30"
+  className="translate-y-[5mm] bg-[#16161a] hover:bg-[#202028] border-2 border-[#00ff66] px-4 py-3 rounded-2xl flex items-center space-x-3 transition-all group shadow-sm cursor-pointer fixed right-6 top-[252px] z-30"
   style={{ filter: 'drop-shadow(0 0 6px rgba(0, 255, 102, 0.6))' }}
 >
   <div className="w-9 h-9 rounded-full bg-[#00ff66]/20 text-[#00ff66] border border-[#00ff66]/40 flex items-center justify-center shrink-0 shadow-[0_0_2px_rgba(0,255,102,0.2)]">
@@ -1163,12 +1163,6 @@ const [accountFlash, setAccountFlash] = useState(false);
 </button>
 
  
- <NotificationBell
- audioActive={Boolean(audioActive)}
- notifications={notifications}
- onClearNotifications={onClearNotifications}
- currentLang={currentLang}
- />{/* Tasto Sincronizza a icona */}
  {accountName && (
   <div className="relative inline-flex flex-col items-center">
   <button
@@ -1190,6 +1184,12 @@ const [accountFlash, setAccountFlash] = useState(false);
   )}
   </div>
   )}
+ <NotificationBell
+ audioActive={Boolean(audioActive)}
+ notifications={notifications}
+ onClearNotifications={onClearNotifications}
+ currentLang={currentLang}
+ />{/* Tasto Sincronizza a icona */}
 
 
  {accountName && (
@@ -1441,7 +1441,7 @@ const [accountFlash, setAccountFlash] = useState(false);
  if (audioActive) sounds.playClick();
  setActiveTab('MISSIONS');
  }}
- style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
+ style={{ cursor: "url('/red-cursor.png') 0 0, auto", marginTop: '3mm' }}
  className={`absolute -top-30 sm:-top-38 group flex flex-col items-center transition-all z-20 pointer-events-auto ${accountName ? 'hover:scale-110' : 'opacity-40'}`}
  >
  <div className="w-14 h-14 sm:w-18 sm:h-18 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-2xl group-hover:border-[#00bfff]">
@@ -1460,7 +1460,7 @@ const [accountFlash, setAccountFlash] = useState(false);
  if (audioActive) sounds.playClick();
  setActiveTab('SCOUTING');
  }}
- style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
+ style={{ cursor: "url('/red-cursor.png') 0 0, auto", marginTop: '3mm' }}
  className={`absolute -top-2 -left-12 sm:-top-10 sm:left-[120px] group flex flex-col items-center transition-all z-20 pointer-events-auto ${accountName ? 'hover:scale-110' : 'opacity-40'}`}
  >
  <div className="w-14 h-14 sm:w-18 sm:h-18 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-2xl group-hover:border-[#00ff66]">
@@ -1479,7 +1479,7 @@ const [accountFlash, setAccountFlash] = useState(false);
  if (audioActive) sounds.playClick();
  setActiveTab('ARENA');
  }}
- style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
+ style={{ cursor: "url('/red-cursor.png') 0 0, auto", marginTop: '3mm' }}
  className={`absolute -top-2 -right-12 sm:-top-10 sm:right-[120px] group flex flex-col items-center transition-all z-20 pointer-events-auto ${accountName ? 'hover:scale-110' : 'opacity-40'}`}
  >
  <div className="w-14 h-14 sm:w-18 sm:h-18 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-2xl group-hover:border-[#ffea00]">
@@ -1498,7 +1498,7 @@ const [accountFlash, setAccountFlash] = useState(false);
  if (audioActive) sounds.playClick();
  setActiveTab('CRAFT');
  }}
- style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
+ style={{ cursor: "url('/red-cursor.png') 0 0, auto", marginTop: '3mm' }}
  className={`absolute top-52 -left-20 sm:top-56 sm:left-[64px] group flex flex-col items-center transition-all z-20 pointer-events-auto ${accountName ? 'hover:scale-110' : 'opacity-40'}`}
  >
  <div className="-translate-y-[1mm] w-14 h-14 sm:w-18 sm:h-18 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-2xl group-hover:border-[#d000ff]">
@@ -1517,7 +1517,7 @@ const [accountFlash, setAccountFlash] = useState(false);
  if (audioActive) sounds.playClick();
  setActiveTab('SELLING');
  }}
- style={{ cursor: "url('/red-cursor.png') 0 0, auto" }}
+ style={{ cursor: "url('/red-cursor.png') 0 0, auto", marginTop: '3mm' }}
  className={`absolute top-52 -right-20 sm:top-56 sm:right-[64px] group flex flex-col items-center transition-all z-20 pointer-events-auto ${accountName ? 'hover:scale-110' : 'opacity-40'}`}
  >
  <div className="-translate-x-[1mm] -translate-y-[1mm] w-14 h-14 sm:w-18 sm:h-18 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-2xl group-hover:border-[#ff003c]">
@@ -1628,7 +1628,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  } ${isSetSelected ? 'bg-[#1c1c24] text-white shadow opacity-100' : 'hover:text-white opacity-70'}`}
  >
  <span className="text-[8px] bg-white text-black px-1.5 py-0.5 rounded font-black leading-tight">SET</span>
- <span>SET</span>
+ <span>Set</span>
  </button>
  <button 
  type="button" 
@@ -1644,7 +1644,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  } ${isProSelected ? 'bg-[#1c1c24] text-white opacity-100' : 'hover:text-white opacity-70 bg-transparent shadow-none'}`}
  >
  <span className="text-[8px] bg-white text-black px-1.5 py-0.5 rounded font-black leading-tight">PRO</span>
- <span>PRO</span>
+ <span>Pro</span>
  </button>
  </div>
  </div>
