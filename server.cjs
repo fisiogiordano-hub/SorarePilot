@@ -1684,6 +1684,21 @@ const authHeader = String((req.headers && (req.headers.authorization || req.head
 const token = authHeader.replace(/^Bearer\s+/i, '').trim() || String(body.token || '').trim() || null;
 await syncDailyMissionsFromSorare(forceRefresh, token);
 const payload = await loadFormattedMissionsCached(token);
+const currentMissions = Array.isArray(payload?.missions) ? payload.missions : (Array.isArray(payload?.missioni) ? payload.missioni : []);
+if (currentMissions.length === 0) {
+  const diskMissions = (typeof readExtensionMissionsFromDisk === 'function') ? readExtensionMissionsFromDisk() : null;
+  const fallbackList =
+    (Array.isArray(cachedExtensionMissions) && cachedExtensionMissions.length > 0) ? cachedExtensionMissions :
+    (Array.isArray(diskMissions) && diskMissions.length > 0) ? diskMissions :
+    (typeof getDefaultExtensionSeedMissions === 'function' ? getDefaultExtensionSeedMissions() : []);
+  if (fallbackList.length > 0) {
+    const safePayload = (payload && typeof payload === 'object') ? payload : {};
+    safePayload.missions = fallbackList;
+    safePayload.total = fallbackList.length;
+    safePayload.source = 'extension-fetch-fallback';
+    return res.json(safePayload);
+  }
+}
 return res.json(payload);
 } catch (error) {
 if (error.statusCode === 400) return res.status(400).json({ success: false, error: error.message });
