@@ -1,4 +1,4 @@
-﻿import { CraftModule as CraftModuleView } from './components/CraftModule';
+import { CraftModule as CraftModuleView } from './components/CraftModule';
 
 const SORARE_DB_NAME = 'sorare_pilot_cards_db';
 const SORARE_STORE_NAME = 'cards_store';
@@ -2489,18 +2489,29 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
         return true;
       });
       if (fetchedList.length === 0) {
-        setMissions((prev) => {
-          if (Array.isArray(prev) && prev.length > 0) return prev;
+        let recoveredMissions: any[] = Array.isArray(missions) && missions.length > 0 ? missions : [];
+        if (recoveredMissions.length === 0) {
           try {
             const day = getMissionDayKey(new Date(), 9);
             const acct = localStorage.getItem('sorare_account_name') || 'default';
-            const raw = localStorage.getItem(`sorarepilot_daily_missions_${acct}_${day}`);
-            const parsed = raw ? JSON.parse(raw) : null;
-            if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+            const rawCache = localStorage.getItem(`sorarepilot_daily_missions_${acct}_${day}`);
+            const parsed = rawCache ? JSON.parse(rawCache) : null;
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              recoveredMissions = parsed;
+            }
           } catch {}
-          return [];
-        });
-        setSubmitStatus('Non ci sono missioni disponibili fino all\x27arrivo delle nuove missioni del giorno successivo.');
+        }
+        if (recoveredMissions.length > 0) {
+          setMissions(recoveredMissions);
+          if (recoveredMissions.every((item: any) => Boolean(item?.completed))) {
+            setSubmitStatus('Non ci sono missioni disponibili fino all\x27arrivo delle nuove missioni del giorno successivo.');
+          } else {
+            setSubmitStatus('Sync vuoto dal server: ripristinate le missioni salvate in cache locale.');
+          }
+        } else {
+          setMissions([]);
+          setSubmitStatus('Errore di sincronizzazione o cache vuota: riprova la sync con l\x27estensione Sorare.');
+        }
         return;
       }
  if (Array.isArray(fetchedList)) {
