@@ -1,4 +1,4 @@
-function isFakeSorareMission(m) {
+﻿function isFakeSorareMission(m) {
   const raw = String((m && (m.label || m.title || m.name || (m.mission && (m.mission.title || m.mission.label)))) || "").replace(/\s+/g, " ").trim();
   if (!raw) return true;
   if (/^\(?\d+\)?$/.test(raw)) return true;
@@ -105,7 +105,15 @@ function isFakeSorareMission(m) {
     d = d.replace(/\s+(?:Totalizza\s+\d+.*|Competizione\s+Speciale\s+.*|Special\s+Competition\s+.*|FR\s+RICHIESTO\b.*|\bESDE\b.*)$/i, '').trim();
     d = d.replace(/(?:\s+\b[A-Z]{2,6}\b){2,}$/, '').trim();
     return d;
+  }  function looksLikeMissionTitleLine(s) {
+    const t = String(s || '').replace(/\s+/g, ' ').trim();
+    if (!t || t.length < 3 || t.length > 80) return false;
+    if (/[.!?:]$/.test(t)) return false;
+    if (/^(earn|vinci|scegli|select|pick|classic|totalizza|gioca|play|ottieni premi|claim)\b/i.test(t)) return false;
+    if (isNoiseLine(t) || isMissionActionLabel(t) || isOtherSectionOrCompetitionLine(t)) return false;
+    return /^(decisive picker|gol\b|goal\b|passaggi[oa]?\b|duell[oi]?\b|intercett[oi]?\b|assist\b|dribbling\b|clean sheet\b|tackle\b)/i.test(t) || /\s-\s*tutte le partite$/i.test(t);
   }
+
 
   function extractFromLines(lines) {
     const missions = [];
@@ -124,7 +132,16 @@ function isFakeSorareMission(m) {
         !/[.!?:]$/.test(line) &&
         !/^(earn|vinci|scegli|select|pick|classic|totalizza|gioca|play|ottieni premi|claim)\b/i.test(line);
 
-      if (isShortTitle && next.length >= 6 && !isNoiseLine(next) && looksLikeMissionText(next) && isOfficialMissionPair(line, next)) {
+      const nextIsAnotherMissionTitle = looksLikeMissionTitleLine(next);
+      if (isShortTitle && nextIsAnotherMissionTitle && isOfficialMissionPair(line, 'Missione giornaliera')) {
+        const key = line.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          missions.push({ titolo: line, descrizione: 'Missione giornaliera' });
+        }
+        continue;
+      }
+      if (isShortTitle && !nextIsAnotherMissionTitle && next.length >= 6 && !isNoiseLine(next) && looksLikeMissionText(next) && isOfficialMissionPair(line, next)) {
         const key = line.toLowerCase();
         const cleanedDesc = cleanMissionDescription(next);
         if (!seen.has(key) && cleanedDesc) {
@@ -1020,6 +1037,7 @@ if (typeof window.__sorareModalConfirmCount !== 'number') window.__sorareModalCo
     setTimeout(step, 300);
   });
 })();
+
 
 
 

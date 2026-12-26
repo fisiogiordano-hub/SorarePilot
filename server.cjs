@@ -1,4 +1,4 @@
-require('dotenv').config();
+﻿require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
@@ -1622,7 +1622,7 @@ const normalized = rawList
     if (/^[A-Z0-9_-]{2,8}$/.test(m.titolo)) return false;
     if (/^(premio|crea\s+formazione|richiesto|incompleta|completata|mancata)$/i.test(m.titolo)) return false;
     if (/^(mancata|richiesto|incompleta|completata)\b/i.test(m.descrizione)) return false;
-    return /\b(classic|scegli\s+un\s+giocatore|select|pick|earn|vinci|essence|shard|esp|xp|clues|punti|points|partite|matches|intercett\w*|assist\w*|tackle\w*|dribbling\w*|decisive)\b/i.test(m.descrizione);
+    return /\b(classic|scegli\s+un\s+giocatore|select|pick|earn|vinci|essence|shard|esp|xp|clues|punti|points|partite|matches|intercett\w*|assist\w*|tackle\w*|dribbling\w*|decisive|missione\s+giornaliera|passaggi\w*|duell\w*|gol\b|goal\b)\b/i.test(`${m.titolo} ${m.descrizione}`);
   });
 if (normalized.length === 0) {
   return res.status(400).json({ success: false, error: 'Nessuna missione valida ricevuta dall estensione.' });
@@ -3284,6 +3284,7 @@ function gracefulShutdown(signal) {
 
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+
 
 
 

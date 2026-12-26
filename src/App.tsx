@@ -1,4 +1,4 @@
-import { CraftModule as CraftModuleView } from './components/CraftModule';
+﻿import { CraftModule as CraftModuleView } from './components/CraftModule';
 
 const SORARE_DB_NAME = 'sorare_pilot_cards_db';
 const SORARE_STORE_NAME = 'cards_store';
@@ -2296,7 +2296,7 @@ const isFootballMission = (m: any): boolean => {
 
   if (/\/(basketball|baseball|nba|mlb|nfl|nhl)\b/i.test(url)) return false;
   if (/\b(nba|basketball|basket|mlb|baseball|nfl|nhl|hockey|dnp plus)\b/i.test(blob)) return false;
-  if (/\/football\//i.test(url) || /\b(football|calcio|soccer|decisive|intercett[oi]|intercept(?:ion)?|assist|dribbling|clean sheet|tackle|gol|goal)\b/i.test(blob)) {
+  if (/\/football\//i.test(url) || /\b(football|calcio|soccer|decisive|intercett[oi]|intercept(?:ion)?|assist|dribbling|clean sheet|tackle|gol|goal|passagg\w*|duell\w*|missione\s+giornaliera|tutte\s+le\s+partite)\b/i.test(blob)) {
     return true;
   }
   return false;
