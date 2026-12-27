@@ -2273,6 +2273,7 @@ const SetModule: React.FC<{
 };
 
 interface DailyMissionsModuleProps {
+  isAccountSyncing?: boolean;
  cards: SorareCard[];
  missions: DailyMission[];
  setMissions: React.Dispatch<React.SetStateAction<DailyMission[]>>;
@@ -2314,8 +2315,21 @@ const isFakeDashboardMission = (m: any): boolean => {
   return false;
 };
 
+const setGlobalMissionsSyncing = (val: boolean) => {
+  try {
+    (window as any).__sorareMissionsSyncing = val;
+    window.dispatchEvent(new CustomEvent('sorarepilot:missions-sync-state', { detail: Boolean(val) }));
+  } catch {}
+};
+const getGlobalMissionsSyncing = (): boolean => {
+  try { return Boolean((window as any).__sorareMissionsSyncing); } catch { return false; }
+};
+
+const getMissionsSyncKey = (acct?: string) => `sorarepilot_missions_sync_until_${(acct || 'default').trim() || 'default'}`;
+
 const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({ 
- cards, 
+ isAccountSyncing = false,
+  cards, 
  missions, 
  setMissions, 
  token, 
@@ -2431,7 +2445,8 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
  };
 
  const handleRefreshMissions = async () => {
- setSubmitStatus(t('syncingMissions'));
+  setGlobalMissionsSyncing(true);
+ try { const acct = localStorage.getItem('sorare_account_name') || 'default'; localStorage.setItem(getMissionsSyncKey(acct), String(Date.now() + 120000)); } catch {} setSubmitStatus(t('syncingMissions'));
 
  try {
       const extResp: any = await new Promise((resolve) => {
@@ -2574,32 +2589,63 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
 
       const candidateMissions = mergedMissions.length > 0 ? mergedMissions : filteredFormatted;
       if (candidateMissions.length === 0 && missions.length > 0) {
-        setSubmitStatus(t('missionsUpdatedSuccess'));
+        setSubmitStatus(t('missionsUpdatedSuccess')); try { const acct = localStorage.getItem('sorare_account_name') || 'default'; localStorage.removeItem(getMissionsSyncKey(acct)); setIsMissionsSyncActive(false); setGlobalMissionsSyncing(false); } catch {}
         return;
       }
       console.info("[SorarePilot] candidateMissions:", candidateMissions.map((x: any) => ({ title: x.title, type: x.type, id: x.id })));
       setMissions(candidateMissions);
-      setSubmitStatus(`${candidateMissions.length} ${t('missionsUpdatedSuccess')}`);
+      setSubmitStatus(`${candidateMissions.length} ${t('missionsUpdatedSuccess')}`); try { const acct = localStorage.getItem('sorare_account_name') || 'default'; localStorage.removeItem(getMissionsSyncKey(acct)); setIsMissionsSyncActive(false); setGlobalMissionsSyncing(false); } catch {}
  }
  } catch (error: any) {
- setSubmitStatus(`? ${error.message}`);
+ setSubmitStatus(`? ${error.message}`); try { const acct = localStorage.getItem('sorare_account_name') || 'default'; localStorage.removeItem(getMissionsSyncKey(acct)); setIsMissionsSyncActive(false); setGlobalMissionsSyncing(false); } catch {}
  }
  };
 
-  const missionSyncRef = React.useRef<() => void>(() => {});
-  missionSyncRef.current = () => { void handleRefreshMissions(); };
+  const missionSyncRef = React.useRef<() => Promise<any> | void>(() => {});
+  missionSyncRef.current = () => handleRefreshMissions();
   const missionSyncLockRef = React.useRef(false);
 
+  const [isMissionsSyncActive, setIsMissionsSyncActive] = React.useState<boolean>(() => {
+    try {
+      const acct = localStorage.getItem('sorare_account_name') || 'default';
+      return (getGlobalMissionsSyncing() || (getGlobalMissionsSyncing() || Number(localStorage.getItem(getMissionsSyncKey(acct)) || '0') > Date.now()));
+    } catch {
+      return false;
+    }
+  });
+
   React.useEffect(() => {
+    const syncStateFromStorage = () => {
+      try {
+        const acct = localStorage.getItem('sorare_account_name') || 'default';
+        const until = Number(localStorage.getItem(getMissionsSyncKey(acct)) || '0');
+        const active = until > Date.now();
+        setIsMissionsSyncActive(active);
+        if (active) {
+          setSubmitStatus((prev) => prev || t('syncingMissions'));
+        } else {
+          localStorage.removeItem(getMissionsSyncKey(acct)); setIsMissionsSyncActive(false); setGlobalMissionsSyncing(false);
+        }
+      } catch {}
+    };
+    syncStateFromStorage();
+    const intervalId = window.setInterval(syncStateFromStorage, 1000);
     const onSyncMissions = () => {
       if (missionSyncLockRef.current) return;
       missionSyncLockRef.current = true;
+      setGlobalMissionsSyncing(true);
+      try {
+        const acct = localStorage.getItem('sorare_account_name') || 'default';
+        localStorage.setItem(getMissionsSyncKey(acct), String(Date.now() + 120000));
+        setIsMissionsSyncActive(true);
+        setSubmitStatus(t('syncingMissions'));
+      } catch {}
       Promise.resolve(missionSyncRef.current()).finally(() => {
-        missionSyncLockRef.current = false;
-      });
+      missionSyncLockRef.current = false;
+    });
     };
     window.addEventListener('sorarepilot:sync-missions', onSyncMissions);
-    return () => window.removeEventListener('sorarepilot:sync-missions', onSyncMissions);
+    return () => { window.clearInterval(intervalId); window.removeEventListener('sorarepilot:sync-missions', onSyncMissions); };
   }, []);
 
  const handleSelectAndSubmit = async () => {
@@ -2765,9 +2811,9 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
  </div>
  ) : (
  <>
- {submitStatus && (
+ {(submitStatus || isMissionsSyncActive || isAccountSyncing) && (
  <div className="p-4 rounded-xl border text-xs font-bold bg-emerald-500/10 border-emerald-500/30 text-emerald-400">
- {submitStatus}
+ {isAccountSyncing && !submitStatus ? t('syncingMissions') : (submitStatus || t('syncingMissions'))}
  </div>
  )}
 
@@ -6775,7 +6821,9 @@ if (accumulatedCards.length > 0) {
  notifications={notifications}
  onClearNotifications={handleClearNotifications}
  currentLang={currentLang}
- />
+ 
+            isAccountSyncing={isBackgroundSyncing}
+          />
  )}
  {activeTab === 'SCOUTING' && (
  <ScoutingModule
