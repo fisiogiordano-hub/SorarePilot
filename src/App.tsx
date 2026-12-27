@@ -2628,12 +2628,14 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
       try {
         const acct = localStorage.getItem('sorare_account_name') || 'default';
         const until = Number(localStorage.getItem(getMissionsSyncKey(acct)) || '0');
-        const active = until > Date.now();
+        const active = until > Date.now() || getGlobalMissionsSyncing();
         setIsMissionsSyncActive(active);
         if (active) {
           setSubmitStatus((prev) => prev || t('syncingMissions'));
         } else {
-          localStorage.removeItem(getMissionsSyncKey(acct)); setIsMissionsSyncActive(false); setGlobalMissionsSyncing(false);
+          clearGlobalMissionsSyncing();
+          setIsMissionsSyncActive(false);
+          setSubmitStatus((prev) => (prev === t('syncingMissions') ? null : prev));
         }
       } catch {}
     };
@@ -2650,8 +2652,11 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
         setSubmitStatus(t('syncingMissions'));
       } catch {}
       Promise.resolve(missionSyncRef.current()).finally(() => {
-      missionSyncLockRef.current = false;
-    });
+        missionSyncLockRef.current = false;
+        clearGlobalMissionsSyncing();
+        setIsMissionsSyncActive(false);
+        setSubmitStatus((prev) => (prev === t('syncingMissions') ? null : prev));
+      });
     };
     window.addEventListener('sorarepilot:sync-missions', onSyncMissions);
     return () => { window.clearInterval(intervalId); window.removeEventListener('sorarepilot:sync-missions', onSyncMissions); };
