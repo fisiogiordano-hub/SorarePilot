@@ -2325,6 +2325,15 @@ const getGlobalMissionsSyncing = (): boolean => {
   try { return Boolean((window as any).__sorareMissionsSyncing); } catch { return false; }
 };
 
+const clearGlobalMissionsSyncing = () => {
+  try {
+    (window as any).__sorareMissionsSyncing = false;
+    const acct = localStorage.getItem('sorare_account_name') || 'default';
+    localStorage.removeItem(getMissionsSyncKey(acct));
+    window.dispatchEvent(new CustomEvent('sorarepilot:missions-sync-state', { detail: false }));
+  } catch {}
+};
+
 const getMissionsSyncKey = (acct?: string) => `sorarepilot_missions_sync_until_${(acct || 'default').trim() || 'default'}`;
 
 const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({ 
@@ -2589,15 +2598,15 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
 
       const candidateMissions = mergedMissions.length > 0 ? mergedMissions : filteredFormatted;
       if (candidateMissions.length === 0 && missions.length > 0) {
-        setSubmitStatus(t('missionsUpdatedSuccess')); try { const acct = localStorage.getItem('sorare_account_name') || 'default'; localStorage.removeItem(getMissionsSyncKey(acct)); setIsMissionsSyncActive(false); setGlobalMissionsSyncing(false); } catch {}
+        setSubmitStatus(t('missionsUpdatedSuccess')); try { const acct = localStorage.getItem('sorare_account_name') || 'default'; localStorage.removeItem(getMissionsSyncKey(acct)); setIsMissionsSyncActive(false); clearGlobalMissionsSyncing(); } catch {}
         return;
       }
       console.info("[SorarePilot] candidateMissions:", candidateMissions.map((x: any) => ({ title: x.title, type: x.type, id: x.id })));
       setMissions(candidateMissions);
-      setSubmitStatus(`${candidateMissions.length} ${t('missionsUpdatedSuccess')}`); try { const acct = localStorage.getItem('sorare_account_name') || 'default'; localStorage.removeItem(getMissionsSyncKey(acct)); setIsMissionsSyncActive(false); setGlobalMissionsSyncing(false); } catch {}
+      setSubmitStatus(`${candidateMissions.length} ${t('missionsUpdatedSuccess')}`); try { const acct = localStorage.getItem('sorare_account_name') || 'default'; localStorage.removeItem(getMissionsSyncKey(acct)); setIsMissionsSyncActive(false); clearGlobalMissionsSyncing(); } catch {}
  }
  } catch (error: any) {
- setSubmitStatus(`? ${error.message}`); try { const acct = localStorage.getItem('sorare_account_name') || 'default'; localStorage.removeItem(getMissionsSyncKey(acct)); setIsMissionsSyncActive(false); setGlobalMissionsSyncing(false); } catch {}
+ setSubmitStatus(`? ${error.message}`); try { const acct = localStorage.getItem('sorare_account_name') || 'default'; localStorage.removeItem(getMissionsSyncKey(acct)); setIsMissionsSyncActive(false); clearGlobalMissionsSyncing(); } catch {}
  }
  };
 
