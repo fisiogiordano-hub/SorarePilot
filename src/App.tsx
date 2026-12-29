@@ -5454,7 +5454,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  };
   const seenCursors = new Set<string>();
   let pageCount = 0;
-  const MAX_SYNC_PAGES = 60;
+  const MAX_SYNC_PAGES = 120;
   try {
   while (hasNext && pageCount < MAX_SYNC_PAGES) {
   pageCount += 1;
@@ -7103,4 +7103,5 @@ if (accumulatedCards.length > 0) {
 }
 
 export default App;
+
 
