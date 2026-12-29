@@ -5590,6 +5590,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
 }
 
 if (accumulatedCards.length > 0) {
+  setCards(enforceFootballOnlyCards(accumulatedCards));
   try { localStorage.setItem('sorare_sync_completed', '1'); } catch {}
   await savePersistedCards(accumulatedCards);
   try { localStorage.setItem('sorarepilot_last_bg_sync_at', String(Date.now())); } catch {}
