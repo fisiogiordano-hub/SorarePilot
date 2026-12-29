@@ -2067,7 +2067,7 @@ const SetModule: React.FC<{
     <h2 className="text-2xl font-black tracking-tight text-white">Set - Carte Collezione</h2>
     <p className="text-xs text-zinc-400 mt-1">
       {setSubTab === 'GALLERIA'
-        ? `Collezione completa delle carte Set (${filteredSetCards.length} mostrate su ${setPoolCards.length} / ${cards.length} totali).`
+        ? `Collezione completa delle carte Set (${filteredSetCards.length} mostrate su ${setPoolCards.length} totali).`
         : `Modalità  Ricicla — Tutte le carte del set disponibili (${filteredSetCards.length} su ${setPoolCards.length}).`}
     </p>
   </div>
@@ -2117,7 +2117,7 @@ const SetModule: React.FC<{
       {setSortBy === 'L10_DESC' && 'Punteggio medio massimo'}
       {setSortBy === 'PLAYER_NAME' && 'Nome del giocatore'}
     </span>
-    <span className="text-[10px] text-zinc-300 leading-none">{sortMenuOpen ? 'â–²' : 'â–¼'}</span>
+    <span className="text-[10px] text-zinc-300 leading-none">{sortMenuOpen ? '▲' : '▼'}</span>
   </button>
 
   {sortMenuOpen && (
@@ -3626,7 +3626,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  if (selectedSaleCards.length === 0) return;
  // Flusso 100% locale: nessuna chiamata all'estensione o apertura di pagine esterne
  await handleCopySelectedQueue();
- setSellingStatus(`âœ“ Coda pronta per ${selectedSaleCards.length} carte (Totale €${preparedTotalEur.toFixed(2)}). Usa 'Copia €' e 'Apri su Sorare â†—' qui sotto.`);
+ setSellingStatus(`✓ Coda pronta per ${selectedSaleCards.length} carte (Totale €${preparedTotalEur.toFixed(2)}). Usa 'Copia €' e 'Apri su Sorare â†—' qui sotto.`);
  };
 
 
@@ -3759,7 +3759,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  onClick={handleCopySelectedQueue}
  className="px-3 py-2 rounded-xl bg-[#0e0e12] hover:bg-[#1f1f27] border border-[#2e2e3a] text-xs font-bold text-zinc-200 cursor-pointer"
  >
- {copiedQueue ? 'Coda copiata âœ“' : 'Copia riepilogo'}
+ {copiedQueue ? 'Coda copiata ✓' : 'Copia riepilogo'}
  </button>
 
  <button
@@ -3793,7 +3793,7 @@ const SellingModule: React.FC<SellingModuleProps> = ({ cards, audioActive, notif
  onClick={() => handleCopySinglePrice(idStr, price)}
  className="px-2.5 py-1 rounded-lg bg-[#16161a] hover:bg-[#23232c] border border-[#2e2e3a] text-[11px] font-bold text-zinc-200 cursor-pointer"
  >
- {copiedCardId === idStr ? 'Copiato âœ“' : 'Copia €'}
+ {copiedCardId === idStr ? 'Copiato ✓' : 'Copia €'}
  </button>
  <a
  href={getSorareCardUrl(c)}

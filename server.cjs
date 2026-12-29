@@ -3316,7 +3316,7 @@ const server = app.listen(PORT, () => {
   console.log(`ðŸŒ Porta: ${PORT}`);
   console.log(`ðŸ“‚ Tracker vendite: ${SALES_TRACKER_FILE}`);
   console.log(`ðŸ“¦ Frontend dist: ${DIST_DIR}`);
-  console.log(`âš¡ Max concorrenza Sorare: ${SORARE_MAX_CONCURRENCY}`);
+  console.log(`⚡ Max concorrenza Sorare: ${SORARE_MAX_CONCURRENCY}`);
   console.log('======================================');
 });
 
