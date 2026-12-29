@@ -1,4 +1,4 @@
-require('dotenv').config();
+﻿require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
@@ -19,7 +19,7 @@ const SORARE_CLIENT_ID = process.env.SORARE_CLIENT_ID || '';
 const SORARE_CLIENT_SECRET = process.env.SORARE_CLIENT_SECRET || '';
 const SORARE_REDIRECT_URI = process.env.SORARE_REDIRECT_URI || '';
 
-// Parametri di scalabilità e cache configurabili via env
+// Parametri di scalabilitÃ  e cache configurabili via env
 const SORARE_MAX_CONCURRENCY = Math.max(1, Number(process.env.SORARE_MAX_CONCURRENCY) || 3);
 const SORARE_REQUEST_TIMEOUT_MS = Math.max(2000, Number(process.env.SORARE_REQUEST_TIMEOUT_MS) || 12000);
 const USER_PROFILE_CACHE_TTL_MS = Math.max(5000, Number(process.env.USER_PROFILE_CACHE_TTL_MS) || 30000);
@@ -1367,7 +1367,7 @@ function mapFixturesToMissionEntries(fixtureNodes = []) {
       id: String(fixture.id || fixture.slug || `fixture-${idx + 1}`),
       title: `${label}${gwPart}`,
       type: 'DECISIVE',
-      description: `Stato: ${fixture.aasmState || 'n/d'} • Formazioni utente: ${lineupsCount}`,
+      description: `Stato: ${fixture.aasmState || 'n/d'} â€¢ Formazioni utente: ${lineupsCount}`,
       reward: 'Premio Competizione Sorare',
       requiredCount: 3,
       selectedCards: [null, null, null],
@@ -1426,7 +1426,7 @@ async function loadFormattedMissionsCached(token = null) {
       : require('crypto').createHash('sha256').update(effectiveToken).digest('hex').slice(0, 12))
     : 'public';
   const cacheKey = `missions:daily:${tokenScope}`;
-  const cached = responseCache.get(cacheKey);
+  const cached = !opts.refresh ? responseCache.get(cacheKey) : null;
   if (cached) {
     return cached;
   }
@@ -2065,7 +2065,7 @@ function resolveSorareInSeason(card, nowDate = new Date()) {
   return startYear >= activeSeasonYear;
 }
 
-async function fetchUserCardsGraphQL(token, afterCursor) {
+async function fetchUserCardsGraphQL(token, afterCursor, opts = {}) {
   if (
     preferredCardsQueryMode !== 'full' &&
     lastFallbackModeAt > 0 &&
@@ -2078,7 +2078,7 @@ async function fetchUserCardsGraphQL(token, afterCursor) {
   const cursorKey = afterCursor || 'first';
   const cacheKey = `cards:${scope}:${cursorKey}`;
 
-  const cached = responseCache.get(cacheKey);
+  const cached = !opts.refresh ? responseCache.get(cacheKey) : null;
   if (cached) {
     return cached;
   }
@@ -2275,7 +2275,7 @@ app.post('/api/admin/sales-tracker/import', async (req, res) => {
 });
 
 app.post('/api/user-cards', async (req, res) => {
-  const { token, after = null } = req.body || {};
+  const { token, after = null, refresh = false } = req.body || {};
 
   if (!token) {
     return res.status(400).json({
@@ -2285,7 +2285,7 @@ app.post('/api/user-cards', async (req, res) => {
 
   try {
     let data = null;
-    try { data = await fetchUserCardsGraphQL(token, after); } catch (err) { const m = String((err && err.message) || '').toLowerCase(); if (m.includes('invalid token') || m.includes('unauthorized') || m.includes('expired')) { const nt = await refreshSorareAccessToken(token); if (!nt) throw err; data = await fetchUserCardsGraphQL(nt, after); } else { throw err; } }
+    try { data = await fetchUserCardsGraphQL(token, after, { refresh: Boolean(refresh) }); } catch (err) { const m = String((err && err.message) || '').toLowerCase(); if (m.includes('invalid token') || m.includes('unauthorized') || m.includes('expired')) { const nt = await refreshSorareAccessToken(token); if (!nt) throw err; data = await fetchUserCardsGraphQL(nt, after, { refresh: Boolean(refresh) }); } else { throw err; } }
     const currentUser = data?.currentUser;
 
     if (!currentUser) {
@@ -3117,7 +3117,7 @@ app.post('/api/submit-missions', async (req, res) => {
 
   if (invalidSubmission) {
     return res.status(400).json({
-      error: 'Una o più missioni contengono dati non validi.'
+      error: 'Una o piÃ¹ missioni contengono dati non validi.'
     });
   }
 
@@ -3147,7 +3147,7 @@ app.post('/api/submit-missions', async (req, res) => {
             fixtureSlug: sub.fixtureSlug || null,
             gameWeek: sub.gameWeek ?? null,
             status: 'ERROR',
-            message: 'Fixture già avviata (stato: started); invio formazione bloccato.'
+            message: 'Fixture giÃ  avviata (stato: started); invio formazione bloccato.'
           };
         }
 
@@ -3312,11 +3312,11 @@ if (typeof app !== 'undefined' && typeof app.get === 'function') {
 }
 const server = app.listen(PORT, () => {
   console.log('======================================');
-  console.log('🚀 SERVER SORAREPILOT ATTIVO');
-  console.log(`🌐 Porta: ${PORT}`);
-  console.log(`📂 Tracker vendite: ${SALES_TRACKER_FILE}`);
-  console.log(`📦 Frontend dist: ${DIST_DIR}`);
-  console.log(`⚡ Max concorrenza Sorare: ${SORARE_MAX_CONCURRENCY}`);
+  console.log('ðŸš€ SERVER SORAREPILOT ATTIVO');
+  console.log(`ðŸŒ Porta: ${PORT}`);
+  console.log(`ðŸ“‚ Tracker vendite: ${SALES_TRACKER_FILE}`);
+  console.log(`ðŸ“¦ Frontend dist: ${DIST_DIR}`);
+  console.log(`âš¡ Max concorrenza Sorare: ${SORARE_MAX_CONCURRENCY}`);
   console.log('======================================');
 });
 
@@ -3331,6 +3331,7 @@ function gracefulShutdown(signal) {
 
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+
 
 
 

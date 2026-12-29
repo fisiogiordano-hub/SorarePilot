@@ -5459,7 +5459,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
   while (hasNext && pageCount < MAX_SYNC_PAGES) {
   pageCount += 1;
  const userCardsAbortController = new AbortController();
- const userCardsTimer = window.setTimeout(() => userCardsAbortController.abort(), 10000);
+ const userCardsTimer = window.setTimeout(() => userCardsAbortController.abort(), 30000);
  let response: Response;
  try {
    response = await fetch(`${API_BASE_URL}/api/user-cards`, {
@@ -5582,7 +5582,7 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  }
 
  console.log('[SorarePilot Sync] pagina ricevuta:', newCards.length, 'totale accumulato:', accumulatedCards.length, 'hasNextPage:', data.pageInfo?.hasNextPage, 'endCursor:', data.pageInfo?.endCursor);
- if (pageCount % 3 === 0 && accumulatedCards.length > 0) {
+ if (accumulatedCards.length > 0) {
    setCards(enforceFootballOnlyCards(accumulatedCards));
  }
  const nextCursor = data.pageInfo?.endCursor || null;
@@ -7103,3 +7103,4 @@ if (accumulatedCards.length > 0) {
 }
 
 export default App;
+
