@@ -1,4 +1,4 @@
-﻿function isFakeSorareMission(m) {
+function isFakeSorareMission(m) {
   const raw = String((m && (m.label || m.title || m.name || (m.mission && (m.mission.title || m.mission.label)))) || "").replace(/\s+/g, " ").trim();
   if (!raw) return true;
   if (/^\(?\d+\)?$/.test(raw)) return true;
@@ -190,7 +190,7 @@ function scrapeDailyMissions() {
     const afterStart = startIdx >= 0 ? rawLines.slice(startIdx + 1) : rawLines;
     const endRelIdx = afterStart.findIndex((l) =>
       /^(settimanale|weekly)(\s+missions?)?$/i.test(l) ||
-      /^(missioni\s+di\s+collezione|collection\s+missions?|competizioni?\s+speciali?|special\s+competitions?)$/i.test(l)
+      /^(missioni\s+di\s+collezione|collection\s+missions?|competizioni?\s+speciali?|special\s+competitions?|serie|series|richiest[oi])(\b|\s)/i.test(l)
     );
     const sectionLines = (endRelIdx === -1 ? afterStart : afterStart.slice(0, endRelIdx)).filter(
       (l) => !isNoiseLine(l) && !isMissionActionLabel(l) && !isOtherSectionOrCompetitionLine(l)
@@ -205,7 +205,7 @@ function scrapeDailyMissions() {
         const title = rawLines[hitIdx];
         const descCandidate = [rawLines[hitIdx + 1], rawLines[hitIdx + 2]]
           .filter((x) => x && x.length >= 6 && !isNoiseLine(x) && !isMissionActionLabel(x))
-          .join(' ? ');
+          .join(' — ');
         const desc = cleanMissionDescription(descCandidate) || 'Missione intercetti Football';
         extracted.push({ titolo: title, descrizione: desc });
         console.log('[SorarePilot Scrape] Recovered intercept from rawLines:', { titolo: title, descrizione: desc });

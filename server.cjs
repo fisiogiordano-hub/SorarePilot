@@ -1546,10 +1546,7 @@ let cachedExtensionMissions = null;
 
 function getDefaultExtensionSeedMissions() {
   return [
-    { id: 'ext-mission-1', title: 'Decisive Picker', description: "Earn 200 XP for each player you select who gets a positive decisive action in today's matches.", type: 'LIMITED' },
-    { id: 'ext-mission-2', title: 'Gol - Tutte le partite', description: 'Classic: scegli un giocatore che segni almeno 1 gol in qualsiasi partita.', type: 'LIMITED' },
-    { id: 'ext-mission-3', title: 'Passaggio - Tutte le partite', description: 'Missione giornaliera: passaggi completati in tutte le partite.', type: 'LIMITED' },
-    { id: 'ext-mission-4', title: 'Duelli - Tutte le partite', description: 'Missione giornaliera: duelli vinti in tutte le partite.', type: 'LIMITED' }
+    { id: 'ext-mission-1', title: 'Decisive Picker', description: "Earn 200 XP for each player you select who gets a positive decisive action in today's matches.", type: 'LIMITED' }
   ];
 }
 
