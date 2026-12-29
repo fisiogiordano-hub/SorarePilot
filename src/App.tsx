@@ -5582,6 +5582,9 @@ const mergeGameWeeks = (prevList: any[], incomingList: any[]) => {
  }
 
  console.log('[SorarePilot Sync] pagina ricevuta:', newCards.length, 'totale accumulato:', accumulatedCards.length, 'hasNextPage:', data.pageInfo?.hasNextPage, 'endCursor:', data.pageInfo?.endCursor);
+ if (pageCount % 3 === 0 && accumulatedCards.length > 0) {
+   setCards(enforceFootballOnlyCards(accumulatedCards));
+ }
  const nextCursor = data.pageInfo?.endCursor || null;
  const cursorRepeated = nextCursor ? seenCursors.has(String(nextCursor)) : false;
  if (nextCursor) seenCursors.add(String(nextCursor));
@@ -5623,6 +5626,7 @@ if (accumulatedCards.length > 0) {
 }
  } catch (err) {
  console.error('Errore durante il download:', err);
+ console.error('Errore sync dettagli:', { pageCount, cursor, accumulated: accumulatedCards.length, name: (err as any)?.name, message: (err as any)?.message });
  if (!silent) {
  setSyncMessage('? Errore sincronizzazione carte');
  await new Promise(resolve => setTimeout(resolve, 1000));
