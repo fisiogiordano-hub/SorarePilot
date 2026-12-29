@@ -1619,7 +1619,7 @@ function readExtensionMissionsFromDisk() {
 }
 
 app.post('/api/extension/missions', async (req, res) => {
-  const incomingList = Array.isArray(req.body?.missions) ? req.body.missions : [];
+  const incomingList = Array.isArray(req.body?.missions) ? req.body.missions : (Array.isArray(req.body?.missioni) ? req.body.missioni : []);
   if (incomingList.length === 0) {
     const diskMissions = (typeof readExtensionMissionsFromDisk === 'function') ? readExtensionMissionsFromDisk() : null;
     const existing =
