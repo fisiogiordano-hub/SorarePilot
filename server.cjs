@@ -1418,7 +1418,7 @@ function extractMissionsFromLayoutData(node, out = []) {
   return out;
 }
 
-async function loadFormattedMissionsCached(token = null) {
+async function loadFormattedMissionsCached(token = null, opts = {}) {
   const effectiveToken = String(token || process.env.SORARE_TOKEN || '').trim() || null;
   const tokenScope = effectiveToken
     ? (typeof getUserScope === 'function'
@@ -1483,6 +1483,10 @@ async function loadFormattedMissionsCached(token = null) {
 
     let uniqueMissions = gqlMissions;
     let source = usedAuth ? 'graphql-layout-auth' : 'graphql-layout';
+    if ((!Array.isArray(uniqueMissions) || uniqueMissions.length === 0) && typeof getDefaultExtensionSeedMissions === 'function') {
+      uniqueMissions = normalizeExtensionMissionsList(getDefaultExtensionSeedMissions());
+      source = 'daily-official-fallback';
+    }
 
     if (diskMissions.length > 0) {
       uniqueMissions = diskMissions.map((dm) => {
@@ -1522,7 +1526,7 @@ if (forceRefresh) {
 responseCache.deleteByPrefix('missions:');
   responseCache.deleteByPrefix('graphql:missions:');
 }
-const formatted = await loadFormattedMissionsCached(token);
+const formatted = await loadFormattedMissionsCached(token, { refresh: Boolean(forceRefresh) });
 const missioni = (formatted.missions || []).map(m => ({
 id: m.id,
 titolo: m.title,

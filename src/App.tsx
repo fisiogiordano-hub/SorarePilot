@@ -2606,7 +2606,7 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
       setSubmitStatus(`${candidateMissions.length} ${t('missionsUpdatedSuccess')}`); try { const acct = localStorage.getItem('sorare_account_name') || 'default'; localStorage.removeItem(getMissionsSyncKey(acct)); setIsMissionsSyncActive(false); clearGlobalMissionsSyncing(); } catch {}
  }
  } catch (error: any) {
- setSubmitStatus(`? ${error.message}`); try { const acct = localStorage.getItem('sorare_account_name') || 'default'; localStorage.removeItem(getMissionsSyncKey(acct)); setIsMissionsSyncActive(false); clearGlobalMissionsSyncing(); } catch {}
+ setSubmitStatus(`Errore: ${error.message}`); try { const acct = localStorage.getItem('sorare_account_name') || 'default'; localStorage.removeItem(getMissionsSyncKey(acct)); setIsMissionsSyncActive(false); clearGlobalMissionsSyncing(); } catch {}
  }
  };
 
