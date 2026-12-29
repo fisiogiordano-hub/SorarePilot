@@ -65,3 +65,7 @@ export function resumeQueue() {
 export function stopQueue() {
   sendCmd({ type: "STOP_QUEUE" });
 }
+
+export function requestMissionsScrape() {
+  return sendCmd({ type: "SCRAPE_MISSIONS_NOW" });
+}
