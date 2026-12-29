@@ -1,4 +1,4 @@
-﻿import { CraftModule as CraftModuleView } from './components/CraftModule';
+import { CraftModule as CraftModuleView } from './components/CraftModule';
 
 const SORARE_DB_NAME = 'sorare_pilot_cards_db';
 const SORARE_STORE_NAME = 'cards_store';
@@ -2067,7 +2067,7 @@ const SetModule: React.FC<{
     <h2 className="text-2xl font-black tracking-tight text-white">Set - Carte Collezione</h2>
     <p className="text-xs text-zinc-400 mt-1">
       {setSubTab === 'GALLERIA'
-        ? `Collezione completa delle carte Set (${filteredSetCards.length} mostrate su ${setPoolCards.length} ? ${cards.length} totali).`
+        ? `Collezione completa delle carte Set (${filteredSetCards.length} mostrate su ${setPoolCards.length} / ${cards.length} totali).`
         : `Modalità  Ricicla — Tutte le carte del set disponibili (${filteredSetCards.length} su ${setPoolCards.length}).`}
     </p>
   </div>
