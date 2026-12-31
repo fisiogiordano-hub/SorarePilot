@@ -298,6 +298,7 @@ const CraftingCapsuleIcon: React.FC<{ className?: string }> = ({ className = "h-
 );
 
 const NotificationBell: React.FC<{
+  className?: string;
  audioActive: boolean;
  notifications: AppNotification[];
  onClearNotifications: () => void;
@@ -890,7 +891,7 @@ export const SettingModule: React.FC<SettingModuleProps> = ({
  <Trash2 className="h-4 w-4" />
  <span>{t('deleteAccountButton') || 'Elimina Account'}</span>
  </button>
- {deleteModalOpen && (<div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">·<form onSubmit={handleConfirmDeleteAccount} className="bg-[#16161a] border border-red-500/40 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-sm">·<h3 className="text-lg font-black text-red-400 uppercase">Conferma Eliminazione</h3>·<p className="text-xs text-zinc-300">Verranno eliminati solo i <strong>dati locali e la sessione dell'app</strong> per <strong>{accountName || 'questo account'}</strong> (non tocca il tuo account Sorare).</p>·<input type="text" value={deleteConfirmWord} onChange={(e) => { setDeleteConfirmWord(e.target.value); setDeleteError(''); }} placeholder="Digita ELIMINA" className="w-full bg-[#101014] border border-[#2c2c38] rounded-xl px-3.5 py-2.5 text-sm font-bold text-white uppercase outline-none" />{deleteError && <div className="bg-red-500/10 border border-red-500/30 text-red-300 text-xs font-bold px-3.5 py-2.5 rounded-xl">{deleteError}</div>}<div className="flex justify-end space-x-3 pt-2">·<button type="button" onClick={closeDeleteModal} className="px-4 py-2.5 rounded-xl text-xs font-bold text-zinc-300 bg-[#22222b] cursor-pointer">Annulla</button>·<button type="submit" disabled={!canConfirmDelete} className="px-5 py-2.5 rounded-xl text-xs font-black uppercase text-white bg-red-600 disabled:opacity-40 cursor-pointer">Elimina</button>·</div>·</form>·</div>)}
+ {deleteModalOpen && (<div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">·<form onSubmit={handleConfirmDeleteAccount} className="bg-[#16161a] border border-red-500/40 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-sm">·<h3 className="text-lg font-black text-red-400 uppercase">Conferma Eliminazione</h3>·<p className="text-xs text-zinc-300">Verranno eliminati solo i <strong>dati locali e la sessione dell'app</strong> per <strong>{accountName || 'questo account'}</strong> (non tocca il tuo account Sorare).</p>·<input type="text" value={deleteConfirmWord} onChange={(e) => { setDeleteConfirmWord(e.target.value); setDeleteError(''); }} placeholder="Digita ELIMINA" className="w-full bg-[#101014] border border-[#2c2c38] rounded-xl px-3.5 py-2.5 text-sm font-bold text-white uppercase outline-none" />{deleteError && <div className="bg-red-500/10 border border-red-500/30 text-red-300 text-xs font-bold px-3.5 py-2.5 rounded-xl">{deleteError}</div>}<div className="flex justify-end space-x-3 pt-2">·<button type="button" onClick={closeDeleteModal} className="px-4 py-2.5 rounded-xl text-xs font-bold text-zinc-300 bg-[#22222b] cursor-pointer ${className}">Annulla</button>·<button type="submit" disabled={!canConfirmDelete} className="px-5 py-2.5 rounded-xl text-xs font-black uppercase text-white bg-red-600 disabled:opacity-40 cursor-pointer">Elimina</button>·</div>·</form>·</div>)}
  </div>
  </div>
  );
@@ -1173,7 +1174,7 @@ const [accountFlash, setAccountFlash] = useState(false);
   className={`h-12 px-4 rounded-2xl inline-flex items-center gap-2 whitespace-nowrap transition-all shadow-sm relative group bg-white hover:bg-blue-600 text-blue-700 hover:text-white border-2 border-blue-600 hover:border-blue-700 ring-2 ring-blue-500/35 hover:ring-2 hover:ring-blue-500/45 hover:shadow-[0_0_16px_rgba(37,99,235,0.55)] hover:-translate-y-0.5 hover:scale-[1.02] cursor-pointer disabled:opacity-55 ${(() => { try { const n = Number(localStorage.getItem(`sorarepilot_last_sync_click_${accountName || 'default'}`) || 0); return n > 0 && (Date.now() - n) >= 43200000; } catch { return false; } })() ? 'animate-pulse border-amber-400 shadow-[0_0_18px_rgba(251,191,36,0.85)]' : ''}`}
   title={t('syncAccount') || 'Sincronizza account'}
   >
-  <RefreshCw className={`h-4 w-4 text-blue-600 shrink-0 transition-transform ${isSyncing ? 'animate-spin' : 'group-hover:scale-110 group-hover:rotate-45 group-hover:text-white'} uppercase`} />
+  <RefreshCw className={`h-5 w-5 text-blue-600 shrink-0 transition-transform ${isSyncing ? 'animate-spin' : 'group-hover:scale-110 group-hover:rotate-45 group-hover:text-white'} uppercase`} />
   <span className="text-xs font-black tracking-wide text-blue-700 group-hover:text-white uppercase">Aggiorna account</span>
   </button>
   {showSyncSuccess && (
@@ -1185,6 +1186,7 @@ const [accountFlash, setAccountFlash] = useState(false);
   </div>
   )}
  <NotificationBell
+ className="sp-notif-bell"
  audioActive={Boolean(audioActive)}
  notifications={notifications}
  onClearNotifications={onClearNotifications}
@@ -4400,7 +4402,7 @@ const GlobalTopRightBar: React.FC<{
  className={`h-12 px-4 rounded-2xl inline-flex items-center gap-2 whitespace-nowrap transition-all relative group bg-white hover:bg-blue-600 text-blue-700 hover:text-white border-2 border-blue-600 hover:border-blue-700 ring-2 ring-blue-500/35 hover:ring-2 hover:ring-blue-500/45 hover:shadow-[0_0_16px_rgba(37,99,235,0.55)] hover:-translate-y-0.5 hover:scale-[1.02] active:scale-95 cursor-pointer disabled:opacity-55 ${isSyncOverdue && !isSyncing ? 'animate-pulse ring-2 ring-blue-500/75' : ''}`}
  title={t('syncAccount') || 'Sincronizza account'}
  >
- <RefreshCw className={`h-4 w-4 text-blue-600 shrink-0 transition-transform ${isSyncing ? 'animate-spin' : 'group-hover:scale-110 group-hover:rotate-45 group-hover:text-white'} uppercase`} />
+ <RefreshCw className={`h-5 w-5 text-blue-600 shrink-0 transition-transform ${isSyncing ? 'animate-spin' : 'group-hover:scale-110 group-hover:rotate-45 group-hover:text-white'} uppercase`} />
   <span className="text-xs font-black tracking-wide text-blue-700 group-hover:text-white uppercase">Aggiorna account</span>
  </button>
  {showSyncSuccess && (
@@ -4413,6 +4415,7 @@ const GlobalTopRightBar: React.FC<{
  )}
 
  <NotificationBell
+ className="sp-notif-bell"
  audioActive={audioActive}
  notifications={notifications}
  onClearNotifications={onClearNotifications}
@@ -5754,7 +5757,7 @@ if (accumulatedCards.length > 0) {
  disabled={isLoading}
  className="w-full bg-white hover:bg-zinc-200 text-black font-black py-3.5 px-6 rounded-xl uppercase text-xs tracking-wider transition-all cursor-pointer shadow-lg disabled:opacity-50"
  >
- {isLoading ? (translations[currentLang]?.processing || 'Reindirizzamento in corso...') : 'Accedi con Sorare'}
+ <span className="inline-flex items-center justify-center gap-2.5"><img src="/sorare-logo.png" alt="Sorare" className="w-5 h-5 object-contain shrink-0" />{isLoading ? (translations[currentLang]?.processing || 'Reindirizzamento in corso...') : 'Accedi con Sorare'}</span>
  </button>
 
  <p className="text-[11px] text-zinc-500">
