@@ -1,4 +1,4 @@
-import { CraftModule as CraftModuleView } from './components/CraftModule';
+﻿import { CraftModule as CraftModuleView } from './components/CraftModule';
 
 const SORARE_DB_NAME = 'sorare_pilot_cards_db';
 const SORARE_STORE_NAME = 'cards_store';
@@ -303,7 +303,7 @@ const NotificationBell: React.FC<{
  notifications: AppNotification[];
  onClearNotifications: () => void;
  currentLang?: 'IT' | 'EN' | 'FR' | 'ES';
-}> = ({ audioActive, notifications, onClearNotifications, currentLang = 'IT' }) => {
+}> = ({ className = '', audioActive, notifications, onClearNotifications, currentLang = 'IT' }) => {
  const t = (key: string): string => { const lang = (typeof currentLang !== 'undefined' && currentLang) ? currentLang : 'IT'; const dict: any = (translations as any)?.[lang] || (translations as any)?.IT || {}; return dict[key] ?? ''; };
  void audioActive; void notifications; void onClearNotifications;
  void audioActive; void notifications; void onClearNotifications;
@@ -386,7 +386,7 @@ const NotificationBell: React.FC<{
  if (hasNotifications) setIsOpen(!isOpen);
  }}
  onMouseEnter={() => { if (audioActive) sounds.playHover(); }}
- className="w-12 h-12 rounded-2xl flex items-center justify-center transition-all shadow-sm relative group bg-[#16161a] hover:bg-[#202028] border-2 border-zinc-700 hover:border-amber-500/50 cursor-pointer"
+ className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all shadow-sm relative group bg-[#16161a] hover:bg-[#202028] border-2 border-zinc-700 hover:border-amber-500/50 cursor-pointer ${className}`}
  title={hasNotifications ? `${count} ${t('notificationsToRead') || 'notifiche da leggere'}` : (t('notificationCenterTitle') || 'Centro Notifiche (Nessuna nuova notifica)')}
  >
  <Bell className="h-5 w-5 text-zinc-300 group-hover:text-amber-400 transition-transform group-hover:scale-110" />
