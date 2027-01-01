@@ -222,6 +222,7 @@ import LineupBuilder from './LineupBuilder';
 import ExtensionBar from './ExtensionBar';
 import { startMissionsFlow } from './extension-client';
 import { sounds } from './soundEffects';
+import { markLoginSoundPending, playHomeLoginChimeOnce } from './login-chime';
 import { translations } from './translations';
 import './vg-transitions.css';
 import { YouTubeJukebox } from './components/YouTubeJukebox';
@@ -4891,6 +4892,8 @@ useEffect(() => {
  setToken(authToken);
  localStorage.setItem('sorare_token', authToken);
  localStorage.setItem('sorare_auth_token', authToken);
+        setIsAuthenticated(true);
+    try { if (typeof audioActive === 'undefined' || audioActive) { void playHomeLoginChimeOnce(); } } catch {}
  setIsAuthenticated(true);
  setAccountName(nickname);
  localStorage.setItem('sorare_account_name', nickname);
@@ -4959,7 +4962,8 @@ useEffect(() => {
  `&response_type=code` +
  `&scope=${encodeURIComponent("openid read_user cards lineups")}`;
 
- window.location.href = sorareAuthUrl;
+ markLoginSoundPending();
+    window.location.href = sorareAuthUrl;
  };
 
  const handleLogout = () => {
@@ -7117,5 +7121,6 @@ if (accumulatedCards.length > 0) {
 }
 
 export default App;
+
 
 
