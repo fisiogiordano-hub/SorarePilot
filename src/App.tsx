@@ -1232,11 +1232,7 @@ const [accountFlash, setAccountFlash] = useState(false);
 
  {/* Menu a tendina utente */}
  {userMenuOpen && (
- <div className="absolute right-0 mt-2 w-56 bg-[#16161a] border border-[#2a2a32] rounded-2xl p-2 shadow-2xl z-50 space-y-1">
- <div className="px-3 py-2 border-b border-[#282834]">
- <p className="text-[10px] font-bold text-zinc-400 uppercase">{t('sorareAccount') || 'Account Sorare'}</p>
- <p className="text-xs font-black text-white truncate">{accountName}</p>
- </div>
+ <div className="absolute right-0 mt-2 w-60 bg-[#16161a] border border-[#2a2a32] rounded-2xl p-2.5 shadow-2xl z-50 space-y-1">
  <button
  type="button"
  onClick={() => {
@@ -1245,13 +1241,12 @@ const [accountFlash, setAccountFlash] = useState(false);
  setActiveTab('SETTING');
  window.dispatchEvent(new CustomEvent("sorarepilot:focus-extension"));
  }}
- className="w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-xs font-bold text-zinc-200 hover:bg-zinc-800 hover:text-white transition-all cursor-pointer"
+ className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-zinc-100 hover:bg-zinc-800 hover:text-white transition-all cursor-pointer"
  >
- <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" aria-hidden="true">
- <path d="M12 2.5L4.5 6v6.2c0 5.1 3.2 8.9 7.5 9.8 4.3-.9 7.5-4.7 7.5-9.8V6L12 2.5z" fill="#1e293b" stroke="#38bdf8" strokeWidth="1.8" />
- <path d="M12 6.8l3.6 5.2-3.6 2.2-3.6-2.2L12 6.8z" fill="#38bdf8" />
- <path d="M12 15.3l3.6-2.2L12 18.2l-3.6-5.1 3.6 2.2z" fill="#818cf8" />
- </svg>
+ <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" aria-hidden="true">
+  <rect x="2.5" y="2.5" width="19" height="19" rx="5" fill="#0ea5e9" fillOpacity="0.18" stroke="#38bdf8" strokeWidth="2" />
+  <path d="M10.5 7.5a1.5 1.5 0 1 1 3 0V9h2a1 1 0 0 1 1 1v2h1.5a1.5 1.5 0 1 1 0 3H16.5v2a1 1 0 0 1-1 1h-2.5v-1.5a1 1 0 0 0-2 0V19H8.5a1 1 0 0 1-1-1v-2.5H6a1.5 1.5 0 1 1 0-3h1.5V10a1 1 0 0 1 1-1h2V7.5z" fill="#38bdf8" />
+  </svg>
  <span>Estensione</span>
  </button>
  <button
@@ -1261,9 +1256,9 @@ const [accountFlash, setAccountFlash] = useState(false);
  if (audioActive) sounds.playClick();
  setActiveTab('SETTING');
  }}
- className="w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-xs font-bold text-zinc-200 hover:bg-zinc-800 hover:text-white transition-all cursor-pointer"
+ className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-zinc-100 hover:bg-zinc-800 hover:text-white transition-all cursor-pointer"
  >
- <Settings strokeWidth={2.4} className="h-4 w-4 text-amber-400 shrink-0" />
+ <Settings strokeWidth={2.4} className="h-5 w-5 text-amber-400 shrink-0" />
  <span>{t("settings") || "Impostazioni"}</span>
  </button>
  <button
@@ -1273,10 +1268,10 @@ const [accountFlash, setAccountFlash] = useState(false);
  if (audioActive) sounds.playClick();
  onLogout();
  }}
- className="w-full flex items-center space-x-2 px-3 py-2 rounded-xl text-xs font-bold text-red-400 hover:bg-red-500/20 transition-all cursor-pointer"
+ className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-red-400 hover:bg-red-500/20 hover:text-red-300 transition-all cursor-pointer"
  >
- <LogOut className="h-4 w-4" />
- <span>{t('disconnect') || 'Disconnetti'}</span>
+ <LogOut strokeWidth={2.4} className="h-5 w-5 shrink-0" />
+ <span>Esci</span>
  </button>
  </div>
  )}
@@ -4458,11 +4453,7 @@ const GlobalTopRightBar: React.FC<{
  </button>
 
  {userMenuOpen && (
- <div className="absolute right-0 mt-2 w-56 bg-[#16161a] border border-[#2a2a32] rounded-2xl p-2 shadow-2xl z-50 space-y-1">
- <div className="px-3 py-2 border-b border-[#282834]">
- <p className="text-[10px] font-bold text-zinc-400 uppercase">{t('sorareAccount') || 'Account Sorare'}</p>
- <p className="text-xs font-black text-white truncate">{accountName}</p>
- </div>
+ <div className="absolute right-0 mt-2 w-60 bg-[#16161a] border border-[#2a2a32] rounded-2xl p-2.5 shadow-2xl z-50 space-y-1">
  <button
  type="button"
  onClick={() => {
@@ -4471,13 +4462,12 @@ const GlobalTopRightBar: React.FC<{
  /* handled by focus-extension */
  window.dispatchEvent(new CustomEvent("sorarepilot:focus-extension"));
  }}
- className="w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-xs font-bold text-zinc-200 hover:bg-zinc-800 hover:text-white transition-all cursor-pointer"
+ className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-zinc-100 hover:bg-zinc-800 hover:text-white transition-all cursor-pointer"
  >
- <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" aria-hidden="true">
- <path d="M12 2.5L4.5 6v6.2c0 5.1 3.2 8.9 7.5 9.8 4.3-.9 7.5-4.7 7.5-9.8V6L12 2.5z" fill="#1e293b" stroke="#38bdf8" strokeWidth="1.8" />
- <path d="M12 6.8l3.6 5.2-3.6 2.2-3.6-2.2L12 6.8z" fill="#38bdf8" />
- <path d="M12 15.3l3.6-2.2L12 18.2l-3.6-5.1 3.6 2.2z" fill="#818cf8" />
- </svg>
+ <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" aria-hidden="true">
+  <rect x="2.5" y="2.5" width="19" height="19" rx="5" fill="#0ea5e9" fillOpacity="0.18" stroke="#38bdf8" strokeWidth="2" />
+  <path d="M10.5 7.5a1.5 1.5 0 1 1 3 0V9h2a1 1 0 0 1 1 1v2h1.5a1.5 1.5 0 1 1 0 3H16.5v2a1 1 0 0 1-1 1h-2.5v-1.5a1 1 0 0 0-2 0V19H8.5a1 1 0 0 1-1-1v-2.5H6a1.5 1.5 0 1 1 0-3h1.5V10a1 1 0 0 1 1-1h2V7.5z" fill="#38bdf8" />
+  </svg>
  <span>Estensione</span>
  </button>
  <button
@@ -4487,9 +4477,9 @@ const GlobalTopRightBar: React.FC<{
  if (audioActive) sounds.playClick();
  window.dispatchEvent(new CustomEvent("sorarepilot:open-settings"));
  }}
- className="w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-xs font-bold text-zinc-200 hover:bg-zinc-800 hover:text-white transition-all cursor-pointer"
+ className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-zinc-100 hover:bg-zinc-800 hover:text-white transition-all cursor-pointer"
  >
- <Settings strokeWidth={2.4} className="h-4 w-4 text-amber-400 shrink-0" />
+ <Settings strokeWidth={2.4} className="h-5 w-5 text-amber-400 shrink-0" />
  <span>{t("settings") || "Impostazioni"}</span>
  </button>
  <button
@@ -4499,10 +4489,10 @@ const GlobalTopRightBar: React.FC<{
  if (audioActive) sounds.playClick();
  onLogout();
  }}
- className="w-full flex items-center space-x-2 px-3 py-2 rounded-xl text-xs font-bold text-red-400 hover:bg-red-500/20 transition-all cursor-pointer"
+ className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-red-400 hover:bg-red-500/20 hover:text-red-300 transition-all cursor-pointer"
  >
- <LogOut className="h-4 w-4" />
- <span>{t('disconnect') || 'Disconnetti'}</span>
+ <LogOut strokeWidth={2.4} className="h-5 w-5 shrink-0" />
+ <span>Esci</span>
  </button>
  </div>
  )}
