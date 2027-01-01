@@ -1796,7 +1796,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  )}
 
  {/* TASTI SECONDARI DELLA HOME (VISIBILI IN HOME E NELLE PAGINE DEDICATE) */}
- {(activeTab === 'HOME' || isUtilitySection) && (
+ {(!isLoggedIn || activeTab === 'HOME' || isUtilitySection) && (
   <nav className="space-y-0.5 -mt-0.5">
  <button
  type="button"
