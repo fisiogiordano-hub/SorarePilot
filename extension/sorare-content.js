@@ -147,8 +147,8 @@ function isFakeSorareMission(m) {
         if (!seen.has(key) && cleanedDesc) {
           seen.add(key);
           missions.push({ titolo: line, descrizione: cleanedDesc });
+          i += 1;
         }
-        i += 1;
       }
       // Non concateniamo righe successive non appartenenti direttamente alla descrizione iniziale della missione
       // per evitare di trascinare dentro requisiti di altre competizioni o blocchi sottostanti.
@@ -193,7 +193,7 @@ function scrapeDailyMissions() {
       /^(missioni\s+di\s+collezione|collection\s+missions?|competizioni?\s+speciali?|special\s+competitions?|serie|series)(\b|\s)/i.test(l)
     );
     const sectionLines = (endRelIdx === -1 ? afterStart : afterStart.slice(0, endRelIdx)).filter(
-      (l) => !isNoiseLine(l) && !isMissionActionLabel(l) && !isOtherSectionOrCompetitionLine(l)
+      (l) => !isNoiseLine(l) && !isMissionActionLabel(l) && !/^(settimanale|weekly|missioni\s+di\s+collezione|collection\s+missions?|competizioni?\s+speciali?|special\s+competitions?|serie|series)(\s+missions?)?$/i.test(l)
     );
 
     console.log('[SorarePilot Scrape]', { startIdx, endRelIdx, sectionSample: sectionLines.slice(0, 12) });
