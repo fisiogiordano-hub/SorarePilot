@@ -1,4 +1,4 @@
-﻿import { CraftModule as CraftModuleView } from './components/CraftModule';
+import { CraftModule as CraftModuleView } from './components/CraftModule';
 
 const SORARE_DB_NAME = 'sorare_pilot_cards_db';
 const SORARE_STORE_NAME = 'cards_store';
@@ -1520,7 +1520,7 @@ const [accountFlash, setAccountFlash] = useState(false);
  style={{ cursor: "url('/red-cursor.png') 0 0, auto", marginTop: '3mm' }}
  className={`absolute top-52 -right-20 sm:top-56 sm:right-[64px] group flex flex-col items-center transition-all z-20 pointer-events-auto ${accountName ? 'hover:scale-110' : 'opacity-40'}`}
  >
- <div className="-translate-x-[1mm] -translate-y-[1mm] w-14 h-14 sm:w-18 sm:h-18 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-2xl group-hover:border-[#ff003c]">
+ <div className="-translate-y-[1mm] w-14 h-14 sm:w-18 sm:h-18 rounded-2xl bg-[#16161a] border border-[#2a2a32] flex items-center justify-center shadow-2xl group-hover:border-[#ff003c]">
  <DollarSign strokeWidth={2.8} className="h-7 w-7 sm:h-9 sm:w-9 text-[#ff003c]" style={{ filter: 'drop-shadow(0 0 12px rgba(255, 0, 60, 0.95)) drop-shadow(0 0 22px rgba(255, 0, 60, 0.65))' }} />
  </div>
  <span className="text-[11px] font-black text-white mt-1 uppercase tracking-wider bg-black/80 px-2 py-0.5 rounded-md border border-white/10 shadow">
@@ -1560,10 +1560,13 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
  };
 
  // Sezioni in cui deve comparire SOLAMENTE il tasto Home (SET, Community, Assistenza e Impostazioni)
- const isUtilitySection = (['SET', 'COMMUNITY', 'ASSISTENZA', 'SETTING'] as PilotTab[]).includes(activeTab);
+ const isLoggedIn = Boolean(accountName);
+
+ const isUtilitySection = isLoggedIn && (['SET', 'COMMUNITY', 'ASSISTENZA', 'SETTING'] as PilotTab[]).includes(activeTab);
  
  // Sezioni in cui compaiono tutti i menu PRO completi
- const isProSection = ['MISSIONS', 'SCOUTING', 'ARENA', 'CALENDAR', 'SELLING', 'CRAFT', 'MY_CLUB', 'LIVE'].includes(activeTab);
+ 
+ const isProSection = isLoggedIn && ['MISSIONS', 'SCOUTING', 'ARENA', 'CALENDAR', 'SELLING', 'CRAFT', 'MY_CLUB', 'LIVE'].includes(activeTab);
 
  // In Home nessuno dei due è selezionato. Nelle altre pagine si accende quello giusto.
  const isSetSelected = activeTab === 'SET';
