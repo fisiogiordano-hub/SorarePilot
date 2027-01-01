@@ -2421,7 +2421,7 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
  if (proCards.length === 0 || missions.length === 0) return missions;
  const usedCardIds = new Set<string>();
 
- return missions.filter((m) => !isFakeDashboardMission(m) && isFootballMission(m)).map((mission) => {
+ return missions.filter((m) => (!isFakeDashboardMission(m) && isFootballMission(m)) || String(m?.id || '').startsWith('ext-')).map((mission) => {
  const state = (mission as any).aasmState;
  if (mission.completed || state === 'started') {
  return mission;
@@ -2586,7 +2586,12 @@ const DailyMissionsModule: React.FC<DailyMissionsModuleProps> = ({
       const allMerged = Array.from(mergedByTitle.values());
       const droppedByFootballFilter = allMerged.filter((m: any) => !isFootballMission(m));
       if (droppedByFootballFilter.length > 0) console.info("[SorarePilot] droppedByFootballFilter:", droppedByFootballFilter.map((x: any) => ({ title: x.title, desc: x.description })));
-      const mergedMissions = allMerged.filter((m: any) => isFootballMission(m));
+      const extKeys = new Set(extNormalized.map((m: any) => normalizeMissionTitle(m)).filter(Boolean));
+      const mergedMissions = allMerged.filter((m: any) => {
+        const key = normalizeMissionTitle(m);
+        if (key && extKeys.has(key)) return true;
+        return isFootballMission(m);
+      });
 
       console.info("[SorarePilot] missions merge:", {
         fetchCount: filteredFormatted.length,
@@ -7157,5 +7162,6 @@ if (accumulatedCards.length > 0) {
 }
 
 export default App;
+
 
 
