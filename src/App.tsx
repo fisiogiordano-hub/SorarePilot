@@ -1914,7 +1914,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
   )}
   {activeTab !== 'HOME' && activeTab !== 'MY_CLUB' && (
   <div className="pt-3 mt-2 border-t border-[#222228]">
-  <button
+  {accountName && (<button
   type="button"
   onMouseEnter={() => { if (accountName && audioActive) sounds.playHover(); }}
   onClick={() => {
@@ -1929,7 +1929,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, accountName,
   <ShieldCheck className="h-6 w-6 shrink-0" />
   <span>{t('myClub') || 'Il Mio Club'}</span>
   {!accountName && <Lock className="h-4 w-4 ml-auto" />}
-  </button>
+  </button>)}
   </div>
   )}
  </aside>
@@ -5679,7 +5679,7 @@ if (accumulatedCards.length > 0) {
  />
 
  <main className={`flex-1 min-w-0 px-6 sm:px-10 pt-8 max-w-[1440px] mx-auto block ${activeTab === 'HOME' ? 'overflow-y-auto pb-8' : 'overflow-y-auto custom-scrollbar pb-16'}`}>
- {activeTab !== 'HOME' && (
+ {activeTab !== 'HOME' && Boolean(accountName) && (
  <div className="w-full flex justify-end mb-4 px-2">
  <GlobalTopRightBar
  t={globalT}
@@ -7108,10 +7108,4 @@ if (accumulatedCards.length > 0) {
 }
 
 export default App;
-
-
-
-
-
-
 
