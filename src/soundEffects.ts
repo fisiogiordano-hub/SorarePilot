@@ -1,4 +1,4 @@
-// soundEffects.ts
+﻿// soundEffects.ts
 class SoundManager {
   private ctx: AudioContext | null = null;
 
@@ -50,7 +50,7 @@ class SoundManager {
 
       // Fade-in iniziale impercettibile (0.001) per evitare il "pop" forte sul primo suono
       gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-      gain.gain.linearRampToValueAtTime(0.14, ctx.currentTime + 0.005);
+      gain.gain.linearRampToValueAtTime(0.203, ctx.currentTime + 0.005);
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.04);
 
       osc.connect(gain);
