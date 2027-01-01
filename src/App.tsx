@@ -5752,12 +5752,12 @@ if (accumulatedCards.length > 0) {
  )}
 
  <button
- type="button"
- onClick={handleSorareOAuthLogin}
- disabled={isLoading}
- className="w-full bg-white hover:bg-zinc-200 text-black font-black py-3.5 px-6 rounded-xl uppercase text-xs tracking-wider transition-all cursor-pointer shadow-lg disabled:opacity-50 inline-flex items-center justify-center gap-3"
- >
- <svg viewBox="0 0 256 256" className="h-5 w-5 shrink-0" aria-hidden="true"><circle cx="128" cy="128" r="104" fill="none" stroke="#0b0b0d" strokeWidth="26" /><path fill="#0b0b0d" d="M128 66c6 0 11 4 13 10l12 34 36 8c6 1 10 7 10 13 0 5-3 10-8 12l-31 19 5 36c1 6-3 12-8 15-5 3-11 2-16-2l-28-23-28 23c-5 4-11 5-16 2-5-3-9-9-8-15l5-36-31-19c-5-2-8-7-8-12 0-6 4-12 10-13l36-8 12-34c2-6 7-10 13-10z" /></svg> <span className="inline-flex items-center justify-center gap-2.5">{isLoading ? (translations[currentLang]?.processing || 'Reindirizzamento in corso...') : 'Accedi con Sorare'}</span>
+  type="button"
+  onClick={handleSorareOAuthLogin}
+  disabled={isLoading}
+  className="w-fit min-w-[260px] max-w-[340px] mx-auto bg-white hover:bg-zinc-200 text-black font-black py-4 px-8 rounded-xl uppercase text-sm tracking-wider transition-all cursor-pointer shadow-lg disabled:opacity-50 inline-flex items-center justify-center gap-3.5"
+>
+ <span className="inline-flex items-center justify-center gap-2.5"><img src="/sorare-mark.png" alt="Sorare" className="h-7 w-7 object-contain shrink-0" />{isLoading ? (translations[currentLang]?.processing || 'Reindirizzamento in corso...') : 'Accedi con Sorare'}</span>
  </button>
 
  <p className="text-[11px] text-zinc-500">
