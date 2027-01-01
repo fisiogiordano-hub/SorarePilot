@@ -4896,7 +4896,11 @@ useEffect(() => {
  localStorage.setItem('sorare_token', authToken);
  localStorage.setItem('sorare_auth_token', authToken);
         setIsAuthenticated(true);
-    try { if (typeof audioActive === 'undefined' || audioActive) { void playHomeLoginChimeOnce(); } } catch {}
+    try {
+          if (typeof audioActive === 'undefined' || audioActive) {
+            void playHomeLoginChimeOnce();
+          }
+        } catch {}
  setIsAuthenticated(true);
  setAccountName(nickname);
  localStorage.setItem('sorare_account_name', nickname);
@@ -7124,6 +7128,8 @@ if (accumulatedCards.length > 0) {
 }
 
 export default App;
+
+
 
 
 
