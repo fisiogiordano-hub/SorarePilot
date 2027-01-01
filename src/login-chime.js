@@ -1,4 +1,4 @@
-﻿const LOGIN_KEY = "sp_play_login_sound";
+const LOGIN_KEY = "sp_play_login_sound";
 const LOGIN_AUDIO_URL = "/sounds/login-chime.mp3";
 const FALLBACK_DURATION_MS = 2200;
 const MAX_DURATION_MS = 15000;
@@ -178,20 +178,25 @@ export async function playHomeLoginChimeOnce() {
     duckBackgroundAudio(durationMs + 300);
 
     let fadeStarted = false;
-    const startFade = () => {
-      if (fadeStarted) return;
-      fadeStarted = true;
-      triggerHomeLoginFade(durationMs);
+    let fadeDelayTimer = null;
+    const scheduleFade = (delayMs = 500) => {
+      if (fadeStarted || fadeDelayTimer) return;
+      fadeDelayTimer = window.setTimeout(() => {
+        fadeDelayTimer = null;
+        if (fadeStarted) return;
+        fadeStarted = true;
+        triggerHomeLoginFade(durationMs);
+      }, delayMs);
     };
 
-    audio.addEventListener("playing", startFade, { once: true });
+    audio.addEventListener("playing", () => scheduleFade(500), { once: true });
     await audio.play().catch(() => {
-      startFade();
+      scheduleFade(500);
     });
 
     window.setTimeout(() => {
-      if (!fadeStarted) startFade();
-    }, 180);
+      scheduleFade(180);
+    }, 500);
 
     return { played: true, durationMs };
   } catch {
