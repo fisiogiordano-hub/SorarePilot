@@ -4647,9 +4647,53 @@ function App() {
   const [galleryOver30, setGalleryOver30] = useState<boolean>(false);
  const [clubOnlyDuplicates, setClubOnlyDuplicates] = useState<boolean>(false);
  
- // sorarepilot_tab_session_guard_v1: disattivato per evitare perdita token su nuova tab/deploy
-const [token, setToken] = useState<string>(() => localStorage.getItem('sorare_token') || '');
- const [accountName, setAccountName] = useState<string>(() => localStorage.getItem('sorare_account_name') || '');
+ // sorarepilot_tab_session_guard_v1: reset auth su nuova apertura mantenendo il flusso durante il callback OAuth
+ (() => {
+   try {
+     if (typeof window === 'undefined' || !window.sessionStorage || !window.localStorage) return;
+     const params = new URLSearchParams(window.location.search || '');
+     const hasOAuthCallback = Boolean(params.get('code') || params.get('error') || params.get('state'));
+     if (hasOAuthCallback) {
+       window.sessionStorage.setItem('sorarepilot_tab_session', '1');
+       return;
+     }
+     if (!window.sessionStorage.getItem('sorarepilot_tab_session')) {
+       const authKeys = [
+         'sorare_token',
+         'sorare_auth_token',
+         'sorare_account_name',
+         'sorare_account',
+         'sorare_avatar',
+         'sorareAvatar',
+         'sorare_account_avatar',
+         'sorare_sync_completed'
+       ];
+       for (const k of authKeys) {
+         window.localStorage.removeItem(k);
+       }
+       window.localStorage.setItem('sorare_active_tab', 'HOME');
+       window.sessionStorage.setItem('sorarepilot_tab_session', '1');
+     }
+   } catch {}
+ })();
+ const [token, setToken] = useState<string>(() => {
+   try {
+     const params = new URLSearchParams(window.location.search || '');
+     const hasOAuthCallback = Boolean(params.get('code') || params.get('error') || params.get('state'));
+     return hasOAuthCallback ? (localStorage.getItem('sorare_token') || '') : '';
+   } catch {
+     return '';
+   }
+ });
+ const [accountName, setAccountName] = useState<string>(() => {
+   try {
+     const params = new URLSearchParams(window.location.search || '');
+     const hasOAuthCallback = Boolean(params.get('code') || params.get('error') || params.get('state'));
+     return hasOAuthCallback ? (localStorage.getItem('sorare_account_name') || '') : '';
+   } catch {
+     return '';
+   }
+ });
  const [globalUserMenuOpen, setGlobalUserMenuOpen] = useState(false);
  const [globalSyncing, setGlobalSyncing] = useState(false);
  const [globalSyncSuccess, setGlobalSyncSuccess] = useState(false);
@@ -4885,6 +4929,11 @@ useEffect(() => {
  setAccountName(nickname);
  localStorage.setItem('sorare_account_name', nickname);
  if (avatarUrl) { setAccountAvatarUrl(avatarUrl); localStorage.setItem('sorare_account_avatar', avatarUrl); }
+ try {
+   localStorage.setItem('sorare_active_tab', 'HOME');
+   window.sessionStorage.setItem('sorarepilot_tab_session', '1');
+ } catch {}
+ setActiveTab('HOME');
  setAuthError(null);
 
  void syncAllCardsInBackground(authToken, false);
@@ -7108,4 +7157,5 @@ if (accumulatedCards.length > 0) {
 }
 
 export default App;
+
 
