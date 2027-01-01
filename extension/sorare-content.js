@@ -190,7 +190,7 @@ function scrapeDailyMissions() {
     const afterStart = startIdx >= 0 ? rawLines.slice(startIdx + 1) : rawLines;
     const endRelIdx = afterStart.findIndex((l) =>
       /^(settimanale|weekly)(\s+missions?)?$/i.test(l) ||
-      /^(missioni\s+di\s+collezione|collection\s+missions?|competizioni?\s+speciali?|special\s+competitions?|serie|series|richiest[oi])(\b|\s)/i.test(l)
+      /^(missioni\s+di\s+collezione|collection\s+missions?|competizioni?\s+speciali?|special\s+competitions?|serie|series)(\b|\s)/i.test(l)
     );
     const sectionLines = (endRelIdx === -1 ? afterStart : afterStart.slice(0, endRelIdx)).filter(
       (l) => !isNoiseLine(l) && !isMissionActionLabel(l) && !isOtherSectionOrCompetitionLine(l)
