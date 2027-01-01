@@ -1483,9 +1483,9 @@ async function loadFormattedMissionsCached(token = null, opts = {}) {
 
     let uniqueMissions = gqlMissions;
     let source = usedAuth ? 'graphql-layout-auth' : 'graphql-layout';
-    if (!Array.isArray(uniqueMissions) || uniqueMissions.length === 0) {
-      uniqueMissions = [];
-      source = 'no-missions-scraped';
+    if ((!Array.isArray(uniqueMissions) || uniqueMissions.length === 0) && typeof getDefaultExtensionSeedMissions === 'function') {
+      uniqueMissions = normalizeExtensionMissionsList(getDefaultExtensionSeedMissions());
+      source = 'daily-official-fallback';
     }
 
     if (diskMissions.length > 0) {
@@ -1637,7 +1637,7 @@ app.post('/api/extension/missions', async (req, res) => {
     const existing =
       (Array.isArray(cachedExtensionMissions) && cachedExtensionMissions.length > 0) ? cachedExtensionMissions :
       (Array.isArray(diskMissions) && diskMissions.length > 0) ? diskMissions :
-      [];
+      (typeof getDefaultExtensionSeedMissions === 'function' ? getDefaultExtensionSeedMissions() : []);
     cachedExtensionMissions = existing;
     return res.json({
       success: true,
