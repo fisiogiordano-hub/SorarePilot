@@ -63,8 +63,8 @@ function triggerHomeLoginFade(durationMs) {
     overlay.style.pointerEvents = "none";
     overlay.style.willChange = "opacity, transform";
     overlay.style.background =
-      "radial-gradient(circle at 50% 22%, rgba(255, 0, 60, 0.14), rgba(8, 8, 12, 0.96) 72%)";
-    overlay.style.animation = `spHomeSoftFade ${ms}ms cubic-bezier(0.16, 1, 0.3, 1) forwards`;
+      "radial-gradient(circle at 50% 22%, rgba(8, 10, 15, 0.98)";
+    overlay.style.animation = `spHomeSoftFade ${ms}ms linear forwards`;
 
     document.body.appendChild(overlay);
     const timer = window.setTimeout(() => {
@@ -199,3 +199,4 @@ export function playLogoutChime() {
     }, 950);
   } catch {}
 }
+
