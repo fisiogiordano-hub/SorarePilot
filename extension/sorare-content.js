@@ -108,10 +108,10 @@ function isFakeSorareMission(m) {
   }  function looksLikeMissionTitleLine(s) {
     const t = String(s || '').replace(/\s+/g, ' ').trim();
     if (!t || t.length < 3 || t.length > 80) return false;
-    if (/[.!?:]$/.test(t)) return false;
+    if (/[.!?]$/.test(t) || (/:$/.test(t) && !/:\s*tutte le partite$/i.test(t))) return false;
     if (/^(earn|vinci|scegli|select|pick|classic|totalizza|gioca|play|ottieni premi|claim)\b/i.test(t)) return false;
     if (isNoiseLine(t) || isMissionActionLabel(t) || isOtherSectionOrCompetitionLine(t)) return false;
-    return /^(decisive picker|gol\b|goal\b|passaggi[oa]?\b|duell[oi]?\b|intercett[oi]?\b|assist\b|dribbling\b|clean sheet\b|tackle\b)/i.test(t) || /\s-\s*tutte le partite$/i.test(t);
+    return /^(decisive picker|gol\b|goal\b|passaggi[oa]?\b|duell[oi]?\b|intercett[oi]?\b|assist\b|dribbling\b|grande occasione\b|clean sheet\b|tackle\b)/i.test(t) || /\s*[-:]\s*tutte le partite$/i.test(t);
   }
 
 
@@ -129,7 +129,7 @@ function isFakeSorareMission(m) {
       const isShortTitle =
         line.length >= 3 &&
         line.length <= 80 &&
-        !/[.!?:]$/.test(line) &&
+        (!/[.!?]$/.test(line) && (!/:$/.test(line) || /:\s*tutte le partite$/i.test(line))) &&
         !/^(earn|vinci|scegli|select|pick|classic|totalizza|gioca|play|ottieni premi|claim)\b/i.test(line);
 
       const nextIsAnotherMissionTitle = looksLikeMissionTitleLine(next);
