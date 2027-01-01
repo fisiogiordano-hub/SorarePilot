@@ -222,7 +222,7 @@ import LineupBuilder from './LineupBuilder';
 import ExtensionBar from './ExtensionBar';
 import { startMissionsFlow } from './extension-client';
 import { sounds } from './soundEffects';
-import { markLoginSoundPending, playHomeLoginChimeOnce } from './login-chime';
+import { markLoginSoundPending, playHomeLoginChimeOnce, playLogoutChime } from './login-chime';
 import { translations } from './translations';
 import './vg-transitions.css';
 import { YouTubeJukebox } from './components/YouTubeJukebox';
@@ -704,7 +704,8 @@ export const SettingModule: React.FC<SettingModuleProps> = ({
  const closeDeleteModal = () => { setDeleteModalOpen(false); setDeleteConfirmWord(''); setDeleteError(''); };
  const canConfirmDelete = deleteConfirmWord.trim().toUpperCase() === 'ELIMINA';
  const handleDeleteAccount = () => openDeleteModal();
- const handleConfirmDeleteAccount = (e: React.FormEvent) => { e.preventDefault(); if (!canConfirmDelete) return setDeleteError('Digita ELIMINA per confermare.'); localStorage.clear(); closeDeleteModal(); alert(t('accountDeletedSuccess') || 'Dati locali e sessione eliminati con successo.'); onLogout(); };
+ const handleConfirmDeleteAccount = (e: React.FormEvent) => { e.preventDefault(); if (!canConfirmDelete) return setDeleteError('Digita ELIMINA per confermare.'); localStorage.clear(); closeDeleteModal(); alert(t('accountDeletedSuccess') || 'Dati locali e sessione eliminati con successo.'); try { if (typeof audioActive === 'undefined' || audioActive) playLogoutChime(); } catch {}
+        onLogout(); };
 
  return (
  <div className="space-y-6 max-w-4xl mx-auto w-full">
@@ -1267,7 +1268,8 @@ const [accountFlash, setAccountFlash] = useState(false);
  onClick={() => {
  setUserMenuOpen(false);
  if (audioActive) sounds.playClick();
- onLogout();
+ try { if (typeof audioActive === 'undefined' || audioActive) playLogoutChime(); } catch {}
+        onLogout();
  }}
  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-red-400 hover:bg-red-500/20 hover:text-red-300 transition-all cursor-pointer"
  >
@@ -4488,7 +4490,8 @@ const GlobalTopRightBar: React.FC<{
  onClick={() => {
  setUserMenuOpen(false);
  if (audioActive) sounds.playClick();
- onLogout();
+ try { if (typeof audioActive === 'undefined' || audioActive) playLogoutChime(); } catch {}
+        onLogout();
  }}
  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-red-400 hover:bg-red-500/20 hover:text-red-300 transition-all cursor-pointer"
  >
@@ -7121,6 +7124,7 @@ if (accumulatedCards.length > 0) {
 }
 
 export default App;
+
 
 
 
