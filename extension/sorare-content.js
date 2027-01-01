@@ -105,13 +105,15 @@ function isFakeSorareMission(m) {
     d = d.replace(/\s+(?:Totalizza\s+\d+.*|Competizione\s+Speciale\s+.*|Special\s+Competition\s+.*|FR\s+RICHIESTO\b.*|\bESDE\b.*)$/i, '').trim();
     d = d.replace(/(?:\s+\b[A-Z]{2,6}\b){2,}$/, '').trim();
     return d;
-  }  function looksLikeMissionTitleLine(s) {
+  }
+
+  function looksLikeMissionTitleLine(s) {
     const t = String(s || '').replace(/\s+/g, ' ').trim();
     if (!t || t.length < 3 || t.length > 80) return false;
     if (/[.!?]$/.test(t) || (/:$/.test(t) && !/:\s*tutte le partite$/i.test(t))) return false;
     if (/^(earn|vinci|scegli|select|pick|classic|totalizza|gioca|play|ottieni premi|claim)\b/i.test(t)) return false;
     if (isNoiseLine(t) || isMissionActionLabel(t) || isOtherSectionOrCompetitionLine(t)) return false;
-    return /^(decisive picker|gol\b|goal\b|passaggi[oa]?\b|duell[oi]?\b|intercett[oi]?\b|assist\b|dribbling\b|grande occasione\b|clean sheet\b|tackle\b)/i.test(t) || /\s*[-:]\s*tutte le partite$/i.test(t);
+    return /^(decisive picker|gol\b|goal\b|passaggi[oa]?\b|duell[oi]?\b|intercett[oi]?\b|assist\b|dribbling\b|grande occasione\b|clean sheet\b|tackle\b|parat[ea]\b|salvatagg[io]\b|cross\b|tiri?\b)/i.test(t) || /\s*[-:]\s*(tutte le partite|all matches|any match)/i.test(t) || /^[A-ZÀ-ÖØ-Ý][A-Za-zÀ-ÖØ-ÿ0-9'’:/\-\s]{3,65}$/.test(t);
   }
 
 
