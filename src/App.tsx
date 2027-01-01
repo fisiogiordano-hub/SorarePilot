@@ -4647,27 +4647,7 @@ function App() {
   const [galleryOver30, setGalleryOver30] = useState<boolean>(false);
  const [clubOnlyDuplicates, setClubOnlyDuplicates] = useState<boolean>(false);
  
- // sorarepilot_tab_session_guard_v1: reset auth/session on new tab/reopen while keeping UI prefs
-try {
-  if (typeof window !== "undefined" && window.sessionStorage && window.localStorage) {
-    if (!window.sessionStorage.getItem("sorarepilot_tab_session")) {
-      const authKeys = [
-        "sorare_token",
-        "sorare_auth_token",
-        "sorare_account_name",
-        "sorare_account",
-        "sorare_avatar",
-        "sorareAvatar",
-        "sorare_account_avatar",
-        "sorare_sync_completed"
-      ];
-      for (const k of authKeys) {
-        window.localStorage.removeItem(k);
-      }
-      window.sessionStorage.setItem("sorarepilot_tab_session", "1");
-    }
-  }
-} catch {}
+ // sorarepilot_tab_session_guard_v1: disattivato per evitare perdita token su nuova tab/deploy
 const [token, setToken] = useState<string>(() => localStorage.getItem('sorare_token') || '');
  const [accountName, setAccountName] = useState<string>(() => localStorage.getItem('sorare_account_name') || '');
  const [globalUserMenuOpen, setGlobalUserMenuOpen] = useState(false);
@@ -7128,6 +7108,7 @@ if (accumulatedCards.length > 0) {
 }
 
 export default App;
+
 
 
 
