@@ -5007,7 +5007,8 @@ useEffect(() => {
  `&scope=${encodeURIComponent("openid read_user cards lineups")}`;
 
  markLoginSoundPending();
-    window.location.href = sorareAuthUrl;
+    try { if (audioActive) playLogoutChime(); } catch {}
+  window.setTimeout(() => { window.location.href = sorareAuthUrl; }, 380);
  };
 
  const handleLogout = () => {
@@ -5814,7 +5815,7 @@ if (accumulatedCards.length > 0) {
   type="button"
   onClick={handleSorareOAuthLogin}
   disabled={isLoading}
-  className="w-fit min-w-[260px] max-w-[340px] mx-auto bg-white hover:bg-zinc-200 text-black font-black py-4 px-8 rounded-xl uppercase text-sm tracking-wider transition-all cursor-pointer shadow-lg disabled:opacity-50 inline-flex items-center justify-center gap-3.5"
+  onMouseEnter={() => { if (audioActive) sounds.playHover(); }} className="w-fit min-w-[260px] max-w-[340px] mx-auto bg-white hover:bg-zinc-200 text-black font-black py-4 px-8 rounded-xl uppercase text-sm tracking-wider transition-all cursor-pointer shadow-lg disabled:opacity-50 inline-flex items-center justify-center gap-3.5 hover:brightness-110 hover:shadow-[0_0_26px_rgba(255,255,255,0.55)] hover:scale-[1.02] transition-all duration-200"
 >
  <span className="inline-flex items-center justify-center gap-2.5"><img src="/sorare-mark.png" alt="Sorare" className="h-7 w-7 object-contain shrink-0" />{isLoading ? (translations[currentLang]?.processing || 'Reindirizzamento in corso...') : 'Accedi con Sorare'}</span>
  </button>
