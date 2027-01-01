@@ -3,6 +3,7 @@ const LOGIN_AUDIO_URL = "/sounds/login-chime.mp3";
 const FALLBACK_DURATION_MS = 2200;
 const MAX_DURATION_MS = 15000;
 const STYLE_ID = "sp-home-login-fade-style";
+let activeFadeTimer = null;
 
 function duckBackgroundAudio(durationMs) {
   const restored = [];
@@ -35,9 +36,8 @@ function ensureFadeStyle() {
     const style = document.createElement("style");
     style.id = STYLE_ID;
     style.textContent =
-      "@keyframes spHomeSoftFade{" +
-        "0%{opacity:1;transform:scale(1.035)}" +
-        "55%{opacity:.72;transform:scale(1.012)}" +
+      "@keyframes spHomeSlowReveal{" +
+        "0%{opacity:.98;transform:scale(1.02)}" +
         "100%{opacity:0;transform:scale(1)}" +
       "}" +
       "@media (prefers-reduced-motion:reduce){[data-sp-login-fade=\"1\"]{animation:none!important;opacity:0!important}}";
@@ -45,16 +45,11 @@ function ensureFadeStyle() {
   } catch {}
 }
 
-function triggerHomeLoginFade(durationMs) {
-  try {
-    if (typeof document === "undefined" || !document.body) return null;
-    ensureFadeStyle();
-
-    const prev = document.querySelector('[data-sp-login-fade="1"]');
-    if (prev) prev.remove();
-
-    const ms = Number.isFinite(durationMs) && durationMs > 200 ? durationMs : FALLBACK_DURATION_MS;
-    const overlay = document.createElement("div");
+function createOrGetOverlay() {
+  ensureFadeStyle();
+  let overlay = document.querySelector('[data-sp-login-fade="1"]');
+  if (!overlay) {
+    overlay = document.createElement("div");
     overlay.setAttribute("data-sp-login-fade", "1");
     overlay.setAttribute("aria-hidden", "true");
     overlay.style.position = "fixed";
@@ -62,19 +57,56 @@ function triggerHomeLoginFade(durationMs) {
     overlay.style.zIndex = "60";
     overlay.style.pointerEvents = "none";
     overlay.style.willChange = "opacity, transform";
-    overlay.style.background =
-      "radial-gradient(circle at 50% 22%, rgba(8, 10, 15, 0.98)";
-    overlay.style.animation = `spHomeSoftFade ${ms}ms linear forwards`;
-
+    overlay.style.background = "#080a0f";
     document.body.appendChild(overlay);
-    const timer = window.setTimeout(() => {
+  }
+  return overlay;
+}
+
+export function primeHomeLoginFade() {
+  try {
+    if (typeof document === "undefined" || !document.body) return;
+    if (window.sessionStorage.getItem(LOGIN_KEY) !== "1") return;
+    if (activeFadeTimer) {
+      window.clearTimeout(activeFadeTimer);
+      activeFadeTimer = null;
+    }
+    const overlay = createOrGetOverlay();
+    overlay.style.animation = "none";
+    overlay.style.opacity = "0.98";
+    overlay.style.transform = "scale(1.02)";
+    activeFadeTimer = window.setTimeout(() => {
+      try {
+        overlay.remove();
+      } catch {}
+    }, 6000);
+  } catch {}
+}
+
+function triggerHomeLoginFade(durationMs) {
+  try {
+    if (typeof document === "undefined" || !document.body) return null;
+    if (activeFadeTimer) {
+      window.clearTimeout(activeFadeTimer);
+      activeFadeTimer = null;
+    }
+
+    const ms = Number.isFinite(durationMs) && durationMs > 200 ? durationMs : FALLBACK_DURATION_MS;
+    const overlay = createOrGetOverlay();
+    overlay.style.animation = "none";
+    overlay.style.opacity = "0.98";
+    overlay.style.transform = "scale(1.02)";
+    void overlay.offsetWidth;
+    overlay.style.animation = `spHomeSlowReveal ${ms}ms linear forwards`;
+
+    activeFadeTimer = window.setTimeout(() => {
       try {
         overlay.remove();
       } catch {}
     }, ms + 120);
 
     return () => {
-      window.clearTimeout(timer);
+      if (activeFadeTimer) window.clearTimeout(activeFadeTimer);
       try {
         overlay.remove();
       } catch {}
@@ -134,6 +166,7 @@ export async function playHomeLoginChimeOnce() {
     if (window.sessionStorage.getItem(LOGIN_KEY) !== "1") {
       return { played: false, durationMs: 0 };
     }
+    primeHomeLoginFade();
     window.sessionStorage.removeItem(LOGIN_KEY);
 
     const audio = new Audio(LOGIN_AUDIO_URL);
@@ -145,23 +178,17 @@ export async function playHomeLoginChimeOnce() {
     duckBackgroundAudio(durationMs + 300);
 
     let fadeStarted = false;
-    let cleanupFade = null;
     const startFade = () => {
       if (fadeStarted) return;
       fadeStarted = true;
-      cleanupFade = triggerHomeLoginFade(durationMs);
+      triggerHomeLoginFade(durationMs);
     };
 
     audio.addEventListener("playing", startFade, { once: true });
-    audio.addEventListener("ended", () => {
-      if (cleanupFade) cleanupFade();
-    }, { once: true });
-
     await audio.play().catch(() => {
       startFade();
     });
 
-    // Fallback se il browser non emette 'playing' anche se l'audio è partito
     window.setTimeout(() => {
       if (!fadeStarted) startFade();
     }, 180);
@@ -199,4 +226,3 @@ export function playLogoutChime() {
     }, 950);
   } catch {}
 }
-
