@@ -211,25 +211,6 @@ function scrapeDailyMissions() {
         console.log('[SorarePilot Scrape] Recovered intercept from rawLines:', { titolo: title, descrizione: desc });
       }
     }
-    if (extracted.length < 3) {
-      const extraTitles = rawLines.filter((l, idx) => {
-        if (!l || l.length < 4 || l.length > 90) return false;
-        if (isNoiseLine(l) || isMissionActionLabel(l) || isOtherSectionOrCompetitionLine(l)) return false;
-        const isKnownTitle =
-          /^(decisive picker|dribbling\b|grande occasione\b|assist\b|gol\b|goal\b|tackle\b|intercett\w*|passaggi\w*|duell\w*)/i.test(l) ||
-          /[:\-]\s*tutte le partite$/i.test(l);
-        if (!isKnownTitle) return false;
-        const nextLine = rawLines[idx + 1] || '';
-        return nextLine.length >= 6 || /tutte le partite/i.test(l);
-      });
-      const existingKeys = new Set(extracted.map((m) => String(m.titolo || m.title || '').trim().toLowerCase()));
-      for (const t of extraTitles) {
-        const k = t.toLowerCase();
-        if (existingKeys.has(k)) continue;
-        existingKeys.add(k);
-        extracted.push({ titolo: t, descrizione: 'Missione giornaliera' });
-      }
-    }
     return extracted;
   }
 

@@ -1618,6 +1618,18 @@ function readExtensionMissionsFromDisk() {
   }
 }
 
+app.get('/api/extension/missions', (req, res) => {
+  const diskMissions = (typeof readExtensionMissionsFromDisk === 'function') ? readExtensionMissionsFromDisk() : [];
+  const cached = Array.isArray(cachedExtensionMissions?.missions) ? cachedExtensionMissions.missions : [];
+  const missions = diskMissions.length > 0 ? diskMissions : cached;
+  return res.json({
+    success: true,
+    readOnly: true,
+    total: missions.length,
+    updatedAt: cachedExtensionMissions?.updatedAt || null,
+    missions
+  });
+});
 app.post('/api/extension/missions', async (req, res) => {
   const incomingList = Array.isArray(req.body?.missions) ? req.body.missions : (Array.isArray(req.body?.missioni) ? req.body.missioni : []);
   if (incomingList.length === 0) {
