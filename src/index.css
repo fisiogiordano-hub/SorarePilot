@@ -147,3 +147,11 @@ button.sp-notif-bell:active {
   transform: scale(0.92) !important;
   filter: brightness(0.95);
 }
+
+.sp-notif-bell svg,
+.sp-notif-bell button svg,
+button.sp-notif-bell svg {
+  color: #0b0b0d !important;
+  stroke: #0b0b0d !important;
+  stroke-width: 2.3;
+}
