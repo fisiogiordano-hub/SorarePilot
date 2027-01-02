@@ -4924,16 +4924,10 @@ useEffect(() => {
  const avatarUrl = data.avatarUrl || data.pictureUrl || '';
 
  if (authToken) {
+ setIsLoading(false);
  setToken(authToken);
  localStorage.setItem('sorare_token', authToken);
  localStorage.setItem('sorare_auth_token', authToken);
-        setIsAuthenticated(true);
-    try {
-          if (typeof audioActive === 'undefined' || audioActive) {
-            void playHomeLoginChimeOnce();
-          }
-        } catch {}
- setIsAuthenticated(true);
  setAccountName(nickname);
  localStorage.setItem('sorare_account_name', nickname);
  if (avatarUrl) { setAccountAvatarUrl(avatarUrl); localStorage.setItem('sorare_account_avatar', avatarUrl); }
@@ -4942,9 +4936,14 @@ useEffect(() => {
    window.sessionStorage.setItem('sorarepilot_tab_session', '1');
  } catch {}
  setActiveTab('HOME');
+ setIsAuthenticated(true);
  setAuthError(null);
-
- void syncAllCardsInBackground(authToken, true);
+ try {
+   if (typeof audioActive === 'undefined' || audioActive) {
+     void playHomeLoginChimeOnce();
+   }
+ } catch {}
+ window.setTimeout(() => { void syncAllCardsInBackground(authToken, true); }, 0);
  }
  } catch (err: any) {
  setAuthError(err.message || 'Accesso Sorare non riuscito');
