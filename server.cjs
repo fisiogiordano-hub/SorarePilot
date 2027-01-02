@@ -1458,6 +1458,7 @@ async function loadFormattedMissionsCached(token = null, opts = {}) {
         }
       );
       usedAuth = Boolean(effectiveToken && gqlData && gqlData.currentUser);
+      console.warn('[MissionsLayoutQuery] keys:', gqlData ? Object.keys(gqlData) : null, 'hasDaily:', Array.isArray(gqlData?.dailyMissions), 'sample:', JSON.stringify(gqlData).slice(0, 400));
     } catch (err) {
       layoutError = err.message;
       gqlData = null;
