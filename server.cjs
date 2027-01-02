@@ -1675,7 +1675,8 @@ if (currentMissions.length === 0) {
     missions: [],
     error: token
       ? 'Nessuna missione ufficiale recuperata da Sorare.'
-      : 'Token mancante: impossibile recuperare le missioni ufficiali.'
+      : 'Token mancante: impossibile recuperare le missioni ufficiali.',
+    ...(payload?.warning ? { warning: payload.warning } : {})
   });
 }
 return res.json(payload);
