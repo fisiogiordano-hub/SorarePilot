@@ -4944,7 +4944,7 @@ useEffect(() => {
  setActiveTab('HOME');
  setAuthError(null);
 
- void syncAllCardsInBackground(authToken, false);
+ void syncAllCardsInBackground(authToken, true);
  }
  } catch (err: any) {
  setAuthError(err.message || 'Accesso Sorare non riuscito');
