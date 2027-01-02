@@ -1461,6 +1461,7 @@ async function loadFormattedMissionsCached(token = null, opts = {}) {
     } catch (err) {
       layoutError = err.message;
       gqlData = null;
+      console.warn('[MissionsLayoutQuery] failed:', layoutError);
     }
 
     const extractedEntries = Array.isArray(gqlData && gqlData.dailyMissions) ? gqlData.dailyMissions : [];
@@ -1590,62 +1591,32 @@ function normalizeExtensionMissionsList(list) {
 
 function saveExtensionMissionsToDisk(missions, sourceUrl = '') {
   const normalized = normalizeExtensionMissionsList(missions);
-  const payload = {
+  return {
     updatedAt: new Date().toISOString(),
     sourceUrl,
     missions: normalized
   };
-  try { cachedExtensionMissions = { ...payload }; } catch (_) {}
-  try {
-    const dir = require('path').dirname(EXTENSION_MISSIONS_FILE);
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(EXTENSION_MISSIONS_FILE, JSON.stringify(payload, null, 2), 'utf8');
-  } catch (_) {}
-  return payload;
 }
 
 function readExtensionMissionsFromDisk() {
-  const cachedList = (cachedExtensionMissions && Array.isArray(cachedExtensionMissions.missions))
-    ? normalizeExtensionMissionsList(cachedExtensionMissions.missions)
-    : [];
-  try {
-    if (!fs.existsSync(EXTENSION_MISSIONS_FILE)) return cachedList;
-    const parsed = JSON.parse(fs.readFileSync(EXTENSION_MISSIONS_FILE, 'utf8'));
-    const diskList = normalizeExtensionMissionsList(parsed && parsed.missions);
-    return diskList.length > 0 ? diskList : cachedList;
-  } catch (_) {
-    return cachedList;
-  }
+  return [];
 }
 
 app.get('/api/extension/missions', (req, res) => {
-  const diskMissions = (typeof readExtensionMissionsFromDisk === 'function') ? readExtensionMissionsFromDisk() : [];
-  const cached = Array.isArray(cachedExtensionMissions?.missions) ? cachedExtensionMissions.missions : [];
-  const missions = diskMissions.length > 0 ? diskMissions : cached;
   return res.json({
     success: true,
     readOnly: true,
-    total: missions.length,
-    updatedAt: cachedExtensionMissions?.updatedAt || null,
-    missions
+    total: 0,
+    updatedAt: null,
+    missions: []
   });
 });
 app.post('/api/extension/missions', async (req, res) => {
   const incomingList = Array.isArray(req.body?.missions) ? req.body.missions : (Array.isArray(req.body?.missioni) ? req.body.missioni : []);
   if (incomingList.length === 0) {
-    const diskMissions = (typeof readExtensionMissionsFromDisk === 'function') ? readExtensionMissionsFromDisk() : null;
-    const existing =
-      (Array.isArray(cachedExtensionMissions) && cachedExtensionMissions.length > 0) ? cachedExtensionMissions :
-      (Array.isArray(diskMissions) && diskMissions.length > 0) ? diskMissions :
-      [];
-    cachedExtensionMissions = existing;
-    return res.json({
-      success: true,
-      ignoredEmpty: true,
-      total: existing.length,
-      source: 'extension-cache-preserved',
-      missions: existing,
-      date: new Date().toISOString()
+    return res.status(400).json({
+      success: false,
+      error: 'Nessuna missione ufficiale ricevuta.'
     });
   }
 try {
@@ -1698,12 +1669,14 @@ await syncDailyMissionsFromSorare(forceRefresh, token);
 const payload = await loadFormattedMissionsCached(token, { refresh: forceRefresh });
 const currentMissions = Array.isArray(payload?.missions) ? payload.missions : (Array.isArray(payload?.missioni) ? payload.missioni : []);
 if (currentMissions.length === 0) {
-  const safePayload = (payload && typeof payload === 'object') ? payload : {};
-  safePayload.missions = [];
-  safePayload.total = 0;
-  safePayload.source = safePayload.source || 'graphql-empty';
-  safePayload.fallbackReason = safePayload.warning || (token ? 'graphql-empty-with-token' : 'graphql-empty-no-token');
-  return res.json(safePayload);
+  return res.status(404).json({
+    success: false,
+    total: 0,
+    missions: [],
+    error: token
+      ? 'Nessuna missione ufficiale recuperata da Sorare.'
+      : 'Token mancante: impossibile recuperare le missioni ufficiali.'
+  });
 }
 return res.json(payload);
 } catch (error) {
@@ -3344,6 +3317,7 @@ function gracefulShutdown(signal) {
 
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+
 
 
 
