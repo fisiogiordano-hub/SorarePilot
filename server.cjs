@@ -1664,7 +1664,7 @@ try {
 const body = req.body || {};
 const forceRefresh = Boolean(body.forceRefresh || body.refresh);
 const authHeader = String((req.headers && (req.headers.authorization || req.headers['x-sorare-token'])) || '').trim();
-const token = authHeader.replace(/^Bearer\s+/i, '').trim() || String(body.token || '').trim() || null;
+const token = authHeader.replace(/^Bearer\s+/i, '').trim() || String(body.token || '').trim() || String(process.env.SORARE_TOKEN || '').trim() || null;
 await syncDailyMissionsFromSorare(forceRefresh, token);
 const payload = await loadFormattedMissionsCached(token, { refresh: forceRefresh });
 const currentMissions = Array.isArray(payload?.missions) ? payload.missions : (Array.isArray(payload?.missioni) ? payload.missioni : []);
